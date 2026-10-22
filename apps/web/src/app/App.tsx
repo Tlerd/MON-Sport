@@ -53,39 +53,54 @@ export function App() {
   return (
     <div className="shell">
       <header className="top">
-        <span className="brand">MONSPORT</span>
-        {user && (
-          <span className="who">
-            <Notifications userId={user.id} refresh={booked} />
-            <span className="avatar" aria-hidden="true">{initial(user.name)}</span>
-            <span className="name">{user.name}</span>
-            <button type="button" className="link" onClick={logout}>Đăng xuất</button>
+        <div className="top-inner">
+          <span className="brand">
+            <span className="brand-icon" aria-hidden="true">⚡</span>
+            MONSPORT
           </span>
-        )}
+          {user && (
+            <span className="who">
+              <Notifications userId={user.id} refresh={booked} />
+              <span className="avatar" aria-hidden="true">{initial(user.name)}</span>
+              <span className="name">{user.name}</span>
+              <button type="button" className="link" onClick={logout}>Đăng xuất</button>
+            </span>
+          )}
+        </div>
       </header>
       {user !== undefined && (
         <div className="hero">
           <CourtLines />
-          <h1>{user ? `Chào ${user.name}` : 'Đặt sân cầu lông, bóng đá'}</h1>
-          <p>{HERO[user?.role ?? 'GUEST']}</p>
+          <div className="hero-inner">
+            <h1>{user ? `Chào ${user.name}` : 'Đặt sân cầu lông, bóng đá'}</h1>
+            <p>{HERO[user?.role ?? 'GUEST']}</p>
+          </div>
         </div>
       )}
-      <main>
+      <main className={`main-content role-${(user?.role ?? (user === null ? 'GUEST' : '')).toLowerCase()}`}>
         {user === null && (
-          <>
-            <AuthPanel onLogin={setUser} />
-            <VenueBrowser notice />
-            <Lobby user={null} />
-          </>
+          <div className="layout-grid guest-grid">
+            <div className="layout-col auth-col">
+              <AuthPanel onLogin={setUser} />
+            </div>
+            <div className="layout-col content-col">
+              <VenueBrowser notice />
+              <Lobby user={null} />
+            </div>
+          </div>
         )}
         {user?.role === 'USER' && (
-          <>
-            <VenueBrowser />
-            <Lobby refresh={booked} user={user} onMatchChanged={() => setBooked((n) => n + 1)} />
-            <JoinedMatches refresh={booked} />
-            <BookingForm onBooked={() => setBooked((n) => n + 1)} />
-            <MyBookings refresh={booked} onMatchChanged={() => setBooked((n) => n + 1)} />
-          </>
+          <div className="layout-grid user-grid">
+            <div className="layout-col book-col">
+              <VenueBrowser />
+              <BookingForm onBooked={() => setBooked((n) => n + 1)} />
+            </div>
+            <div className="layout-col social-col">
+              <Lobby refresh={booked} user={user} onMatchChanged={() => setBooked((n) => n + 1)} />
+              <JoinedMatches refresh={booked} />
+              <MyBookings refresh={booked} onMatchChanged={() => setBooked((n) => n + 1)} />
+            </div>
+          </div>
         )}
         {user?.role === 'OWNER' && (
           <>
@@ -113,10 +128,14 @@ export function App() {
               </button>
             </nav>
             {ownerTab === 'requests' && (
-              <>
-                <OwnerRequests />
-                <PhoneBookings />
-              </>
+              <div className="layout-grid owner-grid">
+                <div className="layout-col">
+                  <OwnerRequests />
+                </div>
+                <div className="layout-col">
+                  <PhoneBookings />
+                </div>
+              </div>
             )}
             {ownerTab === 'finance' && <FinancialDashboard />}
             {ownerTab === 'venues' && <MyVenues />}
