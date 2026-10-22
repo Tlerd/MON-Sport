@@ -53,7 +53,10 @@ export function App() {
   return (
     <div className="shell">
       <header className="top">
-        <span className="brand">MONSPORT</span>
+        <div className="top-brand">
+          <span className="brand-badge" aria-hidden="true">MS</span>
+          <span className="brand">MONSPORT</span>
+        </div>
         {user && (
           <span className="who">
             <Notifications userId={user.id} refresh={booked} />
@@ -64,28 +67,51 @@ export function App() {
         )}
       </header>
       {user !== undefined && (
-        <div className="hero">
-          <CourtLines />
-          <h1>{user ? `Chào ${user.name}` : 'Đặt sân cầu lông, bóng đá'}</h1>
-          <p>{HERO[user?.role ?? 'GUEST']}</p>
-        </div>
+        user === null ? (
+          <div className="hero guest-hero">
+            <CourtLines />
+            <div className="hero-content">
+              <span className="hero-badge">Cộng đồng cầu lông & bóng đá</span>
+              <h1>Đặt sân cầu lông, bóng đá</h1>
+              <p>{HERO.GUEST}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="task-header">
+            <div className="task-header-inner">
+              <span className="role-tag" aria-hidden="true">
+                {user.role === 'OWNER' ? 'Chủ sân' : user.role === 'ADMIN' ? 'Quản trị' : 'Người chơi'}
+              </span>
+              <h1>Chào {user.name}</h1>
+              <p>{HERO[user.role]}</p>
+            </div>
+          </div>
+        )
       )}
       <main>
         {user === null && (
-          <>
-            <AuthPanel onLogin={setUser} />
-            <VenueBrowser notice />
-            <Lobby user={null} />
-          </>
+          <div className="view-grid guest-grid">
+            <div className="view-col-side">
+              <AuthPanel onLogin={setUser} />
+            </div>
+            <div className="view-col-main">
+              <VenueBrowser notice />
+              <Lobby user={null} />
+            </div>
+          </div>
         )}
         {user?.role === 'USER' && (
-          <>
-            <VenueBrowser />
-            <Lobby refresh={booked} user={user} onMatchChanged={() => setBooked((n) => n + 1)} />
-            <JoinedMatches refresh={booked} />
-            <BookingForm onBooked={() => setBooked((n) => n + 1)} />
-            <MyBookings refresh={booked} onMatchChanged={() => setBooked((n) => n + 1)} />
-          </>
+          <div className="view-grid user-grid">
+            <div className="view-col-booking">
+              <VenueBrowser />
+              <BookingForm onBooked={() => setBooked((n) => n + 1)} />
+            </div>
+            <div className="view-col-matches">
+              <Lobby refresh={booked} user={user} onMatchChanged={() => setBooked((n) => n + 1)} />
+              <JoinedMatches refresh={booked} />
+              <MyBookings refresh={booked} onMatchChanged={() => setBooked((n) => n + 1)} />
+            </div>
+          </div>
         )}
         {user?.role === 'OWNER' && (
           <>
@@ -113,10 +139,10 @@ export function App() {
               </button>
             </nav>
             {ownerTab === 'requests' && (
-              <>
+              <div className="view-grid owner-grid">
                 <OwnerRequests />
                 <PhoneBookings />
-              </>
+              </div>
             )}
             {ownerTab === 'finance' && <FinancialDashboard />}
             {ownerTab === 'venues' && <MyVenues />}
