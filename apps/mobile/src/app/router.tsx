@@ -4,19 +4,13 @@ import { MyBookingsScreen } from '../features/bookings/MyBookingsScreen.tsx';
 import { LobbyScreen } from '../features/matches/LobbyScreen.tsx';
 import { MatchDetailScreen } from '../features/matches/MatchDetailScreen.tsx';
 import { NotificationsScreen } from '../features/notifications/NotificationsScreen.tsx';
+import { OwnerRequestsScreen } from '../features/owner/OwnerRequestsScreen.tsx';
+import { OwnerRevenueScreen } from '../features/owner/OwnerRevenueScreen.tsx';
+import { OwnerScheduleScreen } from '../features/owner/OwnerScheduleScreen.tsx';
 import { ProfileScreen } from '../features/profile/ProfileScreen.tsx';
 import { VenueDetailScreen } from '../features/venues/VenueDetailScreen.tsx';
 import { VenueListScreen } from '../features/venues/VenueListScreen.tsx';
 import { App } from './App.tsx';
-
-// Placeholder screens for Step 4 owner screens
-function OwnerPlaceholder({ title }: { title: string }) {
-  return (
-    <div style={{ padding: 'var(--space-base)' }}>
-      <h2 style={{ font: 'var(--font-headline-mobile)' }}>{title}</h2>
-    </div>
-  );
-}
 
 export const router = createBrowserRouter(
   [
@@ -32,9 +26,9 @@ export const router = createBrowserRouter(
         { path: 'thong-bao', element: <NotificationsScreen /> },
         { path: 'toi', element: <ProfileScreen /> },
         { path: 'dang-nhap', element: <AuthScreen /> },
-        { path: 'chu-san/yeu-cau', element: <OwnerPlaceholder title="Yêu cầu đặt sân" /> },
-        { path: 'chu-san/lich', element: <OwnerPlaceholder title="Lịch sân" /> },
-        { path: 'chu-san/doanh-thu', element: <OwnerPlaceholder title="Doanh thu" /> },
+        { path: 'chu-san/yeu-cau', element: <OwnerRequestsScreen /> },
+        { path: 'chu-san/lich', element: <OwnerScheduleScreen /> },
+        { path: 'chu-san/doanh-thu', element: <OwnerRevenueScreen /> },
       ],
     },
   ],
