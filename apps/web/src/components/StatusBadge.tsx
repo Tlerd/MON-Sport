@@ -1,3 +1,4 @@
+import type { HTMLAttributes } from 'react';
 import type { BookingStatus, MatchStatus } from '@monsport/shared';
 import { Check, Clock, Lock, Minus, Users, X } from 'lucide-react';
 
@@ -20,13 +21,12 @@ const CONFIG: Record<string, StatusConfig> = {
   FINISHED: { variant: 'off', icon: Minus, defaultLabel: 'Đã xong' },
 };
 
-export interface StatusBadgeProps {
+export interface StatusBadgeProps extends HTMLAttributes<HTMLSpanElement> {
   status: StatusValue;
   label?: string;
-  className?: string;
 }
 
-export function StatusBadge({ status, label, className = '' }: StatusBadgeProps) {
+export function StatusBadge({ status, label, className = '', ...rest }: StatusBadgeProps) {
   const conf = CONFIG[status] ?? {
     variant: 'off',
     icon: Minus,
@@ -38,7 +38,7 @@ export function StatusBadge({ status, label, className = '' }: StatusBadgeProps)
   const classes = ['badge', conf.variant, className].filter(Boolean).join(' ');
 
   return (
-    <span className={classes}>
+    <span className={classes} {...rest}>
       <Icon size={14} aria-hidden="true" />
       <span>{text}</span>
     </span>

@@ -2,6 +2,8 @@ import type { MatchDetailView, MatchView, SessionUser, Sport } from '@monsport/s
 import { useEffect, useId, useState } from 'react';
 import { api } from '../../lib/api.ts';
 import { formatDay, formatTime, formatVnd } from '../../lib/format.ts';
+import { EmptyState } from '../../components/EmptyState.tsx';
+import { StatusBadge } from '../../components/StatusBadge.tsx';
 
 const SPORT_LABEL: Record<Sport, string> = {
   BADMINTON: 'Cầu lông',
@@ -129,114 +131,137 @@ export function Lobby({ refresh = 0, user, onMatchChanged }: LobbyProps) {
     }
   }
 
+  const selectedMatch = matches?.find((m) => m.id === expandedId) ?? null;
+  const remaining = selectedMatch ? selectedMatch.capacity - selectedMatch.joinedCount : 0;
+
   return (
-    <section className="panel" aria-labelledby={heading}>
+    <section className="panel lobby-panel" aria-labelledby={heading}>
       <h2 id={heading}>Phòng chờ</h2>
-      <div className="row two">
-        <label>
-          Môn thể thao
-          <select value={sport} onChange={(e) => setSport(e.target.value)}>
-            <option value="">Tất cả môn</option>
-            <option value="BADMINTON">Cầu lông</option>
-            <option value="FOOTBALL">Bóng đá</option>
-          </select>
-        </label>
-        <label>
-          Ngày chơi
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
-      </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      <div role="status" className="live">
-        {matches?.length === 0 && !error && <p className="empty">Chưa có trận nào đang mở</p>}
-      </div>
-      {matches && matches.length > 0 && (
-        <ul className="tickets lobby-list">
-          {matches.map((m) => {
-            const isExpanded = expandedId === m.id;
-            const remaining = m.capacity - m.joinedCount;
-            return (
-              <li key={m.id} className="ticket match-ticket" data-status={m.bookingStatus}>
-                <span className="stub">
-                  <strong>{formatTime(m.startAt)}</strong>
-                  <span>đến {formatTime(m.endAt)}</span>
-                </span>
-                <span className="body">
-                  <span className="where">{`${m.venueName} · ${m.courtName}`}</span>
-                  <span>{`${SPORT_LABEL[m.sport]} · Ngày ${formatDay(m.startAt)}`}</span>
-                  <span>{`${m.joinedCount}/${m.capacity} suất · ${formatVnd(m.pricePerSlot)}/suất`}</span>
-                  <span>Host: {m.hostName}</span>
-                  <span className="status">{BOOKING_BADGE[m.bookingStatus]}</span>
-                  <button
-                    type="button"
-                    className="link detail-toggle"
-                    onClick={() => toggleDetail(m)}
+      <div className="lobby-split">
+        <div className="lobby-list-pane">
+          <div className="row two filter-row">
+            <label>
+              Môn thể thao
+              <select value={sport} onChange={(e) => setSport(e.target.value)}>
+                <option value="">Tất cả môn</option>
+                <option value="BADMINTON">Cầu lông</option>
+                <option value="FOOTBALL">Bóng đá</option>
+              </select>
+            </label>
+            <label>
+              Ngày chơi
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </label>
+          </div>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div role="status" className="live">
+            {matches?.length === 0 && !error && (
+              <EmptyState message="Chưa có trận nào đang mở" />
+            )}
+          </div>
+          {matches && matches.length > 0 && (
+            <ul className="tickets lobby-list">
+              {matches.map((m) => {
+                const isExpanded = expandedId === m.id;
+                return (
+                  <li
+                    key={m.id}
+                    className={`ticket match-ticket card-web ${isExpanded ? 'active' : ''}`}
+                    data-status={m.bookingStatus}
                   >
-                    {isExpanded ? 'Đóng chi tiết' : 'Xem chi tiết'}
-                  </button>
+                    <span className="stub">
+                      <strong>{formatTime(m.startAt)}</strong>
+                      <span>đến {formatTime(m.endAt)}</span>
+                    </span>
+                    <span className="body">
+                      <span className="where">{`${m.venueName} · ${m.courtName}`}</span>
+                      <span>{`${SPORT_LABEL[m.sport]} · Ngày ${formatDay(m.startAt)}`}</span>
+                      <span>{`${m.joinedCount}/${m.capacity} suất · ${formatVnd(m.pricePerSlot)}/suất`}</span>
+                      <span>Host: {m.hostName}</span>
+                      <StatusBadge className="status" status={m.bookingStatus} label={BOOKING_BADGE[m.bookingStatus]} />
+                      <button
+                        type="button"
+                        className="link detail-toggle"
+                        onClick={() => toggleDetail(m)}
+                      >
+                        {isExpanded ? 'Đóng chi tiết' : 'Xem chi tiết'}
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
 
-                  {isExpanded && (
-                    <div className="match-detail">
-                      <div className="detail-meta">
-                        <span>Còn {remaining} suất trống</span>
-                        <span>{formatVnd(m.pricePerSlot)}/suất</span>
-                      </div>
+        <div className="lobby-detail-pane">
+          {selectedMatch ? (
+            <div className="match-detail card-web">
+              <h3>{`${selectedMatch.venueName} · ${selectedMatch.courtName}`}</h3>
+              <p className="detail-meta-row">
+                <span>{`${SPORT_LABEL[selectedMatch.sport]} · Ngày ${formatDay(selectedMatch.startAt)}`}</span>
+                <span>{`${formatTime(selectedMatch.startAt)}–${formatTime(selectedMatch.endAt)}`}</span>
+              </p>
+              <div className="detail-meta">
+                <span>Còn {remaining} suất trống</span>
+                <span>{formatVnd(selectedMatch.pricePerSlot)}/suất</span>
+              </div>
 
-                      {!user && (
-                        <p className="hint">Đăng nhập để vào trận</p>
-                      )}
+              {!user && (
+                <p className="hint">Đăng nhập để vào trận</p>
+              )}
 
-                      {user && detail && detail.id === m.id && (
-                        <>
-                          <div className="players-section">
-                            <strong>Người tham gia:</strong>
-                            <ul className="players-list">
-                              {detail.players.map((p) => (
-                                <li key={p.userId}>
-                                  {detail.viewerRole === 'HOST' && p.phone ? (
-                                    <a href={`tel:${p.phone}`}>{p.name} ({p.phone})</a>
-                                  ) : (
-                                    <span>{p.name}</span>
-                                  )}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
+              {user && detail && detail.id === selectedMatch.id && (
+                <>
+                  <div className="players-section">
+                    <strong>Người tham gia:</strong>
+                    <ul className="players-list">
+                      {detail.players.map((p) => (
+                        <li key={p.userId}>
+                          {detail.viewerRole === 'HOST' && p.phone ? (
+                            <a href={`tel:${p.phone}`}>{p.name} ({p.phone})</a>
+                          ) : (
+                            <span>{p.name}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
 
-                          <div className="actions match-actions">
-                            {detail.viewerRole === 'PLAYER' && (
-                              <button
-                                type="button"
-                                className="secondary"
-                                disabled={loadingAction}
-                                onClick={() => handleLeave(m.id)}
-                              >
-                                Rời trận
-                              </button>
-                            )}
-                            {detail.viewerRole === 'NONE' && (
-                              <button
-                                type="button"
-                                disabled={loadingAction}
-                                onClick={() => handleJoin(m.id)}
-                              >
-                                Vào trận
-                              </button>
-                            )}
-                          </div>
-                        </>
-                      )}
+                  <div className="actions match-actions">
+                    {detail.viewerRole === 'PLAYER' && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={loadingAction}
+                        onClick={() => handleLeave(selectedMatch.id)}
+                      >
+                        Rời trận
+                      </button>
+                    )}
+                    {detail.viewerRole === 'NONE' && (
+                      <button
+                        type="button"
+                        disabled={loadingAction}
+                        onClick={() => handleJoin(selectedMatch.id)}
+                      >
+                        Vào trận
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
 
-                      {detailError && <p className="error" role="alert">{detailError}</p>}
-                      {actionError && <p className="error" role="alert">{actionError}</p>}
-                    </div>
-                  )}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+              {detailError && <p className="error" role="alert">{detailError}</p>}
+              {actionError && <p className="error" role="alert">{actionError}</p>}
+            </div>
+          ) : (
+            <div className="card-web empty-detail-card">
+              <EmptyState message="Chọn một trận bên danh sách để xem người tham gia và vào trận." />
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
