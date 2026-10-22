@@ -35,6 +35,33 @@ module.exports = {
       to: { path: '^apps/web/src/(features|app)/' },
     },
     {
+      name: 'mobile-feature-imports-feature',
+      severity: 'error',
+      comment:
+        'A mobile feature imports another mobile feature. Features stay independent so that one can change without the other. ' +
+        'Fix: move the shared code to apps/mobile/src/components, hooks, or lib, or compose both features in apps/mobile/src/app.',
+      from: { path: '^apps/mobile/src/features/([^/]+)/' },
+      to: { path: '^apps/mobile/src/features/', pathNot: '^apps/mobile/src/features/$1/' },
+    },
+    {
+      name: 'mobile-feature-imports-app',
+      severity: 'error',
+      comment:
+        'A mobile feature imports from apps/mobile/src/app. The app layer composes features, so the import must point the other way. ' +
+        'Fix: pass the value in as a prop or argument, or move it to apps/mobile/src/lib.',
+      from: { path: '^apps/mobile/src/features/' },
+      to: { path: '^apps/mobile/src/app/' },
+    },
+    {
+      name: 'mobile-shared-imports-feature',
+      severity: 'error',
+      comment:
+        'Shared mobile code (components, hooks, lib) imports a feature or the app layer. Shared code must work for every feature. ' +
+        'Fix: move the feature-specific part into that feature, or pass it in as a prop or argument.',
+      from: { path: '^apps/mobile/src/(components|hooks|lib)/' },
+      to: { path: '^apps/mobile/src/(features|app)/' },
+    },
+    {
       name: 'tournaments-imports-booking',
       severity: 'error',
       comment:
