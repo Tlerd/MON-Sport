@@ -794,6 +794,222 @@ h2[tabindex='-1']:focus { outline: none; }
   outline-offset: 2px;
 }
 
+/* Đặt sân in Three Panes (Step 4) */
+.book-page-panes {
+  display: flex;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  min-height: 700px;
+}
+
+.pane-left-mid {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.pane-l {
+  width: 300px;
+  flex: none;
+  border-right: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+}
+
+.pane-m {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.pane-r {
+  width: 320px;
+  flex: none;
+  border-left: 1px solid var(--color-line);
+  padding: var(--space-base);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  position: sticky;
+  top: 60px;
+  align-self: flex-start;
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+}
+
+.sport-chips {
+  padding: 0 var(--space-base) var(--space-md);
+  display: flex;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+}
+
+.date-chips {
+  display: flex;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-md);
+}
+
+.venue-list {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.venue-card {
+  display: flex;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-base);
+  border-left: 3px solid transparent;
+  cursor: pointer;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.venue-card.on, .venue-card.active {
+  background: var(--color-status-ok-bg);
+  border-left-color: var(--color-primary);
+}
+
+.venue-card .sport {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--color-canvas);
+  color: var(--color-primary);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.venue-card-body b {
+  display: block;
+  font: var(--font-body-strong);
+  color: var(--color-ink);
+}
+
+.v-head h2 {
+  margin: 0;
+  font: var(--font-title-web);
+  line-height: 1.25;
+}
+
+.legend {
+  display: flex;
+  gap: var(--space-base);
+  font: var(--font-meta);
+  color: var(--color-ink-muted);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.legend i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  vertical-align: -2px;
+  margin-right: 6px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.legend i.taken-box {
+  background: var(--color-canvas);
+  border-color: transparent;
+}
+
+.legend i.peak-box {
+  box-shadow: inset 0 3px 0 var(--color-peak);
+}
+
+.legend i.sel-box {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.sumbox {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: var(--space-base);
+}
+
+.sumbox dl {
+  margin: var(--space-md) 0 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px var(--space-md);
+  font: var(--font-meta);
+}
+
+.sumbox dt {
+  color: var(--color-ink-muted);
+}
+
+.sumbox dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.sumbox .total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-top: 1px solid var(--color-line);
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+}
+
+.sumbox .total strong {
+  font-size: 22px;
+  color: var(--color-ink);
+}
+
+.hint {
+  font: var(--font-meta);
+  color: var(--color-ink-muted);
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
+  margin-top: var(--space-sm);
+}
+
+.duration-select {
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-line);
+  font: var(--font-meta);
+}
+
+@media (max-width: 1023px) {
+  .book-page-panes {
+    flex-direction: column;
+  }
+  .pane-left-mid {
+    flex-direction: column;
+  }
+  .pane-l, .pane-r {
+    width: 100%;
+    position: static;
+    max-height: none;
+  }
+  .pane-l {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .pane-r {
+    border-left: 0;
+    border-top: 1px solid var(--color-line);
+  }
+}
+
+
 
 
 

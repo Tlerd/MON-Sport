@@ -26,23 +26,7 @@ function CourtLines() {
   );
 }
 
-export function BookPage() {
-  const { user, bumpRefresh } = useSession();
-
-  return (
-    <div className="book-page">
-      {!user && (
-        <div className="hero">
-          <CourtLines />
-          <h1>Đặt sân cầu lông, bóng đá</h1>
-          <p>Chọn giờ trống, gửi yêu cầu, chủ sân xác nhận.</p>
-        </div>
-      )}
-      <VenueBrowser notice={!user} />
-      {user?.role === 'USER' && <BookingForm onBooked={bumpRefresh} />}
-    </div>
-  );
-}
+export { BookPage } from './BookPage.tsx';
 
 export function LobbyPage() {
   const { user, refreshKey, bumpRefresh } = useSession();
