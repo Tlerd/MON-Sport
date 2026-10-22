@@ -1009,6 +1009,99 @@ h2[tabindex='-1']:focus { outline: none; }
   }
 }
 
+/* Lịch sân for Owners (Step 5) */
+.schedule-layout {
+  display: flex;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  min-height: 700px;
+}
+
+.schedule-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-base);
+  flex-wrap: wrap;
+}
+
+.schedule-title {
+  font: var(--font-title-web);
+  margin: 0;
+  color: var(--color-ink);
+}
+
+.venue-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-sm);
+}
+
+.venue-select {
+  border: 0;
+  background: transparent;
+  font: var(--font-body-strong);
+  color: var(--color-ink);
+  cursor: pointer;
+  min-height: auto;
+  width: auto;
+  padding: 0;
+}
+
+.btn-phone-booking {
+  white-space: nowrap;
+  font: var(--font-label);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.pending-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+.req {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: var(--space-base);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  cursor: pointer;
+}
+
+.req.on, .req.active {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.btn.ghost {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  border: 0;
+}
+
+@media (max-width: 1023px) {
+  .schedule-layout {
+    flex-direction: column;
+  }
+  .schedule-layout .pane-r {
+    width: 100%;
+    position: static;
+    max-height: none;
+    border-left: 0;
+    border-top: 1px solid var(--color-line);
+  }
+}
+
+
 
 
 

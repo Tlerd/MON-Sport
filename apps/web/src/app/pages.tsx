@@ -95,10 +95,4 @@ export function AuthPage() {
   );
 }
 
-export function SchedulePage() {
-  return (
-    <div className="schedule-page">
-      <PhoneBookings />
-    </div>
-  );
-}
+export { SchedulePage } from './SchedulePage.tsx';
