@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
 
 vi.mock('recharts', async (importOriginal) => {
@@ -15,6 +15,10 @@ vi.mock('recharts', async (importOriginal) => {
 });
 
 describe('App', () => {
+  beforeEach(() => {
+    window.history.pushState({}, '', '/');
+  });
+
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
@@ -23,6 +27,7 @@ describe('App', () => {
   it('shows the login form when nobody is signed in', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, json: () => Promise.resolve({ message: 'Bạn cần đăng nhập' }) }));
     render(<App />);
+    fireEvent.click(await screen.findByRole('link', { name: 'Đăng nhập' }));
     expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeTruthy();
   });
 
@@ -33,6 +38,7 @@ describe('App', () => {
       return Promise.resolve({ ok: (status as number) < 400, status, json: () => Promise.resolve(body) });
     }));
     render(<App />);
+    fireEvent.click(await screen.findByRole('link', { name: 'Đăng nhập' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Tạo tài khoản' }));
     fireEvent.change(screen.getByLabelText('Tên của bạn'), { target: { value: 'Lan' } });
     fireEvent.change(screen.getByLabelText('Số điện thoại'), { target: { value: '0901112233' } });
@@ -89,7 +95,7 @@ describe('App', () => {
     as({ id: 'x', name: 'Bình', role });
     render(<App />);
     if (heading) await screen.findByRole('heading', { name: heading });
-    else await screen.findByText('Chào Bình');
+    else await screen.findByRole('heading', { name: 'Chủ sân' });
     expect(screen.queryByRole('heading', { name: 'Giờ trống' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Phòng chờ' })).toBeNull();
   });
@@ -97,22 +103,28 @@ describe('App', () => {
   it('AC-16: both a guest and a USER see "Phòng chờ"', async () => {
     as(null);
     render(<App />);
+    fireEvent.click(await screen.findByRole('link', { name: 'Phòng chờ' }));
     expect(await screen.findByRole('heading', { name: 'Phòng chờ' })).toBeTruthy();
     cleanup();
 
     as({ id: 'x', name: 'An', role: 'USER' });
     render(<App />);
+    fireEvent.click(await screen.findByRole('link', { name: 'Phòng chờ' }));
     expect(await screen.findByRole('heading', { name: 'Phòng chờ' })).toBeTruthy();
   });
 
   it('AC-13: a USER sees "Trận đã vào", while guests, owners, and admins do not', async () => {
     as({ id: 'x', name: 'An', role: 'USER' });
     render(<App />);
+    fireEvent.click(await screen.findByRole('link', { name: 'Lịch của tôi' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Trận đã vào' }));
     expect(await screen.findByRole('heading', { name: 'Trận đã vào' })).toBeTruthy();
     cleanup();
 
+    window.history.pushState({}, '', '/');
     as(null);
     render(<App />);
+    fireEvent.click(await screen.findByRole('link', { name: 'Phòng chờ' }));
     expect(await screen.findByRole('heading', { name: 'Phòng chờ' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Trận đã vào' })).toBeNull();
     cleanup();
@@ -125,7 +137,7 @@ describe('App', () => {
 
     as({ id: 'x', name: 'Admin', role: 'ADMIN' });
     render(<App />);
-    await screen.findByText('Chào Admin');
+    await screen.findByRole('heading', { name: 'Chủ sân' });
     expect(screen.queryByRole('heading', { name: 'Trận đã vào' })).toBeNull();
   });
 
@@ -159,7 +171,8 @@ describe('App', () => {
     }));
 
     render(<App />);
-    const bell = await screen.findByRole('button', { name: 'Thông báo' });
+    await screen.findByRole('heading', { name: 'Yêu cầu đặt sân' });
+    const bell = await within(screen.getByRole('banner')).findByRole('button', { name: 'Thông báo' });
     expect(await within(screen.getByRole('banner')).findByText('1')).toBeTruthy();
 
     fireEvent.click(bell);
@@ -305,7 +318,7 @@ describe('App', () => {
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Yêu cầu đặt sân' })).toBeTruthy();
 
-    const financeTab = screen.getByRole('button', { name: 'Doanh thu' });
+    const financeTab = await screen.findByRole('link', { name: /Doanh thu/ });
     fireEvent.click(financeTab);
 
     expect(await screen.findByRole('heading', { name: 'Báo cáo tài chính' })).toBeTruthy();
