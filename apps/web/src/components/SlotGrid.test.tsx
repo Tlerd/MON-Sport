@@ -17,6 +17,7 @@ describe('SlotGrid', () => {
       <SlotGrid
         courts={courts}
         date="2026-10-24"
+        now={new Date('2026-10-23T03:00:00Z')}
         onPick={onPick}
         opensAt={360}
         closesAt={480}
@@ -65,11 +66,13 @@ describe('SlotGrid', () => {
       />,
     );
 
-    // 16:00 (960 min) is NOT peak
+    // 16:00 (960 min) is NOT peak. It is in the Chiều window.
+    fireEvent.click(screen.getByRole('button', { name: /^Chiều/ }));
     const normalCell = screen.getByLabelText('Sân 1 16:00 trống');
     expect(normalCell.classList.contains('peak')).toBe(false);
 
-    // 17:00 (1020 min) and 17:30 (1050 min) ARE peak
+    // 17:00 (1020 min) and 17:30 (1050 min) ARE peak. They are in the Tối window.
+    fireEvent.click(screen.getByRole('button', { name: /^Tối/ }));
     const peakCell1 = screen.getByLabelText('Sân 1 17:00 trống');
     const peakCell2 = screen.getByLabelText('Sân 1 17:30 trống');
     expect(peakCell1.classList.contains('peak')).toBe(true);
@@ -107,5 +110,61 @@ describe('SlotGrid', () => {
     // ArrowLeft moves focus back left
     fireEvent.keyDown(cellRight, { key: 'ArrowLeft' });
     expect(document.activeElement).toBe(cell1);
+  });
+
+  describe('time windows (DESIGN.md)', () => {
+    // 2026-10-23 14:10 in Asia/Ho_Chi_Minh.
+    const now = new Date('2026-10-23T07:10:00Z');
+    const cellsOf = () => screen.getAllByRole('button', { name: /^Sân 1 / });
+
+    it('splits 06:00–23:00 into Sáng, Chiều, Tối, and shows at most 12 cells per court', () => {
+      render(<SlotGrid courts={courts} date="2026-10-24" now={now} />);
+      expect(screen.getByRole('button', { name: /^Sáng 06–12/ })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Chiều 12–17/ })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Tối 17–23/ })).toBeTruthy();
+      expect(cellsOf().length).toBeLessThanOrEqual(12);
+    });
+
+    it('opens on Tối for another day, and on the current window for today', () => {
+      render(<SlotGrid courts={courts} date="2026-10-24" now={now} />);
+      expect(screen.getByRole('button', { name: /^Tối/ }).getAttribute('aria-pressed')).toBe('true');
+      cleanup();
+      render(<SlotGrid courts={courts} date="2026-10-23" now={now} />);
+      expect(screen.getByRole('button', { name: /^Chiều/ }).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('disables the cells of today before the current time', () => {
+      render(<SlotGrid courts={courts} date="2026-10-23" now={now} />);
+      expect((screen.getByLabelText('Sân 1 13:30 đã qua') as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByLabelText('Sân 1 14:30 trống') as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('a chip switches the window and counts its free hours across courts', () => {
+      const cells = { c1: [{ startMinute: 360, status: 'taken' as const }] };
+      render(<SlotGrid courts={courts} cells={cells} date="2026-10-24" now={now} />);
+      const morning = screen.getByRole('button', { name: /^Sáng/ });
+      // 2 courts x 12 cells, minus 1 taken cell = 23 half hours.
+      expect(morning.textContent).toContain('11,5 giờ trống');
+      fireEvent.click(morning);
+      expect(screen.getByLabelText('Sân 1 06:00 đã có người')).toBeTruthy();
+    });
+
+    it('in manage mode, a chip counts the pending requests of its window', () => {
+      const cells = {
+        c1: [
+          { startMinute: 1200, status: 'pending' as const, bookingId: 'b1' },
+          { startMinute: 1230, status: 'pending' as const, bookingId: 'b1' },
+        ],
+        c2: [{ startMinute: 1140, status: 'pending' as const, bookingId: 'b2' }],
+      };
+      render(<SlotGrid courts={courts} cells={cells} mode="manage" date="2026-10-24" now={now} />);
+      expect(screen.getByRole('button', { name: /^Tối/ }).textContent).toContain('2 chờ');
+      expect(screen.getByRole('button', { name: /^Sáng/ }).textContent).not.toContain('chờ');
+    });
+
+    it('keeps one window when the opening hours fit in it', () => {
+      render(<SlotGrid courts={courts} opensAt={360} closesAt={480} />);
+      expect(screen.queryByRole('group', { name: 'Buổi' })).toBeNull();
+    });
   });
 });

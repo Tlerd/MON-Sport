@@ -1,4 +1,5 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import { Chip } from './Chip.tsx';
 
 export type SlotCellStatus = 'free' | 'taken' | 'mine' | 'pending' | 'confirmed';
 
@@ -30,6 +31,46 @@ export interface SlotGridProps {
   opensAt?: number; // default 360 (06:00)
   closesAt?: number; // default 1380 (23:00)
   className?: string;
+  /** The current time; a prop so that tests can fix it. */
+  now?: Date;
+}
+
+/** DESIGN.md, "Time windows": the grid shows one window of the day, never the whole day. */
+export type WindowId = 'sang' | 'chieu' | 'toi';
+export interface TimeWindow {
+  id: WindowId;
+  name: string;
+  from: number;
+  to: number;
+}
+
+const WINDOWS: TimeWindow[] = [
+  { id: 'sang', name: 'Sáng', from: 0, to: 12 * 60 },
+  { id: 'chieu', name: 'Chiều', from: 12 * 60, to: 17 * 60 },
+  { id: 'toi', name: 'Tối', from: 17 * 60, to: 24 * 60 },
+];
+
+/** The windows cut to the opening hours. A window with no cell is left out. */
+export function windowsFor(opensAt: number, closesAt: number): TimeWindow[] {
+  return WINDOWS.map((w) => ({ ...w, from: Math.max(w.from, opensAt), to: Math.min(w.to, closesAt) })).filter(
+    (w) => w.to - w.from >= 30,
+  );
+}
+
+/** The date (YYYY-MM-DD) and the minute of the day in Asia/Ho_Chi_Minh. */
+export function vnClock(now: Date): { date: string; minute: number } {
+  const local = new Date(now.getTime() + 7 * 3600_000);
+  return { date: local.toISOString().slice(0, 10), minute: local.getUTCHours() * 60 + local.getUTCMinutes() };
+}
+
+/** Today: the window that holds the current time. Another day: Tối. Else the first window. */
+export function firstWindow(windows: TimeWindow[], date: string | undefined, now: Date): WindowId | undefined {
+  const clock = vnClock(now);
+  if (date === clock.date) {
+    const current = windows.find((w) => clock.minute < w.to);
+    if (current) return current.id;
+  }
+  return (windows.find((w) => w.id === 'toi') ?? windows[0])?.id;
 }
 
 export const hhmm = (m: number) => {
@@ -50,11 +91,22 @@ export function SlotGrid({
   opensAt = 360,
   closesAt = 1380,
   className = '',
+  now = new Date(),
 }: SlotGridProps) {
   const gridRef = useRef<HTMLDivElement>(null);
+  const windows = windowsFor(opensAt, closesAt);
+  const [chosen, setChosen] = useState<{ key: string; id: WindowId } | null>(null);
+  // A new date or venue starts again from the default window.
+  const key = `${date ?? ''}|${opensAt}|${closesAt}`;
+  const active =
+    windows.find((w) => w.id === (chosen?.key === key ? chosen.id : firstWindow(windows, date, now))) ?? windows[0];
+  const clock = vnClock(now);
+  const pastBefore = date === clock.date ? clock.minute : -1;
 
-  const totalCols = Math.max(0, Math.floor((closesAt - opensAt) / 30));
-  const cols = Array.from({ length: totalCols }, (_, i) => opensAt + i * 30);
+  const from = active?.from ?? opensAt;
+  const to = active?.to ?? opensAt;
+  const totalCols = Math.max(0, Math.floor((to - from) / 30));
+  const cols = Array.from({ length: totalCols }, (_, i) => from + i * 30);
 
   function getCellInfo(courtId: string, minute: number): SlotCellInfo {
     const courtCells = cells[courtId];
@@ -124,6 +176,32 @@ export function SlotGrid({
     }
   }
 
+  /** Free hours of a window across all courts, for the chip label in pick mode. */
+  function freeHours(w: TimeWindow): number {
+    let free = 0;
+    for (const court of courts) {
+      for (let m = w.from; m < w.to; m += 30) {
+        if (m >= pastBefore && getCellInfo(court.id, m).status === 'free') free++;
+      }
+    }
+    return free / 2;
+  }
+
+  /** Pending requests that start in a window, for the chip label in manage mode. */
+  function pendingCount(w: TimeWindow): number {
+    const ids = new Set<string>();
+    for (const court of courts) {
+      for (let m = w.from; m < w.to; m += 30) {
+        const cell = getCellInfo(court.id, m);
+        if (cell.status === 'pending') ids.add(cell.bookingId ?? `${court.id}-${m}`);
+      }
+    }
+    return ids.size;
+  }
+
+  /** "06:00" shows as "06", "06:30" stays "06:30". */
+  const shortTime = (m: number) => (m % 60 === 0 ? hhmm(m).slice(0, 2) : hhmm(m));
+
   return (
     <div
       ref={gridRef}
@@ -131,14 +209,20 @@ export function SlotGrid({
       role="region"
       aria-label={`Lưới giờ sân ${date ?? ''}`}
     >
+      {windows.length > 1 && (
+        <div className="slot-windows" role="group" aria-label="Buổi">
+          {windows.map((w) => (
+            <Chip key={w.id} selected={w.id === active?.id} onClick={() => setChosen({ key, id: w.id })}>
+              {w.name} {shortTime(w.from)}–{shortTime(w.to)}
+              {mode === 'pick' && <small> · {freeHours(w).toLocaleString('vi-VN')} giờ trống</small>}
+              {mode === 'manage' && pendingCount(w) > 0 && <small> · {pendingCount(w)} chờ</small>}
+            </Chip>
+          ))}
+        </div>
+      )}
       <div
         className="slot-grid"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `100px repeat(${totalCols}, minmax(36px, 1fr))`,
-          gap: '3px',
-          alignItems: 'stretch',
-        }}
+        style={{ gridTemplateColumns: `var(--slot-label-width) repeat(${totalCols}, minmax(28px, 1fr))` }}
       >
         {/* Header row */}
         <div className="slot-grid-corner" />
@@ -186,13 +270,15 @@ export function SlotGrid({
                 'cell',
                 'slot-cell',
                 peak ? 'peak' : '',
+                mode === 'pick' && minute < pastBefore ? 'past' : '',
                 sel ? 'sel selected' : '',
                 cell.status,
               ].filter(Boolean).join(' ');
 
               if (mode === 'pick') {
-                const disabled = isTaken || isPending || isConfirmed;
-                const ariaLabel = `${court.name} ${hhmm(minute)} ${disabled ? 'đã có người' : 'trống'}`;
+                const past = minute < pastBefore;
+                const disabled = isTaken || isPending || isConfirmed || past;
+                const ariaLabel = `${court.name} ${hhmm(minute)} ${past ? 'đã qua' : disabled ? 'đã có người' : 'trống'}`;
 
                 return (
                   <button

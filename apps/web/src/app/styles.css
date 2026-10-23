@@ -734,9 +734,37 @@ h2[tabindex='-1']:focus { outline: none; }
   border-radius: var(--radius-full);
 }
 
+/* DESIGN.md "Time windows": one window of at most 12 cells; the grid never widens the page. */
 .slot-grid-wrap {
-  overflow-x: auto;
+  --slot-label-width: 64px;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-md);
   padding-bottom: var(--space-sm);
+}
+
+.slot-windows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.slot-windows small {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.slot-grid {
+  display: grid;
+  gap: 3px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.slot-cell.past {
+  background: var(--color-canvas);
+  border-color: transparent;
+  cursor: not-allowed;
 }
 
 .slot-cell {
@@ -986,6 +1014,15 @@ h2[tabindex='-1']:focus { outline: none; }
   border: 1px solid var(--color-line);
   font: var(--font-meta);
 }
+
+/* From 1024px to 1279px the side panes give the grid more room. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .book-page-panes .pane-l { width: 240px; }
+  .book-page-panes .pane-r { width: 280px; }
+  .pane-m { padding: var(--space-base); }
+}
+
+.player-main, .owner-body, .owner-main, .admin-main, .book-page-panes, .schedule-layout { min-width: 0; }
 
 @media (max-width: 1023px) {
   .book-page-panes {
