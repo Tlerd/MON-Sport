@@ -166,5 +166,11 @@ describe('SlotGrid', () => {
       render(<SlotGrid courts={courts} opensAt={360} closesAt={480} />);
       expect(screen.queryByRole('group', { name: 'Buổi' })).toBeNull();
     });
+
+    it('the chip aria-label holds the count', () => {
+      render(<SlotGrid courts={courts} date="2026-10-24" now={now} />);
+      const morning = screen.getByRole('button', { name: /^Sáng 06–12/ });
+      expect(morning.getAttribute('aria-label')).toBe('Sáng 06–12, 12 giờ trống');
+    });
   });
 });

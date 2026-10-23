@@ -215,13 +215,32 @@ export function SlotGrid({
     >
       {windows.length > 1 && (
         <div className="slot-windows" role="group" aria-label="Buổi">
-          {windows.map((w) => (
-            <Chip key={w.id} selected={w.id === active?.id} onClick={() => { setChosen({ key, id: w.id }); onWindowChange?.(w.id); }}>
-              {w.name} {shortTime(w.from)}–{shortTime(w.to)}
-              {mode === 'pick' && <small> · {freeHours(w).toLocaleString('vi-VN')} giờ trống</small>}
-              {mode === 'manage' && pendingCount(w) > 0 && <small> · {pendingCount(w)} chờ</small>}
-            </Chip>
-          ))}
+          {windows.map((w) => {
+            const countText =
+              mode === 'pick'
+                ? `${freeHours(w).toLocaleString('vi-VN')} giờ trống`
+                : pendingCount(w) > 0
+                  ? `${pendingCount(w)} chờ`
+                  : '';
+            const baseText = `${w.name} ${shortTime(w.from)}–${shortTime(w.to)}`;
+            const fullText = countText ? `${baseText}, ${countText}` : baseText;
+
+            return (
+              <Chip
+                key={w.id}
+                selected={w.id === active?.id}
+                aria-label={fullText}
+                title={countText ? fullText : undefined}
+                onClick={() => {
+                  setChosen({ key, id: w.id });
+                  onWindowChange?.(w.id);
+                }}
+              >
+                {baseText}
+                {countText ? <small className="slot-window-count"> · {countText}</small> : null}
+              </Chip>
+            );
+          })}
         </div>
       )}
       <div

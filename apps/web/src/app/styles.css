@@ -782,9 +782,16 @@ h2[tabindex='-1']:focus { outline: none; }
   gap: var(--space-sm);
 }
 
-.slot-windows small {
+.slot-windows small,
+.slot-window-count {
   font-weight: 400;
   opacity: 0.8;
+}
+
+@media (max-width: 1279px) {
+  .slot-window-count {
+    display: none;
+  }
 }
 
 .slot-grid {
