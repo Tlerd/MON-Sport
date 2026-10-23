@@ -171,56 +171,56 @@ export function Lobby({ refresh = 0, user, onMatchChanged }: LobbyProps) {
   return (
     <section className="panel lobby-panel" aria-labelledby={heading}>
       <h2 id={heading}>Phòng chờ</h2>
+      <div className="filter-chips-row">
+        <div role="group" aria-label="Môn thể thao" className="chips sport-chips">
+          <Chip selected={sport === ''} onClick={() => setSport('')}>
+            Tất cả
+          </Chip>
+          <Chip
+            selected={sport === 'BADMINTON'}
+            icon={<SportIcon sport="BADMINTON" size={16} />}
+            onClick={() => setSport('BADMINTON')}
+          >
+            Cầu lông
+          </Chip>
+          <Chip
+            selected={sport === 'FOOTBALL'}
+            icon={<SportIcon sport="FOOTBALL" size={16} />}
+            onClick={() => setSport('FOOTBALL')}
+          >
+            Bóng đá
+          </Chip>
+        </div>
+
+        <div role="group" aria-label="Ngày chơi" className="chips date-chips">
+          <Chip selected={date === ''} onClick={() => setDate('')}>
+            Tất cả ngày
+          </Chip>
+          {dateOptions.map((opt) => (
+            <Chip
+              key={opt.ymd}
+              selected={date === opt.ymd}
+              onClick={() => setDate(opt.ymd)}
+            >
+              {opt.label}
+            </Chip>
+          ))}
+          <label className={`chip ${isOtherDate ? 'on selected' : ''}`}>
+            <CalendarDays size={14} aria-hidden="true" />
+            <span>Ngày khác</span>
+            <input
+              ref={dateInputRef}
+              type="date"
+              aria-label="Ngày khác"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', width: 0, height: 0 }}
+            />
+          </label>
+        </div>
+      </div>
       <div className="lobby-split">
         <div className="lobby-list-pane">
-          <div className="filter-chips-row">
-            <div role="group" aria-label="Môn thể thao" className="chips sport-chips">
-              <Chip selected={sport === ''} onClick={() => setSport('')}>
-                Tất cả
-              </Chip>
-              <Chip
-                selected={sport === 'BADMINTON'}
-                icon={<SportIcon sport="BADMINTON" size={16} />}
-                onClick={() => setSport('BADMINTON')}
-              >
-                Cầu lông
-              </Chip>
-              <Chip
-                selected={sport === 'FOOTBALL'}
-                icon={<SportIcon sport="FOOTBALL" size={16} />}
-                onClick={() => setSport('FOOTBALL')}
-              >
-                Bóng đá
-              </Chip>
-            </div>
-
-            <div role="group" aria-label="Ngày chơi" className="chips date-chips">
-              <Chip selected={date === ''} onClick={() => setDate('')}>
-                Tất cả ngày
-              </Chip>
-              {dateOptions.map((opt) => (
-                <Chip
-                  key={opt.ymd}
-                  selected={date === opt.ymd}
-                  onClick={() => setDate(opt.ymd)}
-                >
-                  {opt.label}
-                </Chip>
-              ))}
-              <label className={`chip ${isOtherDate ? 'on selected' : ''}`}>
-                <CalendarDays size={14} aria-hidden="true" />
-                <span>Ngày khác</span>
-                <input
-                  ref={dateInputRef}
-                  type="date"
-                  aria-label="Ngày khác"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', width: 0, height: 0 }}
-                />
-              </label>
-            </div>
-          </div>
           {error && <p className="error" role="alert">{error}</p>}
           <div role="status" className="live">
             {matches?.length === 0 && !error && (

@@ -255,8 +255,8 @@ export function SchedulePage() {
       <div className="schedule-layout">
         {/* Main Content Pane */}
         <main className="pane pane-m">
-          <div className="schedule-header row">
-            <h2 className="schedule-title grow">Lịch sân</h2>
+          <div className="schedule-header">
+            <h2 className="schedule-title">Lịch sân</h2>
 
             {/* Venue switcher */}
             {venues.length > 1 && (

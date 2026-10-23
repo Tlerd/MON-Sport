@@ -243,4 +243,21 @@ describe('Lobby (F-011 and F-012)', () => {
     unmount();
     expect(closeMock).toHaveBeenCalledTimes(1);
   });
+
+  it('renders filter chip row above the columns across full width and outside the list pane', async () => {
+    const fetch = vi.fn(() => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) }));
+    vi.stubGlobal('fetch', fetch);
+
+    const { container } = render(<Lobby />);
+    const filterRow = container.querySelector('.filter-chips-row');
+    const lobbySplit = container.querySelector('.lobby-split');
+    const listPane = container.querySelector('.lobby-list-pane');
+
+    expect(filterRow).toBeTruthy();
+    expect(lobbySplit).toBeTruthy();
+    expect(listPane).toBeTruthy();
+
+    expect(Boolean(filterRow!.compareDocumentPosition(lobbySplit!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(listPane!.contains(filterRow)).toBe(false);
+  });
 });
