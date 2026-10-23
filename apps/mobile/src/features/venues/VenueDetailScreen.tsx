@@ -96,8 +96,21 @@ export function VenueDetailScreen({ now: nowProp }: VenueDetailScreenProps = {})
   useEffect(() => {
     if (!venue || windows.length === 0) return;
     const initial = firstWindow(windows, selectedDate, now);
-    if (initial) {
-      setSelectedWindowId(initial.id);
+    if (!initial) return;
+
+    setSelectedWindowId(initial.id);
+
+    if (isToday) {
+      const currentMinute = clock.currentMinute;
+      const currentHalfHour = Math.floor(currentMinute / 30) * 30;
+      let targetMinute = currentHalfHour;
+      if (targetMinute < venue.opensAt) {
+        targetMinute = venue.opensAt;
+      } else if (venue.closesAt - 30 >= venue.opensAt && targetMinute > venue.closesAt - 30) {
+        targetMinute = venue.closesAt - 30;
+      }
+      scrollToMinute(targetMinute, false);
+    } else {
       scrollToMinute(initial.startMinute, false);
     }
   }, [selectedDate, venue?.id, windows]);
@@ -105,6 +118,29 @@ export function VenueDetailScreen({ now: nowProp }: VenueDetailScreenProps = {})
   const handleSelectWindow = (w: TimeWindow) => {
     setSelectedWindowId(w.id);
     scrollToMinute(w.startMinute, true);
+  };
+
+  const handleCourtRowScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const row = e.currentTarget;
+    const scrollLeft = row.scrollLeft;
+    const cells = row.querySelectorAll<HTMLElement>('[data-minute]');
+    let visibleMinute: number | null = null;
+    for (let i = 0; i < cells.length; i++) {
+      const cell = cells[i];
+      const cellWidth = cell.offsetWidth || 64;
+      if (cell.offsetLeft + cellWidth > scrollLeft + 4) {
+        visibleMinute = Number(cell.getAttribute('data-minute'));
+        break;
+      }
+    }
+    if (visibleMinute !== null && windows.length > 0) {
+      const matched =
+        windows.find((w) => visibleMinute! >= w.startMinute && visibleMinute! < w.endMinute) ??
+        windows[windows.length - 1];
+      if (matched && matched.id !== selectedWindowId) {
+        setSelectedWindowId(matched.id);
+      }
+    }
   };
 
   const getFreeHoursForWindow = (w: TimeWindow): number => {
@@ -489,6 +525,7 @@ export function VenueDetailScreen({ now: nowProp }: VenueDetailScreenProps = {})
                     else courtRowRefs.current.delete(court.id);
                   }}
                   data-court-row={court.id}
+                  onScroll={handleCourtRowScroll}
                   style={{
                     display: 'flex',
                     gap: '6px',
