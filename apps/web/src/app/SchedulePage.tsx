@@ -13,7 +13,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Chip } from '../components/Chip.tsx';
 import { SportIcon } from '../components/icons.tsx';
 import { Panel } from '../components/Panel.tsx';
-import { SlotGrid, hhmm, type SlotCellInfo } from '../components/SlotGrid.tsx';
+import { SlotGrid, hhmm, type SelectedSlot, type SlotCellInfo, type WindowId } from '../components/SlotGrid.tsx';
 import { api, ApiError } from '../lib/api.ts';
 import { formatDay, formatTime, formatVnd } from '../lib/format.ts';
 import { useSession } from './session.tsx';
@@ -28,7 +28,7 @@ function formatDeadlineRemaining(createdAt: string, startAt: string) {
   const diffMins = Math.floor(diffMs / 60000);
   const h = Math.floor(diffMins / 60);
   const m = diffMins % 60;
-  if (h > 0) return `${h} giờ ${m > 0 ? `${m} ` : ''}`;
+  if (h > 0) return `${h} giờ ${m > 0 ? `${m}` : ''}`.trim();
   return `${m} phút`;
 }
 
@@ -43,6 +43,7 @@ export function SchedulePage() {
 
   const [bookings, setBookings] = useState<OwnerBookingView[]>([]);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
+  const [selectedWindowId, setSelectedWindowId] = useState<WindowId | undefined>(undefined);
 
   // Phone booking panel state
   const [panelOpen, setPanelOpen] = useState(false);
@@ -146,6 +147,38 @@ export function SchedulePage() {
         return dlA - dlB;
       });
   }, [bookings]);
+
+  // Selected slots to highlight in SlotGrid
+  const selectedSlots = useMemo(() => {
+    if (!selectedBookingId) return null;
+    const req = bookings.find((b) => b.id === selectedBookingId);
+    if (!req) return null;
+    const startM = minuteOfDayVN(new Date(req.startAt));
+    const endM = minuteOfDayVN(new Date(req.endAt));
+    const slots: SelectedSlot[] = [];
+    for (let m = startM; m < endM; m += 30) {
+      slots.push({ courtId: req.courtId, startMinute: m });
+    }
+    return slots;
+  }, [selectedBookingId, bookings]);
+
+  function handleRequestCardClick(req: OwnerBookingView) {
+    setSelectedBookingId(req.id);
+
+    const targetVenue = venues.find((v) => v.courts.some((c) => c.id === req.courtId));
+    if (targetVenue && targetVenue.id !== selectedVenueId) {
+      setSelectedVenueId(targetVenue.id);
+    }
+
+    const reqDate = vnDateString(new Date(req.startAt));
+    if (reqDate !== selectedDate) {
+      setSelectedDate(reqDate);
+    }
+
+    const startM = minuteOfDayVN(new Date(req.startAt));
+    const wId: WindowId = startM < 12 * 60 ? 'sang' : startM < 17 * 60 ? 'chieu' : 'toi';
+    setSelectedWindowId(wId);
+  }
 
   // Decision on request
   async function decide(id: string, action: 'confirm' | 'reject') {
@@ -295,6 +328,9 @@ export function SchedulePage() {
                 date={selectedDate}
                 cells={cells}
                 mode="manage"
+                selected={selectedSlots}
+                windowId={selectedWindowId}
+                onWindowChange={setSelectedWindowId}
                 onPick={handleCellPick}
                 opensAt={selectedVenue.opensAt}
                 closesAt={selectedVenue.closesAt}
@@ -336,31 +372,29 @@ export function SchedulePage() {
                   <div
                     key={req.id}
                     className={`req ${isSelected ? 'on active' : ''}`}
-                    onClick={() => setSelectedBookingId(req.id)}
+                    onClick={() => handleRequestCardClick(req)}
                   >
-                    <div className="row" style={{ alignItems: 'center' }}>
-                      <span className="avatar">{initial(customerName)}</span>
-                      <div className="grow">
-                        <b>{customerName}</b>
-                        <div className="meta tnum">
-                          {courtDisplayName} · {formatTime(req.startAt)}–{formatTime(req.endAt)}
-                        </div>
-                      </div>
-                      <span className="badge wait">
+                    <div className="req-row-1">
+                      <span className="avatar req-avatar">{initial(customerName)}</span>
+                      <b className="req-name">{customerName}</b>
+                      <span className="badge-wait badge wait">
                         <Clock size={12} aria-hidden="true" />
                         <span>{deadlineText}</span>
                       </span>
                     </div>
 
-                    <div className="meta tnum">
-                      {formatVnd(req.priceTotal)} · gửi lúc {formatTime(req.createdAt)}
+                    <div className="req-court-time">
+                      {courtDisplayName} · {formatTime(req.startAt)}–{formatTime(req.endAt)}
                     </div>
 
-                    <div className="two" style={{ display: 'flex', gap: 'var(--space-sm)' }}>
+                    <div className="req-meta">
+                      <span className="req-price">{formatVnd(req.priceTotal)}</span> · gửi lúc {formatTime(req.createdAt)}
+                    </div>
+
+                    <div className="req-actions">
                       <button
                         type="button"
-                        className="btn ghost"
-                        style={{ flex: 1 }}
+                        className="button-secondary btn-secondary"
                         onClick={(e) => {
                           e.stopPropagation();
                           decide(req.id, 'reject');
@@ -370,14 +404,14 @@ export function SchedulePage() {
                       </button>
                       <button
                         type="button"
-                        className="btn"
-                        style={{ flex: 1 }}
+                        className="button-primary btn-primary"
                         onClick={(e) => {
                           e.stopPropagation();
                           decide(req.id, 'confirm');
                         }}
                       >
-                        <Check size={14} aria-hidden="true" /> Xác nhận
+                        <Check size={14} aria-hidden="true" />
+                        <span>Xác nhận</span>
                       </button>
                     </div>
                   </div>

@@ -33,6 +33,8 @@ export interface SlotGridProps {
   className?: string;
   /** The current time; a prop so that tests can fix it. */
   now?: Date;
+  windowId?: WindowId;
+  onWindowChange?: (id: WindowId) => void;
 }
 
 /** DESIGN.md, "Time windows": the grid shows one window of the day, never the whole day. */
@@ -92,6 +94,8 @@ export function SlotGrid({
   closesAt = 1380,
   className = '',
   now = new Date(),
+  windowId,
+  onWindowChange,
 }: SlotGridProps) {
   const gridRef = useRef<HTMLDivElement>(null);
   const windows = windowsFor(opensAt, closesAt);
@@ -99,7 +103,7 @@ export function SlotGrid({
   // A new date or venue starts again from the default window.
   const key = `${date ?? ''}|${opensAt}|${closesAt}`;
   const active =
-    windows.find((w) => w.id === (chosen?.key === key ? chosen.id : firstWindow(windows, date, now))) ?? windows[0];
+    windows.find((w) => w.id === (windowId ?? (chosen?.key === key ? chosen.id : firstWindow(windows, date, now)))) ?? windows[0];
   const clock = vnClock(now);
   const pastBefore = date === clock.date ? clock.minute : -1;
 
@@ -212,7 +216,7 @@ export function SlotGrid({
       {windows.length > 1 && (
         <div className="slot-windows" role="group" aria-label="Buổi">
           {windows.map((w) => (
-            <Chip key={w.id} selected={w.id === active?.id} onClick={() => setChosen({ key, id: w.id })}>
+            <Chip key={w.id} selected={w.id === active?.id} onClick={() => { setChosen({ key, id: w.id }); onWindowChange?.(w.id); }}>
               {w.name} {shortTime(w.from)}–{shortTime(w.to)}
               {mode === 'pick' && <small> · {freeHours(w).toLocaleString('vi-VN')} giờ trống</small>}
               {mode === 'manage' && pendingCount(w) > 0 && <small> · {pendingCount(w)} chờ</small>}
