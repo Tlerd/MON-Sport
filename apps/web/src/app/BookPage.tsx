@@ -8,7 +8,7 @@ import {
   type VenueView,
   type CourtView,
 } from '@monsport/shared';
-import { Calendar, Clock, MapPin } from 'lucide-react';
+import { Calendar, Clock, MapPin, Phone } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Chip } from '../components/Chip.tsx';
@@ -306,7 +306,7 @@ export function BookPage() {
                       <span>· Mở {hhmm(selectedVenue.opensAt)}–{hhmm(selectedVenue.closesAt)}</span>
                       <span>
                         · <a className="call" href={`tel:${selectedVenue.phone}`}>
-                          Gọi chủ sân {selectedVenue.phone}
+                          <Phone size={14} aria-hidden="true" /> Gọi chủ sân {selectedVenue.phone}
                         </a>
                       </span>
                     </div>

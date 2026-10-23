@@ -172,7 +172,7 @@ describe('App', () => {
 
     render(<App />);
     await screen.findByRole('heading', { name: 'Yêu cầu đặt sân' });
-    const bell = await within(screen.getByRole('banner')).findByRole('button', { name: 'Thông báo' });
+    const bell = await within(screen.getByRole('banner')).findByRole('button', { name: /Thông báo/ });
     expect(await within(screen.getByRole('banner')).findByText('1')).toBeTruthy();
 
     fireEvent.click(bell);

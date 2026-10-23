@@ -73,7 +73,7 @@ describe('Notifications', () => {
     render(<Notifications userId="0199a1b2-0000-7000-8000-000000000001" />);
 
     // Shows bell with badge "1"
-    const bell = await screen.findByRole('button', { name: 'Thông báo' });
+    const bell = await screen.findByRole('button', { name: /Thông báo/ });
     expect(screen.getByText('1')).toBeTruthy();
 
     // Click bell opens drawer
@@ -124,7 +124,7 @@ describe('Notifications', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(<Notifications userId="0199a1b2-0000-7000-8000-000000000001" />);
-    const bell = await screen.findByRole('button', { name: 'Thông báo' });
+    const bell = await screen.findByRole('button', { name: /Thông báo/ });
     fireEvent.click(bell);
 
     const readAllBtn = await screen.findByRole('button', { name: 'Đánh dấu tất cả đã đọc' });
@@ -203,5 +203,46 @@ describe('Notifications', () => {
 
     expect(screen.queryByText(/thiết bị này/)).toBeNull();
     expect(screen.queryByText(/chưa hỗ trợ thông báo/)).toBeNull();
+  });
+
+  it('the bell renders an svg, not the emoji text; the badge shows "2" for 2 unread and is absent for 0', async () => {
+    const fetchMock = vi.fn((url: string) => {
+      if (url === '/api/notifications') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            Promise.resolve({
+              unreadCount: 2,
+              items: mockNotifs.items,
+            }),
+        });
+      }
+      return Promise.reject(new Error(`Unexpected fetch ${url}`));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { rerender } = render(<Notifications userId="0199a1b2-0000-7000-8000-000000000001" />);
+    const bell = await screen.findByRole('button', { name: 'Thông báo, 2 chưa đọc' });
+    expect(bell.querySelector('svg')).toBeTruthy();
+    expect(bell.textContent).not.toContain('\u{1F514}');
+    expect(screen.getByText('2')).toBeTruthy();
+
+    fetchMock.mockImplementation((url: string) => {
+      if (url === '/api/notifications') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ unreadCount: 0, items: [] }),
+        });
+      }
+      return Promise.reject(new Error(`Unexpected fetch ${url}`));
+    });
+    rerender(<Notifications userId="0199a1b2-0000-7000-8000-000000000001" refresh={1} />);
+    await waitFor(() => {
+      expect(screen.queryByText('2')).toBeNull();
+      expect(screen.queryByText('0')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Thông báo' })).toBeTruthy();
+    });
   });
 });
