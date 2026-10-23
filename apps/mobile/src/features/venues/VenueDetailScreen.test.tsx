@@ -88,4 +88,67 @@ describe('VenueDetailScreen', () => {
     expect(screen.getByRole('heading', { name: 'Gửi yêu cầu đặt sân' })).toBeDefined();
     expect(screen.getByText(/Chủ sân xác nhận trước 22:00 hôm nay/)).toBeDefined();
   });
+
+  it('with a fixed now, the Tối chip is selected for tomorrow, and the scroll position of a row is the offset of the 17:00 cell', async () => {
+    const fixedNow = new Date('2026-10-23T10:00:00+07:00');
+
+    const fullVenue = {
+      id: 'v1',
+      name: 'Cầu lông A',
+      address: '12 Lê Lợi, Q.1',
+      phone: '0912345678',
+      opensAt: 6 * 60, // 06:00
+      closesAt: 23 * 60, // 23:00
+      courts: [
+        { id: 'c1', name: 'Sân 1', sport: 'BADMINTON' as const, priceNormal: 80000, pricePeak: 120000 },
+      ],
+    };
+
+    vi.spyOn(sessionModule, 'useSession').mockReturnValue({
+      user: { id: 'u1', name: 'An', role: 'USER' },
+      setUser: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+      refresh: vi.fn(),
+      loading: false,
+    });
+
+    vi.spyOn(apiModule, 'api').mockImplementation((url: string) => {
+      if (url.includes('/api/venues')) return Promise.resolve([fullVenue]);
+      if (url.includes('/api/courts/c1/availability')) return Promise.resolve({ free: [] });
+      if (url.includes('/api/matches')) return Promise.resolve([]);
+      return Promise.resolve([]);
+    });
+
+    const { container } = render(
+      <MemoryRouter initialEntries={['/san/v1']}>
+        <Routes>
+          <Route element={<Outlet context={mockContext} />}>
+            <Route path="/san/:venueId" element={<VenueDetailScreen now={fixedNow} />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('12 Lê Lợi, Q.1 · 06:00–23:00')).toBeDefined();
+
+    const courtRow = container.querySelector('[data-court-row="c1"]') as HTMLElement;
+    expect(courtRow).toBeDefined();
+
+    const cell17 = courtRow.querySelector('[data-minute="1020"]') as HTMLElement;
+    expect(cell17).toBeDefined();
+    Object.defineProperty(cell17, 'offsetLeft', { value: 770, configurable: true });
+
+    // Switch date to tomorrow (24/10)
+    const tomorrowBtn = screen.getByRole('button', { name: /24\/10/i });
+    fireEvent.click(tomorrowBtn);
+
+    // Tối chip is selected for tomorrow
+    const toiChip = await screen.findByRole('button', { name: /Tối 17–23/i });
+    expect(toiChip).toBeDefined();
+    expect(toiChip.style.backgroundColor).toBe('var(--color-primary)');
+
+    // Scroll position of the row is the offset of the 17:00 cell
+    expect(courtRow.scrollLeft).toBe(cell17.offsetLeft);
+  });
 });

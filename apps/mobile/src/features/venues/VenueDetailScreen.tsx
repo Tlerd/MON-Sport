@@ -1,6 +1,6 @@
 import { bookingPrice, type Availability, type MatchView, type VenueView } from '@monsport/shared';
 import { Calendar, MoreVertical, Phone, Users } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
 import { ActionBar } from '../../components/ActionBar.tsx';
 import { Chip } from '../../components/Chip.tsx';
@@ -13,6 +13,7 @@ import { api, ApiError } from '../../lib/api.ts';
 import { formatDay, formatTime, formatVnd, hhmm } from '../../lib/format.ts';
 import { useSession } from '../../lib/session.tsx';
 import type { ShellContextType } from '../../lib/shell-context.ts';
+import { firstWindow, vnClock, windowsFor, type TimeWindow } from '../../lib/windows.ts';
 
 function getLocalDateString(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -27,7 +28,13 @@ function getDayChipLabel(d: Date, idx: number): string {
   return `${dowStr} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
 }
 
-export function VenueDetailScreen() {
+export interface VenueDetailScreenProps {
+  now?: Date | number;
+}
+
+export function VenueDetailScreen({ now: nowProp }: VenueDetailScreenProps = {}) {
+  const now = nowProp ?? new Date();
+  const clock = useMemo(() => vnClock(now), [now]);
   const { venueId } = useParams<{ venueId: string }>();
   const navigate = useNavigate();
   const { user } = useSession();
@@ -39,18 +46,80 @@ export function VenueDetailScreen() {
   // Date selection
   const days = useMemo(() => {
     const list: Date[] = [];
-    const now = new Date();
+    const base = new Date(now);
     for (let i = 0; i < 7; i++) {
-      const d = new Date(now);
-      d.setDate(now.getDate() + i);
+      const d = new Date(base);
+      d.setDate(base.getDate() + i);
       list.push(d);
     }
     return list;
-  }, []);
+  }, [now]);
 
-  const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateString(new Date()));
+  const [selectedDate, setSelectedDate] = useState<string>(() => vnClock(now).date);
+  const isToday = selectedDate === clock.date;
   const [availabilityByCourt, setAvailabilityByCourt] = useState<Record<string, Availability['free']>>({});
   const [matches, setMatches] = useState<MatchView[]>([]);
+
+  // Windows and scrolling state
+  const windows = useMemo(
+    () => (venue ? windowsFor(venue.opensAt, venue.closesAt) : []),
+    [venue],
+  );
+  const [selectedWindowId, setSelectedWindowId] = useState<string | null>(null);
+  const courtRowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  const scrollToMinute = (minute: number, smooth = true) => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const behavior = !smooth || prefersReduced ? 'auto' : 'smooth';
+
+    courtRowRefs.current.forEach((row) => {
+      if (!row) return;
+      const cell =
+        row.querySelector<HTMLElement>(`[data-minute="${minute}"]`) ||
+        Array.from(row.querySelectorAll<HTMLElement>('[data-minute]')).find((el) => {
+          const m = Number(el.getAttribute('data-minute'));
+          return m >= minute;
+        });
+
+      if (cell) {
+        const offset = cell.offsetLeft;
+        row.scrollLeft = offset;
+        if (typeof row.scrollTo === 'function') {
+          row.scrollTo({ left: offset, behavior });
+        }
+      }
+    });
+  };
+
+  useEffect(() => {
+    if (!venue || windows.length === 0) return;
+    const initial = firstWindow(windows, selectedDate, now);
+    if (initial) {
+      setSelectedWindowId(initial.id);
+      scrollToMinute(initial.startMinute, false);
+    }
+  }, [selectedDate, venue?.id, windows]);
+
+  const handleSelectWindow = (w: TimeWindow) => {
+    setSelectedWindowId(w.id);
+    scrollToMinute(w.startMinute, true);
+  };
+
+  const getFreeHoursForWindow = (w: TimeWindow): number => {
+    if (!venue) return 0;
+    let freeHalfHours = 0;
+    for (const court of venue.courts) {
+      for (let m = w.startMinute; m < w.endMinute; m += 30) {
+        const isPast = isToday && m < clock.currentMinute;
+        if (!isPast && isSlotFree(court.id, m)) {
+          freeHalfHours++;
+        }
+      }
+    }
+    return freeHalfHours * 0.5;
+  };
 
   // Selected slot state
   const [selectedCourtId, setSelectedCourtId] = useState<string | null>(null);
@@ -217,7 +286,8 @@ export function VenueDetailScreen() {
       : slotPrice;
 
   const handleSlotClick = (courtId: string, minute: number) => {
-    if (!isSlotFree(courtId, minute)) return;
+    const isPast = isToday && minute < clock.currentMinute;
+    if (isPast || !isSlotFree(courtId, minute)) return;
     if (selectedCourtId === courtId && selectedStartMinute === minute) {
       setSelectedCourtId(null);
       setSelectedStartMinute(null);
@@ -362,6 +432,33 @@ export function VenueDetailScreen() {
           </div>
         </div>
 
+        {/* Window chips: Sáng, Chiều, Tối */}
+        {windows.length > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              gap: 'var(--space-sm)',
+              overflowX: 'auto',
+              padding: '0 var(--space-base) var(--space-sm)',
+              scrollbarWidth: 'none',
+            }}
+          >
+            {windows.map((w) => {
+              const freeHours = getFreeHoursForWindow(w);
+              const isSelected = selectedWindowId === w.id;
+              return (
+                <Chip
+                  key={w.id}
+                  selected={isSelected}
+                  onClick={() => handleSelectWindow(w)}
+                >
+                  {`${w.label} · ${freeHours} giờ trống`}
+                </Chip>
+              );
+            })}
+          </div>
+        )}
+
         {/* Court slot grid: one horizontal scroll row per court */}
         <div style={{ backgroundColor: 'var(--color-surface)', marginBottom: 'var(--space-sm)' }}>
           {venue.courts.map((court, cIdx) => {
@@ -387,6 +484,11 @@ export function VenueDetailScreen() {
                 </div>
 
                 <div
+                  ref={(el) => {
+                    if (el) courtRowRefs.current.set(court.id, el);
+                    else courtRowRefs.current.delete(court.id);
+                  }}
+                  data-court-row={court.id}
                   style={{
                     display: 'flex',
                     gap: '6px',
@@ -396,18 +498,21 @@ export function VenueDetailScreen() {
                   }}
                 >
                   {slotMinutes.map((minute) => {
-                    const free = isSlotFree(court.id, minute);
+                    const isPast = isToday && minute < clock.currentMinute;
+                    const free = !isPast && isSlotFree(court.id, minute);
                     const isSelected = selectedCourtId === court.id && selectedStartMinute === minute;
                     const peak = isPeakHour(minute);
                     const price = peak ? court.pricePeak : court.priceNormal;
+                    const statusText = isPast ? 'đã qua' : free ? 'trống' : 'đã có người';
 
                     return (
                       <button
                         key={minute}
+                        data-minute={minute}
                         type="button"
                         disabled={!free}
                         onClick={() => handleSlotClick(court.id, minute)}
-                        aria-label={`${court.name} ${hhmm(minute)} ${free ? 'trống' : 'đã có người'}`}
+                        aria-label={`${court.name} ${hhmm(minute)} ${statusText}`}
                         style={{
                           flex: 'none',
                           width: '64px',
@@ -465,7 +570,7 @@ export function VenueDetailScreen() {
                             lineHeight: 1,
                           }}
                         >
-                          {Math.round(price / 1000)}k
+                          {isPast ? 'đã qua' : free ? `${Math.round(price / 1000)}k` : 'hết'}
                         </small>
                       </button>
                     );

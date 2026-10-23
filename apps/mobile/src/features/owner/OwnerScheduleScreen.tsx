@@ -5,7 +5,7 @@ import {
   type VenueView,
 } from '@monsport/shared';
 import { Calendar, ChevronDown, Plus, User } from 'lucide-react';
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { Chip } from '../../components/Chip.tsx';
 import { ContextBar } from '../../components/ContextBar.tsx';
@@ -21,6 +21,7 @@ import {
   todayVN,
 } from '../../lib/format.ts';
 import type { ShellContextType } from '../../lib/shell-context.ts';
+import { firstWindow, vnClock, windowsFor, type TimeWindow } from '../../lib/windows.ts';
 
 interface SlotSelection {
   courtId: string;
@@ -29,13 +30,20 @@ interface SlotSelection {
   date: string;
 }
 
-export function OwnerScheduleScreen() {
+export interface OwnerScheduleScreenProps {
+  now?: Date | number;
+}
+
+export function OwnerScheduleScreen({ now: nowProp }: OwnerScheduleScreenProps = {}) {
+  const now = nowProp ?? new Date();
+  const clock = useMemo(() => vnClock(now), [now]);
   const { setTitle, setOnBack, setTopBarActions, refreshCounts } =
     useOutletContext<ShellContextType>();
 
   const [venues, setVenues] = useState<VenueView[]>([]);
   const [selectedVenueId, setSelectedVenueId] = useState<string>('');
-  const [selectedDate, setSelectedDate] = useState<string>(todayVN);
+  const [selectedDate, setSelectedDate] = useState<string>(() => clock.date);
+  const isToday = selectedDate === clock.date;
   const [bookings, setBookings] = useState<OwnerBookingView[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
@@ -49,7 +57,7 @@ export function OwnerScheduleScreen() {
   const [saving, setSaving] = useState(false);
   const [sheetError, setSheetError] = useState('');
 
-  const today = todayVN();
+  const today = clock.date;
   const yesterday = shiftDateVN(today, -1);
   const tomorrow = shiftDateVN(today, 1);
 
@@ -193,6 +201,63 @@ export function OwnerScheduleScreen() {
     slots.push(m);
   }
 
+  const windows = useMemo(
+    () => (selectedVenue ? windowsFor(selectedVenue.opensAt, selectedVenue.closesAt) : []),
+    [selectedVenue],
+  );
+  const [selectedWindowId, setSelectedWindowId] = useState<string | null>(null);
+  const courtRowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  const scrollToMinute = (minute: number, smooth = true) => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const behavior = !smooth || prefersReduced ? 'auto' : 'smooth';
+
+    courtRowRefs.current.forEach((row) => {
+      if (!row) return;
+      const cell =
+        row.querySelector<HTMLElement>(`[data-minute="${minute}"]`) ||
+        Array.from(row.querySelectorAll<HTMLElement>('[data-minute]')).find((el) => {
+          const m = Number(el.getAttribute('data-minute'));
+          return m >= minute;
+        });
+
+      if (cell) {
+        const offset = cell.offsetLeft;
+        row.scrollLeft = offset;
+        if (typeof row.scrollTo === 'function') {
+          row.scrollTo({ left: offset, behavior });
+        }
+      }
+    });
+  };
+
+  useEffect(() => {
+    if (!selectedVenue || windows.length === 0) return;
+    const initial = firstWindow(windows, selectedDate, now);
+    if (initial) {
+      setSelectedWindowId(initial.id);
+      scrollToMinute(initial.startMinute, false);
+    }
+  }, [selectedDate, selectedVenue?.id, windows]);
+
+  const handleSelectWindow = (w: TimeWindow) => {
+    setSelectedWindowId(w.id);
+    scrollToMinute(w.startMinute, true);
+  };
+
+  const getPendingCountForWindow = (w: TimeWindow): number => {
+    if (!selectedVenue) return 0;
+    return bookings.filter((b) => {
+      if (b.status !== 'PENDING') return false;
+      const bDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(b.startAt));
+      if (bDate !== selectedDate) return false;
+      const bStart = minuteOfDayVN(new Date(b.startAt));
+      return bStart >= w.startMinute && bStart < w.endMinute;
+    }).length;
+  };
+
   return (
     <div>
       {/* Date switcher chips */}
@@ -225,6 +290,32 @@ export function OwnerScheduleScreen() {
           gap: 'var(--space-lg)',
         }}
       >
+        {/* Window chips: Sáng, Chiều, Tối */}
+        {windows.length > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              gap: 'var(--space-sm)',
+              overflowX: 'auto',
+              paddingBottom: 'var(--space-xs)',
+              scrollbarWidth: 'none',
+            }}
+          >
+            {windows.map((w) => {
+              const pendingCount = getPendingCountForWindow(w);
+              const isSelected = selectedWindowId === w.id;
+              return (
+                <Chip
+                  key={w.id}
+                  selected={isSelected}
+                  onClick={() => handleSelectWindow(w)}
+                >
+                  {`${w.label} · ${pendingCount} chờ`}
+                </Chip>
+              );
+            })}
+          </div>
+        )}
         {error && (
           <div
             role="alert"
@@ -348,6 +439,11 @@ export function OwnerScheduleScreen() {
 
               {/* Horizontal Slot Row */}
               <div
+                ref={(el) => {
+                  if (el) courtRowRefs.current.set(court.id, el);
+                  else courtRowRefs.current.delete(court.id);
+                }}
+                data-court-row={court.id}
                 style={{
                   display: 'flex',
                   gap: 'var(--space-sm)',
@@ -377,6 +473,7 @@ export function OwnerScheduleScreen() {
                     return (
                       <div
                         key={minute}
+                        data-minute={minute}
                         style={{
                           flexShrink: 0,
                           width: '88px',
@@ -413,10 +510,41 @@ export function OwnerScheduleScreen() {
                     );
                   }
 
+                  const isPast = isToday && minute < clock.currentMinute;
+                  if (isPast) {
+                    return (
+                      <div
+                        key={minute}
+                        data-minute={minute}
+                        aria-label={`${court.name} ${hhmm(minute)} đã qua`}
+                        style={{
+                          flexShrink: 0,
+                          width: '88px',
+                          padding: 'var(--space-sm)',
+                          borderRadius: 'var(--radius-md)',
+                          backgroundColor: 'var(--color-canvas)',
+                          border: '1px solid var(--color-line)',
+                          color: 'var(--color-ink-muted)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 'var(--space-xs)',
+                          cursor: 'not-allowed',
+                          opacity: 0.6,
+                        }}
+                      >
+                        <span className="tnum" style={{ font: 'var(--font-label)', textDecoration: 'line-through' }}>
+                          {hhmm(minute)}
+                        </span>
+                        <span style={{ font: 'var(--font-meta)' }}>đã qua</span>
+                      </div>
+                    );
+                  }
+
                   // Free slot -> Tap to open Phone Booking Sheet
                   return (
                     <button
                       key={minute}
+                      data-minute={minute}
                       type="button"
                       onClick={() => handleOpenPhoneBooking(court.id, court.name, minute)}
                       aria-label={`${court.name} ${hhmm(minute)} trống, bấm để nhập`}

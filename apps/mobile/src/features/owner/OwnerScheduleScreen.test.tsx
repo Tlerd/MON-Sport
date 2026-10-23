@@ -143,4 +143,27 @@ describe('OwnerScheduleScreen', () => {
       expect(screen.getByText('Bình')).toBeDefined();
     });
   });
+
+  it('disables slots before current time on today with label đã qua and displays window chips', async () => {
+    // 18:30 VN time
+    const fixedNow = new Date(`${todayVNStr}T11:30:00.000Z`); // 18:30 VN
+
+    render(
+      <MemoryRouter initialEntries={['/chu-san/lich']}>
+        <Routes>
+          <Route element={<Outlet context={mockContext} />}>
+            <Route path="/chu-san/lich" element={<OwnerScheduleScreen now={fixedNow} />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    // Window chip
+    await waitFor(() => {
+      expect(screen.getByText(/Tối 17–20 · 0 chờ/)).toBeDefined();
+    });
+
+    // 18:00 is before 18:30, so 18:00 should be "đã qua"
+    expect(screen.getByLabelText(/Sân 1 18:00 đã qua/i)).toBeDefined();
+  });
 });
