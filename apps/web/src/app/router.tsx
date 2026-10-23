@@ -59,6 +59,14 @@ export const routes: RouteObject[] = [
         ),
       },
       {
+        path: '/san/:id',
+        element: (
+          <RoleGuard allowed={['GUEST', 'USER']}>
+            <BookPage />
+          </RoleGuard>
+        ),
+      },
+      {
         path: '/phong-cho',
         element: (
           <RoleGuard allowed={['GUEST', 'USER']}>

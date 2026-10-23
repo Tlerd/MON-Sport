@@ -243,10 +243,11 @@ export function SlotGrid({
           })}
         </div>
       )}
-      <div
-        className="slot-grid"
-        style={{ gridTemplateColumns: `var(--slot-label-width) repeat(${totalCols}, minmax(28px, 1fr))` }}
-      >
+      <div className="slot-grid-scroll">
+        <div
+          className="slot-grid"
+          style={{ gridTemplateColumns: `var(--slot-label-width) repeat(${totalCols}, minmax(28px, 1fr))` }}
+        >
         {/* Header row */}
         <div className="slot-grid-corner" />
         {cols.map((minute, i) => {
@@ -343,6 +344,7 @@ export function SlotGrid({
             })}
           </div>
         ))}
+      </div>
       </div>
     </div>
   );

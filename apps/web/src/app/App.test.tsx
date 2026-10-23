@@ -324,4 +324,27 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Báo cáo tài chính' })).toBeTruthy();
     expect(await screen.findByText('960.000đ')).toBeTruthy();
   });
+
+  it('renders topnav with brand, nav items, and account area, and routes /san/:id to the venue in BookPage', async () => {
+    const venue = { id: '0199a1b2-0000-7000-8000-000000000002', name: 'Sân Cầu Lông B', address: '456 Lê Lợi', phone: '0907654321', opensAt: 360, closesAt: 1380, courts: [] };
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url === '/api/auth/me') return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ id: 'u1', name: 'Minh', role: 'USER' }) });
+      if (url === '/api/notifications') return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ unreadCount: 0, items: [] }) });
+      if (url === '/api/venues') return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([venue]) });
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) });
+    }));
+
+    window.history.pushState({}, '', '/san/0199a1b2-0000-7000-8000-000000000002');
+    render(<App />);
+
+    const banner = screen.getByRole('banner');
+    expect(await within(banner).findByText('Minh')).toBeTruthy();
+    expect(within(banner).getByText('MONSPORT')).toBeTruthy();
+    expect(within(banner).getByRole('link', { name: /Đặt sân/ })).toBeTruthy();
+    expect(within(banner).getByRole('link', { name: /Phòng chờ/ })).toBeTruthy();
+    expect(within(banner).getByRole('link', { name: /Lịch của tôi/ })).toBeTruthy();
+    expect(within(banner).getByText('Minh')).toBeTruthy();
+
+    expect(await screen.findByRole('heading', { name: 'Sân Cầu Lông B' })).toBeTruthy();
+  });
 });

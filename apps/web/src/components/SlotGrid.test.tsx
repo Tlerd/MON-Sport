@@ -172,5 +172,14 @@ describe('SlotGrid', () => {
       const morning = screen.getByRole('button', { name: /^Sáng 06–12/ });
       expect(morning.getAttribute('aria-label')).toBe('Sáng 06–12, 12 giờ trống');
     });
+
+    it('wraps the slot grid in a dedicated scroll container to scroll inside its own box', () => {
+      const { container } = render(<SlotGrid courts={courts} date="2026-10-24" now={now} />);
+      const scrollBox = container.querySelector('.slot-grid-scroll');
+      const grid = container.querySelector('.slot-grid');
+      expect(scrollBox).toBeTruthy();
+      expect(grid).toBeTruthy();
+      expect(scrollBox!.contains(grid)).toBe(true);
+    });
   });
 });

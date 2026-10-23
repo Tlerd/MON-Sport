@@ -10,7 +10,7 @@ import {
 } from '@monsport/shared';
 import { Calendar, Clock, MapPin, Phone } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { Chip } from '../components/Chip.tsx';
 import { SportIcon } from '../components/icons.tsx';
 import { SlotGrid, hhmm, type SlotCellInfo } from '../components/SlotGrid.tsx';
@@ -58,6 +58,7 @@ function formatPriceRange(courts: CourtView[]): string {
 export function BookPage() {
   const { user, bumpRefresh } = useSession();
   const navigate = useNavigate();
+  const { id: routeVenueId } = useParams<{ id?: string }>();
 
   const [venues, setVenues] = useState<VenueView[]>([]);
   const [selectedVenueId, setSelectedVenueId] = useState<string>('');
@@ -82,13 +83,17 @@ export function BookPage() {
     api<VenueView[]>('/api/venues').then(
       (data) => {
         setVenues(data);
-        if (data.length > 0 && !selectedVenueId) {
-          setSelectedVenueId(data[0].id);
+        if (data.length > 0) {
+          if (routeVenueId && data.some((v) => v.id === routeVenueId)) {
+            setSelectedVenueId(routeVenueId);
+          } else if (!selectedVenueId) {
+            setSelectedVenueId(data[0].id);
+          }
         }
       },
       () => setError('Không tải được danh sách đơn vị'),
     );
-  }, []);
+  }, [routeVenueId]);
 
   const selectedVenue = venues.find((v) => v.id === selectedVenueId) ?? venues[0];
   const selectedCourt = selectedVenue?.courts.find((c) => c.id === selectedCourtId) ?? selectedVenue?.courts[0];
@@ -296,7 +301,7 @@ export function BookPage() {
           <main className="pane pane-m">
             {selectedVenue ? (
               <>
-                <div className="v-head row">
+                <div className="v-head">
                   <div className="grow">
                     <h2 id="heading-gio-trong">{selectedVenue.name}</h2>
                     <div className="meta">

@@ -260,4 +260,20 @@ describe('Lobby (F-011 and F-012)', () => {
     expect(Boolean(filterRow!.compareDocumentPosition(lobbySplit!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(listPane!.contains(filterRow)).toBe(false);
   });
+
+  it('places lobby-detail-pane after lobby-list-pane in the DOM order for mobile column stacking', async () => {
+    const fetch = vi.fn(() => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([m1]) }));
+    vi.stubGlobal('fetch', fetch);
+
+    const { container } = render(<Lobby />);
+    const lobbySplit = container.querySelector('.lobby-split');
+    const listPane = container.querySelector('.lobby-list-pane');
+    const detailPane = container.querySelector('.lobby-detail-pane');
+
+    expect(lobbySplit).toBeTruthy();
+    expect(listPane).toBeTruthy();
+    expect(detailPane).toBeTruthy();
+    expect(lobbySplit!.children[0]).toBe(listPane);
+    expect(lobbySplit!.children[1]).toBe(detailPane);
+  });
 });
