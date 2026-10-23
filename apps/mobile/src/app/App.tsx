@@ -2,9 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { TabBar } from '../components/TabBar.tsx';
 import { TopBar } from '../components/TopBar.tsx';
-import { useHideOnScroll } from '../hooks/useHideOnScroll.ts';
 import { api } from '../lib/api.ts';
 import type { ShellContextType } from '../lib/shell-context.ts';
+import { BarsProvider } from './bars.tsx';
 import { useSession } from './session.tsx';
 
 export type { ShellContextType };
@@ -20,8 +20,6 @@ export function App() {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [pendingRequests, setPendingRequests] = useState(0);
-
-  const { hidden, tabHidden } = useHideOnScroll({ locked: isSheetOpen });
 
   const refreshCounts = async () => {
     if (!user) return;
@@ -90,47 +88,47 @@ export function App() {
   const isDetailScreen = Boolean(onBack);
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        backgroundColor: 'var(--color-canvas)',
-        position: 'relative',
-        paddingTop: '52px',
-        paddingBottom: isDetailScreen ? 'env(safe-area-inset-bottom, 0px)' : 'calc(80px + env(safe-area-inset-bottom, 0px))',
-      }}
-    >
-      <TopBar
-        title={title}
-        onBack={onBack}
-        actions={topBarActions}
-        hidden={hidden}
-      />
-
-      <main style={{ minHeight: 'calc(100vh - 52px)' }}>
-        <Outlet
-          context={{
-            setTitle,
-            setOnBack,
-            setTopBarActions,
-            setIsSheetOpen,
-            unreadNotifications,
-            pendingRequests,
-            refreshCounts,
-          }}
+    <BarsProvider>
+      <div
+        style={{
+          minHeight: '100vh',
+          backgroundColor: 'var(--color-canvas)',
+          position: 'relative',
+          paddingTop: '52px',
+          paddingBottom: isDetailScreen ? 'env(safe-area-inset-bottom, 0px)' : 'calc(80px + env(safe-area-inset-bottom, 0px))',
+        }}
+      >
+        <TopBar
+          title={title}
+          onBack={onBack}
+          actions={topBarActions}
         />
-      </main>
 
-      {!isDetailScreen && (
-        <TabBar
-          role={user?.role ?? null}
-          activePath={location.pathname}
-          onSelect={(path) => navigate(path)}
-          unreadNotifications={unreadNotifications}
-          pendingRequests={pendingRequests}
-          userInitial={initial}
-          hidden={tabHidden}
-        />
-      )}
-    </div>
+        <main style={{ minHeight: 'calc(100vh - 52px)' }}>
+          <Outlet
+            context={{
+              setTitle,
+              setOnBack,
+              setTopBarActions,
+              setIsSheetOpen,
+              unreadNotifications,
+              pendingRequests,
+              refreshCounts,
+            }}
+          />
+        </main>
+
+        {!isDetailScreen && (
+          <TabBar
+            role={user?.role ?? null}
+            activePath={location.pathname}
+            onSelect={(path) => navigate(path)}
+            unreadNotifications={unreadNotifications}
+            pendingRequests={pendingRequests}
+            userInitial={initial}
+          />
+        )}
+      </div>
+    </BarsProvider>
   );
 }

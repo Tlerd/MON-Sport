@@ -9,6 +9,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { HTMLAttributes, ReactNode } from 'react';
+import { useBars } from '../lib/bars.tsx';
 
 export type UserRole = 'ADMIN' | 'OWNER' | 'USER' | null;
 
@@ -37,10 +38,12 @@ export function TabBar({
   unreadNotifications = 0,
   pendingRequests = 0,
   userInitial,
-  hidden = false,
+  hidden: hiddenProp,
   style,
   ...rest
 }: TabBarProps) {
+  const { hidden: barsHidden, tabHidden } = useBars();
+  const hidden = hiddenProp !== undefined ? hiddenProp : (tabHidden ?? barsHidden);
   if (role === 'ADMIN') {
     return null;
   }

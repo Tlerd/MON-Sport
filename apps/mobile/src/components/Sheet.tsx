@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useBars } from '../lib/bars.tsx';
 
 export interface SheetProps {
   open: boolean;
@@ -16,13 +17,30 @@ export interface SheetProps {
 export function Sheet({ open, onClose, title, children, primaryAction }: SheetProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const touchStartY = useRef<number | null>(null);
+  const { setLocked } = useBars();
+
+  useEffect(() => {
+    if (open) {
+      setLocked(true);
+      return () => {
+        setLocked(false);
+      };
+    } else {
+      setLocked(false);
+    }
+  }, [open, setLocked]);
+
+  const handleClose = () => {
+    setLocked(false);
+    onClose();
+  };
 
   useEffect(() => {
     if (!open) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        handleClose();
         return;
       }
       if (e.key === 'Tab' && dialogRef.current) {
@@ -68,7 +86,7 @@ export function Sheet({ open, onClose, title, children, primaryAction }: SheetPr
     if (touchStartY.current !== null) {
       const diff = e.changedTouches[0].clientY - touchStartY.current;
       if (diff > 60) {
-        onClose();
+        handleClose();
       }
       touchStartY.current = null;
     }
@@ -90,7 +108,7 @@ export function Sheet({ open, onClose, title, children, primaryAction }: SheetPr
     >
       {/* Backdrop */}
       <div
-        onClick={onClose}
+        onClick={handleClose}
         style={{
           position: 'absolute',
           inset: 0,
@@ -143,7 +161,7 @@ export function Sheet({ open, onClose, title, children, primaryAction }: SheetPr
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Đóng"
             style={{
               border: 'none',

@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode } from 'react';
+import { useBars } from '../lib/bars.tsx';
 
 export interface ActionBarProps extends HTMLAttributes<HTMLElement> {
   title: string;
@@ -16,11 +17,13 @@ export function ActionBar({
   actionLabel,
   onAction,
   disabled = false,
-  hidden = false,
+  hidden: hiddenProp,
   visible = true,
   style,
   ...rest
 }: ActionBarProps) {
+  const { hidden: barsHidden } = useBars();
+  const hidden = hiddenProp !== undefined ? hiddenProp : barsHidden;
   if (!visible) return null;
 
   return (

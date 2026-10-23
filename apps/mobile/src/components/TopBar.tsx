@@ -1,5 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import type { HTMLAttributes, ReactNode } from 'react';
+import { useBars } from '../lib/bars.tsx';
 
 export interface TopBarProps extends HTMLAttributes<HTMLElement> {
   title?: string;
@@ -8,7 +9,9 @@ export interface TopBarProps extends HTMLAttributes<HTMLElement> {
   hidden?: boolean;
 }
 
-export function TopBar({ title, onBack, actions, hidden = false, style, ...rest }: TopBarProps) {
+export function TopBar({ title, onBack, actions, hidden: hiddenProp, style, ...rest }: TopBarProps) {
+  const { hidden: barsHidden } = useBars();
+  const hidden = hiddenProp !== undefined ? hiddenProp : barsHidden;
   return (
     <header
       style={{
