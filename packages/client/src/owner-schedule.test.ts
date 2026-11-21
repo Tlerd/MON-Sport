@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bookingsOfDay, ownerDurationsAt, ownerStartableMinutes } from './owner-schedule.ts';
+import {
+  bookingsOfDay,
+  formatRecurringNotice,
+  ownerDurationsAt,
+  ownerStartableMinutes,
+} from './owner-schedule.ts';
 
 const NOW = new Date('2026-11-06T15:10:00+07:00');
 const range = (date: string, from: string, to: string) => ({
@@ -39,5 +44,39 @@ describe('owner schedule helpers', () => {
       { id: 'b2', courtId: 'c2', startAt: '2026-11-06T18:00:00+07:00' },
       { id: 'b3', courtId: 'c1', startAt: '2026-11-06T23:30:00+07:00' },
     ]);
+  });
+
+  it('AC-4: formatRecurringNotice formats created count and VN dd/mm skipped dates', () => {
+    const baseBooking = {
+      id: 'b1',
+      courtId: 'c1',
+      startAt: '2026-11-13T16:00:00+07:00',
+      endAt: '2026-11-13T17:00:00+07:00',
+      status: 'CONFIRMED' as const,
+      source: 'PHONE' as const,
+      priceTotal: 100000,
+      confirmDeadline: null,
+      confirmedAt: '2026-11-06T10:00:00+07:00',
+      cancelledAt: null,
+      createdAt: '2026-11-06T10:00:00+07:00',
+      seriesId: '00000000-0000-4000-8000-000000000099',
+      paidAtVenue: false,
+      customer: { name: 'Khách', phone: null },
+    };
+    expect(
+      formatRecurringNotice({
+        seriesId: '00000000-0000-4000-8000-000000000099',
+        created: [baseBooking, baseBooking, baseBooking],
+        skipped: [],
+      }),
+    ).toBe('Đã tạo 3 buổi');
+
+    expect(
+      formatRecurringNotice({
+        seriesId: '00000000-0000-4000-8000-000000000099',
+        created: [baseBooking, baseBooking],
+        skipped: [{ startAt: '2026-11-20T23:30:00+07:00', endAt: '2026-11-21T00:30:00+07:00' }],
+      }),
+    ).toBe('Đã tạo 2 buổi. Bỏ qua 1 buổi trùng giờ: 20/11');
   });
 });

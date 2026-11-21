@@ -141,6 +141,7 @@ function mockStandardApi(options?: {
   pending?: () => unknown;
   availability?: (courtId: string, date: string) => unknown;
   postBooking?: (body: unknown) => unknown;
+  postRecurring?: (body: unknown) => unknown;
 }) {
   vi.mocked(clientModule.api).mockImplementation((async (path: string, init?: { method?: string; json?: unknown }) => {
     if (path === '/api/owner/venues') {
@@ -154,6 +155,9 @@ function mockStandardApi(options?: {
     }
     if (path === '/api/auth/login' && init?.method === 'POST') {
       return { user: OWNER };
+    }
+    if (path === '/api/owner/bookings/recurring' && init?.method === 'POST') {
+      if (options?.postRecurring) return options.postRecurring(init.json);
     }
     if (path === '/api/owner/bookings' && init?.method === 'POST') {
       if (options?.postBooking) return options.postBooking(init.json);
@@ -853,5 +857,43 @@ describe('ScheduleScreen', () => {
 
     fireEvent.keyDown(next, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(within(rowOf('Sân 2')).getByRole('button', { name: 'Sân 2 16:30' }));
+  });
+
+  it('AC-4: recurring save shows created and skipped dates notice on ScheduleScreen and reloads court and bookings', async () => {
+    const recurringBooking = mkBooking('b-rec', {
+      courtId: C1,
+      startAt: `${TODAY}T16:00:00+07:00`,
+      endAt: `${TODAY}T17:00:00+07:00`,
+      customer: { name: 'Anh Minh', phone: null },
+    });
+    let confirmedCalls = 0;
+    mockStandardApi({
+      confirmed: () => {
+        confirmedCalls += 1;
+        return confirmedCalls === 1 ? [] : [recurringBooking];
+      },
+      postRecurring: () => ({
+        seriesId: '00000000-0000-4000-8000-000000000099',
+        created: [recurringBooking, recurringBooking],
+        skipped: [{ startAt: '2026-11-20T16:00:00+07:00', endAt: '2026-11-20T17:00:00+07:00' }],
+      }),
+    });
+    renderScreen(OWNER);
+
+    const row = await screen.findByRole('group', { name: 'Giờ trống Sân 1' });
+    const cell = await within(row).findByRole('button', { name: 'Sân 1 16:00' });
+    fireEvent.click(cell);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Nhập booking khách gọi' });
+    fireEvent.click(within(dialog).getByLabelText('Lặp lại hằng tuần'));
+    fireEvent.change(within(dialog).getByLabelText('Số tuần'), { target: { value: '3' } });
+
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu booking' }));
+    });
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nhập booking khách gọi' })).toBeNull());
+    expect(screen.getByRole('status').textContent).toBe('Đã tạo 2 buổi. Bỏ qua 1 buổi trùng giờ: 20/11');
+    expect(confirmedCalls).toBeGreaterThanOrEqual(2);
   });
 });
