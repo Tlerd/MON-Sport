@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as clientModule from '@monsport/client';
 import { ApiError } from '@monsport/client';
-import { PHONE_MESSAGE, type FreeRange } from '@monsport/shared';
+import { ALL_WEEKS_TAKEN, PHONE_MESSAGE, type FreeRange } from '@monsport/shared';
 import { BarsProvider } from '../../app/bars';
 import { PhoneBookingSheet, type PhoneBookingSheetProps } from './PhoneBookingSheet';
 
@@ -355,5 +355,87 @@ describe('PhoneBookingSheet', () => {
     });
     expect(onSaved).toHaveBeenCalledTimes(1);
     opener.remove();
+  });
+
+  it('AC-1: recurring toggle defaults unchecked, hides weeks select, shows Giá, and posts single booking', async () => {
+    const created = { id: 'b1', status: 'CONFIRMED', source: 'PHONE' };
+    vi.mocked(clientModule.api).mockResolvedValueOnce(created as never);
+
+    const { onSaved } = renderSheet();
+    const dialog = screen.getByRole('dialog', { name: 'Nhập booking khách gọi' });
+    const checkbox = within(dialog).getByLabelText('Lặp lại hằng tuần') as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+    expect(within(dialog).queryByLabelText('Số tuần')).toBeNull();
+    expect(within(dialog).getByText('Giá')).toBeDefined();
+
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu booking' }));
+    });
+    expect(clientModule.api).toHaveBeenCalledWith('/api/owner/bookings', expect.objectContaining({ method: 'POST' }));
+    expect(onSaved).toHaveBeenCalledWith(created);
+  });
+
+  it('AC-2: enabling recurring shows Số tuần (2 to 12, default 4) and changes price label to Giá mỗi buổi', () => {
+    renderSheet();
+    const dialog = screen.getByRole('dialog', { name: 'Nhập booking khách gọi' });
+    fireEvent.click(within(dialog).getByLabelText('Lặp lại hằng tuần'));
+
+    const select = within(dialog).getByLabelText('Số tuần') as HTMLSelectElement;
+    expect(select.value).toBe('4');
+    const values = Array.from(select.options).map((o) => Number(o.value));
+    expect(values).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(within(dialog).getByText('Giá mỗi buổi')).toBeDefined();
+  });
+
+  it('AC-3: recurring submit posts /api/owner/bookings/recurring with weeks and passes notice to onSaved', async () => {
+    const first = { id: 'b1', status: 'CONFIRMED', source: 'PHONE', startAt: '2026-11-06T16:00:00+07:00' };
+    vi.mocked(clientModule.api).mockResolvedValueOnce({
+      seriesId: '00000000-0000-4000-8000-000000000099',
+      created: [first, first, first],
+      skipped: [],
+    } as never);
+
+    const { onSaved } = renderSheet();
+    const dialog = screen.getByRole('dialog', { name: 'Nhập booking khách gọi' });
+    fireEvent.click(within(dialog).getByLabelText('Lặp lại hằng tuần'));
+    fireEvent.change(within(dialog).getByLabelText('Số tuần'), { target: { value: '3' } });
+
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu booking' }));
+    });
+
+    expect(clientModule.api).toHaveBeenCalledWith('/api/owner/bookings/recurring', {
+      method: 'POST',
+      json: expect.objectContaining({ courtId: C1, weeks: 3 }),
+    });
+    expect(onSaved).toHaveBeenCalledWith(first, 'Đã tạo 3 buổi');
+  });
+
+  it('AC-5: 409 ALL_WEEKS_TAKEN keeps sheet open and shows inline alert', async () => {
+    vi.mocked(clientModule.api).mockRejectedValueOnce(new ApiError(409, ALL_WEEKS_TAKEN));
+
+    const { onClose, onConflict } = renderSheet();
+    const dialog = screen.getByRole('dialog', { name: 'Nhập booking khách gọi' });
+    fireEvent.click(within(dialog).getByLabelText('Lặp lại hằng tuần'));
+
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu booking' }));
+    });
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onConflict).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole('alert').textContent).toBe(ALL_WEEKS_TAKEN);
+  });
+
+  it('AC-6: recurring toggle label and Số tuần select have at least 44px minHeight', () => {
+    renderSheet();
+    const dialog = screen.getByRole('dialog', { name: 'Nhập booking khách gọi' });
+    const checkbox = within(dialog).getByLabelText('Lặp lại hằng tuần');
+    const toggleLabel = checkbox.closest('label')!;
+    expect(toggleLabel.style.minHeight).toBe('44px');
+
+    fireEvent.click(checkbox);
+    const select = within(dialog).getByLabelText('Số tuần');
+    expect(select.style.minHeight).toBe('44px');
   });
 });

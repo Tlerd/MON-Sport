@@ -3,6 +3,7 @@ import {
   ApiError,
   durationLabel,
   formatDay,
+  formatRecurringNotice,
   formatVnd,
   hhmm,
   ownerDurationsAt,
@@ -13,10 +14,13 @@ import {
   type CreatePhoneBookingRequest,
   type FreeRange,
   type OwnerBookingView,
+  type RecurringPhoneBookingRequest,
+  type RecurringPhoneBookingResponse,
 } from '@monsport/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Chip } from '../../components/Chip.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
+import { fieldInputStyle, fieldLabelStyle, RecurringFields } from './RecurringFields.tsx';
 
 const TAKEN_409 = 'Khung giờ này vừa có người đặt';
 
@@ -34,7 +38,7 @@ export interface PhoneBookingSheetProps {
   start: number;
   free: FreeRange[];
   now?: Date;
-  onSaved: (booking: OwnerBookingView) => void;
+  onSaved: (booking: OwnerBookingView, notice?: string) => void;
   onClose: (conflictMessage?: string) => void;
   onSessionExpired: () => void;
   onCourtGone: (message: string) => void;
@@ -58,6 +62,8 @@ export function PhoneBookingSheet({
   const [duration, setDuration] = useState(60);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [recurring, setRecurring] = useState(false);
+  const [weeks, setWeeks] = useState(4);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const busyRef = useRef(false);
@@ -74,6 +80,8 @@ export function PhoneBookingSheet({
     setDuration(60);
     setCustomerName('');
     setCustomerPhone('');
+    setRecurring(false);
+    setWeeks(4);
     setError('');
     setBusy(false);
     busyRef.current = false;
@@ -107,12 +115,22 @@ export function PhoneBookingSheet({
     };
 
     try {
-      const created = await api<OwnerBookingView>('/api/owner/bookings', {
-        method: 'POST',
-        json: body,
-      });
-      if (!mountedRef.current) return;
-      onSaved(created);
+      if (recurring) {
+        const recurringBody: RecurringPhoneBookingRequest = { ...body, weeks };
+        const res = await api<RecurringPhoneBookingResponse>('/api/owner/bookings/recurring', {
+          method: 'POST',
+          json: recurringBody,
+        });
+        if (!mountedRef.current) return;
+        onSaved(res.created[0], formatRecurringNotice(res));
+      } else {
+        const created = await api<OwnerBookingView>('/api/owner/bookings', {
+          method: 'POST',
+          json: body,
+        });
+        if (!mountedRef.current) return;
+        onSaved(created);
+      }
     } catch (err) {
       if (!mountedRef.current) return;
       if (err instanceof ApiError && err.status === 401) {
@@ -196,15 +214,7 @@ export function PhoneBookingSheet({
         )}
 
         <div style={{ minWidth: 0 }}>
-          <label
-            htmlFor="phone-booking-name"
-            style={{
-              display: 'block',
-              font: 'var(--font-label)',
-              color: 'var(--color-ink)',
-              marginBottom: 'var(--space-xs)',
-            }}
-          >
+          <label htmlFor="phone-booking-name" style={fieldLabelStyle}>
             Tên khách
           </label>
           <input
@@ -214,31 +224,12 @@ export function PhoneBookingSheet({
             autoComplete="off"
             value={customerName}
             onChange={(e) => setCustomerName(e.target.value)}
-            style={{
-              width: '100%',
-              height: '44px',
-              minHeight: '44px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--color-line)',
-              padding: '0 var(--space-md)',
-              font: 'var(--font-body)',
-              color: 'var(--color-ink)',
-              backgroundColor: 'var(--color-surface)',
-              boxSizing: 'border-box',
-            }}
+            style={fieldInputStyle}
           />
         </div>
 
         <div style={{ minWidth: 0 }}>
-          <label
-            htmlFor="phone-booking-phone"
-            style={{
-              display: 'block',
-              font: 'var(--font-label)',
-              color: 'var(--color-ink)',
-              marginBottom: 'var(--space-xs)',
-            }}
-          >
+          <label htmlFor="phone-booking-phone" style={fieldLabelStyle}>
             Số điện thoại
           </label>
           <input
@@ -248,20 +239,22 @@ export function PhoneBookingSheet({
             autoComplete="off"
             value={customerPhone}
             onChange={(e) => setCustomerPhone(e.target.value)}
-            style={{
-              width: '100%',
-              height: '44px',
-              minHeight: '44px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--color-line)',
-              padding: '0 var(--space-md)',
-              font: 'var(--font-body)',
-              color: 'var(--color-ink)',
-              backgroundColor: 'var(--color-surface)',
-              boxSizing: 'border-box',
-            }}
+            style={fieldInputStyle}
           />
         </div>
+
+        <RecurringFields
+          recurring={recurring}
+          weeks={weeks}
+          onToggle={(next) => {
+            setError('');
+            setRecurring(next);
+          }}
+          onWeeksChange={(nextWeeks) => {
+            setError('');
+            setWeeks(nextWeeks);
+          }}
+        />
 
         <div
           style={{
@@ -273,7 +266,9 @@ export function PhoneBookingSheet({
             minWidth: 0,
           }}
         >
-          <span style={{ font: 'var(--font-meta)', color: 'var(--color-ink-muted)' }}>Giá</span>
+          <span style={{ font: 'var(--font-meta)', color: 'var(--color-ink-muted)' }}>
+            {recurring ? 'Giá mỗi buổi' : 'Giá'}
+          </span>
           <strong className="tnum" style={{ font: 'var(--font-numeric)', color: 'var(--color-ink)' }}>
             {formatVnd(price)}
           </strong>

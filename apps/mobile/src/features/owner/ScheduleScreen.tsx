@@ -203,10 +203,10 @@ function ScheduleScreenBody({ now: nowProp }: ScheduleScreenProps) {
           free={targetFree}
           now={nowProp}
           onClose={() => setSheetTarget(null)}
-          onSaved={() => {
+          onSaved={(_booking, savedNotice) => {
             const courtId = targetCourt.id;
             setSheetTarget(null);
-            setNotice({ kind: 'status', text: 'Đã lưu booking' });
+            setNotice({ kind: 'status', text: savedNotice ?? 'Đã lưu booking' });
             retryCourt(courtId, venue.id);
             loadBookings();
           }}

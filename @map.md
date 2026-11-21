@@ -183,6 +183,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/mobile/src/features/owner/
 - DayBookings.tsx: DayBookingsProps, DayBookings
 - PhoneBookingSheet.tsx: PhoneBookingCourt, PhoneBookingSheetProps, PhoneBookingSheet
+- RecurringFields.tsx: fieldLabelStyle, fieldInputStyle, RecurringFieldsProps, RecurringFields
 - RejectSheet.tsx: RejectSheetProps, RejectSheet
 - RequestCard.tsx: RequestCardProps, RequestCard
 - RequestsScreen.tsx: RequestsScreen
@@ -353,7 +354,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - oauth.ts: getConsent, approveConsent, denyConsent, listOAuthConnections, revokeOAuthConnection
 - owner-requests.ts: CourtLabel, deadlineLeft, courtLabels
 - owner-revenue.ts: PeriodHeadingView, shiftPeriodDate, periodHeading, unpaidInPeriod, percent, periodRange
-- owner-schedule.ts: ownerStartableMinutes, ownerDurationsAt, bookingsOfDay
+- owner-schedule.ts: ownerStartableMinutes, ownerDurationsAt, bookingsOfDay, formatRecurringNotice
 - push.ts: PushPermissionError, pushSupported, getPublicKey, urlBase64ToUint8Array, isPushOn, enablePush, …
 
 ## packages/client/

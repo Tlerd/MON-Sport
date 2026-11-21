@@ -112,6 +112,21 @@ export default async function mobileOwnerSchedule(run) {
         await sheet.waitFor({ state: 'visible', timeout: WAIT_MS });
         await sheet.getByLabel('Tên khách').fill(CUSTOMER);
 
+        const recurringToggle = sheet.getByLabel('Lặp lại hằng tuần');
+        await recurringToggle.click();
+        const weeksSelect = sheet.getByLabel('Số tuần');
+        await weeksSelect.waitFor({ state: 'visible', timeout: WAIT_MS });
+        await weeksSelect.selectOption('3');
+        const { scrollWidth: sheetScroll, innerWidth: sheetInner } = await page.evaluate(() => ({
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+        }));
+        assert(
+          sheetScroll <= sheetInner,
+          `Sideways scroll with recurring fields (${size}): scrollWidth (${sheetScroll}) > innerWidth (${sheetInner})`,
+        );
+        await recurringToggle.click();
+
         const { status, body } = await clickFor(
           page,
           sheet.getByRole('button', { name: 'Lưu booking', exact: true }),

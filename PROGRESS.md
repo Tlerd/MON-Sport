@@ -26,7 +26,7 @@ This file holds what git and the tests cannot show. Rewrite it in place when the
 
 ## Next step for agents
 
-1. App port of W2 to W5: skill level is on the app (F-039). The app has no weekly booking (F-030) or reputation (F-032) yet. A STAFF user sees "Dùng web cho nhân viên" (F-031). Write a brief per feature, in the order of `docs/design/ke-hoach-v2.md`.
+1. App port of W2 to W5: skill level (F-039) and weekly recurring booking (F-040, port of F-030) are on the app. The app has no reputation (F-032) yet. A STAFF user sees "Dùng web cho nhân viên" (F-031). Write a brief per feature, in the order of `docs/design/ke-hoach-v2.md`.
 2. Open lows: deferred mobile lows F-022 D-8, F-023 D-1 (waits for question 2), F-025 D-8, F-026 D-6 to D-8; dedicated `MatchPlayer.requestedAt` schema slice for the PR #315 round-2 cross-week `ACTIVE` (week 1) -> `LEFT` (week 2) -> `PENDING` (week 2) active-user edge case.
 3. Harness: maintain phase 1 done (`scripts/maintain.mjs`, `scripts/check-log.mjs`); next is maintain phase 2 (`chore/maintain-diagnose` in `docs/design/ke-hoach-maintain.md`) and the fix-ladder log. Swarm step: try a larger fan-out before you widen the rule (trials: 17.4 min against 13.2 min one coder; 11.8 min, no baseline).
 4. Security follow-ups (baseline, audit run-1 and run-2, branch protection, pinned Actions, and IDOR tests in `COMPLETED.md`): review the monthly Dependabot pull request for Actions like any other. Strix is not used (owner, 2026-11-20).
