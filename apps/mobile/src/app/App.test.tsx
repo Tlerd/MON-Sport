@@ -163,6 +163,52 @@ describe('App Shell', () => {
     expect(logout).toHaveBeenCalledTimes(1);
   });
 
+  it('AC-1: STAFF logged in sees "Dùng web cho nhân viên", link to /chu-san/yeu-cau, and no tab bar', () => {
+    vi.spyOn(sessionModule, 'useSession').mockReturnValue({
+      user: { id: 's1', name: 'Nhân viên', role: 'STAFF' },
+      setUser: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+      refresh: vi.fn(),
+      loading: false,
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Dùng web cho nhân viên' })).toBeDefined();
+    expect(screen.getByText('Giao diện nhân viên chỉ hỗ trợ trên trình duyệt web.')).toBeDefined();
+    const link = screen.getByRole('link', { name: 'Đến trang nhân viên web' });
+    expect(link.getAttribute('href')).toBe('/chu-san/yeu-cau');
+    expect(screen.queryByRole('navigation', { name: 'Điều hướng' })).toBeNull();
+  });
+
+  it('AC-2: STAFF sees a secondary "Đăng xuất" button, 44px high, that calls logout', () => {
+    const logout = vi.fn();
+    vi.spyOn(sessionModule, 'useSession').mockReturnValue({
+      user: { id: 's1', name: 'Nhân viên', role: 'STAFF' },
+      setUser: vi.fn(),
+      login: vi.fn(),
+      logout,
+      refresh: vi.fn(),
+      loading: false,
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    const button = screen.getByRole('button', { name: 'Đăng xuất' });
+    expect(button.style.minHeight).toBe('44px');
+    fireEvent.click(button);
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
   it('AC-14: render SessionProvider + App at /toi, log in as an OWNER through the sheet, assert the owner tab labels appear', async () => {
     let currentUser: { id: string; name: string; role: 'ADMIN' | 'OWNER' | 'USER' } | null = null;
 
@@ -277,7 +323,7 @@ describe('App Shell', () => {
   });
 
   describe('AC-9 shell unread count', () => {
-    const asUser = (role: 'USER' | 'OWNER' | 'ADMIN' | null) =>
+    const asUser = (role: 'USER' | 'OWNER' | 'ADMIN' | 'STAFF' | null) =>
       vi.spyOn(sessionModule, 'useSession').mockReturnValue({
         user: role ? { id: 'u1', name: 'An', role } : null,
         setUser: vi.fn(),
@@ -353,6 +399,16 @@ describe('App Shell', () => {
       renderApp('/');
       await vi.advanceTimersByTimeAsync(15_000);
       expect(getsOf()).toHaveLength(0);
+    });
+
+    it('AC-3: STAFF does not call GET /api/notifications or GET /api/owner/bookings', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      vi.mocked(clientModule.api).mockResolvedValue({ unreadCount: 5, items: [] });
+
+      asUser('STAFF');
+      renderApp('/');
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(vi.mocked(clientModule.api)).not.toHaveBeenCalled();
     });
 
     it('AC-9: a hidden tab stops the fetch, and a visible tab fetches at once', async () => {
