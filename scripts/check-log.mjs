@@ -3,7 +3,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,4 +95,30 @@ export function recordCheckResult({
   } catch {
     return { written: false, reason: 'error' };
   }
+}
+
+export function readCheckLog(env = process.env, root = ROOT) {
+  try {
+    return readFileSync(checkLogPath(env, root), 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+export function lastResultFor(tree, text) {
+  if (tree === null || tree === undefined) return null;
+  const lines = String(text ?? '').split(/\r?\n/);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    try {
+      const entry = JSON.parse(line);
+      if (entry && typeof entry === 'object' && entry.tree === tree) {
+        return entry.ok ?? null;
+      }
+    } catch {
+      continue;
+    }
+  }
+  return null;
 }

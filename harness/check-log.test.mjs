@@ -3,7 +3,15 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { buildCheckEntry, checkLogPath, computeTreeHash, parseVitestFailures, recordCheckResult } from '../scripts/check-log.mjs';
+import {
+  buildCheckEntry,
+  checkLogPath,
+  computeTreeHash,
+  lastResultFor,
+  parseVitestFailures,
+  readCheckLog,
+  recordCheckResult,
+} from '../scripts/check-log.mjs';
 
 const tempDirs = [];
 
@@ -133,5 +141,45 @@ describe('check-log', () => {
     });
     expect(res.written).toBe(false);
     expect(res.reason).toBe('error');
+  });
+
+  test('lastResultFor returns the last ok value for a tree and null when missing or tree is null', () => {
+    const t1 = 'a'.repeat(40);
+    const t2 = 'b'.repeat(40);
+
+    const failAfterPass = [
+      JSON.stringify({ tree: t1, ok: true }),
+      JSON.stringify({ tree: t2, ok: false }),
+      JSON.stringify({ tree: t1, ok: false }),
+    ].join('\n');
+    expect(lastResultFor(t1, failAfterPass)).toBe(false);
+
+    const passAfterFail = [
+      JSON.stringify({ tree: t1, ok: false }),
+      JSON.stringify({ tree: t1, ok: true }),
+    ].join('\n');
+    expect(lastResultFor(t1, passAfterFail)).toBe(true);
+
+    expect(lastResultFor('c'.repeat(40), passAfterFail)).toBe(null);
+    expect(lastResultFor(t1, '')).toBe(null);
+    expect(lastResultFor(null, JSON.stringify({ tree: null, ok: true }))).toBe(null);
+
+    const withBrokenLines = [
+      'not json',
+      JSON.stringify({ tree: t1, ok: true }),
+      '{broken',
+      '',
+    ].join('\n');
+    expect(lastResultFor(t1, withBrokenLines)).toBe(true);
+  });
+
+  test('readCheckLog returns the log text or empty string when missing', () => {
+    const dir = makeTempRepo();
+    const missingLog = join(dir, 'missing.jsonl');
+    expect(readCheckLog({ MONSPORT_CHECK_LOG: missingLog }, dir)).toBe('');
+
+    const existingLog = join(dir, 'check.jsonl');
+    writeFileSync(existingLog, '{"ok":true}\n', 'utf8');
+    expect(readCheckLog({ MONSPORT_CHECK_LOG: existingLog }, dir)).toBe('{"ok":true}\n');
   });
 });
