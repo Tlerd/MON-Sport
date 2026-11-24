@@ -86,24 +86,50 @@ export function requirementsFor(policy, files) {
   return triggered;
 }
 
+function commentMarkers(body) {
+  const reviews = [...body.matchAll(RULE_REVIEW_MARKER)].map((m) => ({
+    index: m.index,
+    kind: 'review',
+    head: m[1],
+    high: Number(m[2]),
+    medium: Number(m[3]),
+  }));
+  const accepts = [...body.matchAll(RULE_REVIEW_ACCEPTED_MARKER)].map((m) => ({
+    index: m.index,
+    kind: 'accepted',
+    head: m[1],
+  }));
+  return [...reviews, ...accepts].sort((a, b) => a.index - b.index);
+}
+
 function hasCleanRuleReview(pr) {
   const headOid = pr?.headRefOid ?? '';
   const trusted = (pr?.comments ?? []).filter((c) => TRUSTED.has(c.authorAssociation));
-  const markers = trusted.flatMap((c) =>
-    [...(c.body ?? '').matchAll(RULE_REVIEW_MARKER)].map((m) => ({
-      head: m[1],
-      high: Number(m[2]),
-      medium: Number(m[3]),
-    })),
-  );
-  const latest = markers.filter((m) => sameHead(headOid, m.head)).at(-1);
-  if (!latest) return false;
-  if (latest.high === 0 && latest.medium === 0) return true;
-  if (new Set(markers.map((m) => m.head.slice(0, 7))).size < 2) return false;
-  const accepted = trusted.flatMap((c) =>
-    [...(c.body ?? '').matchAll(RULE_REVIEW_ACCEPTED_MARKER)].map((m) => m[1]),
-  );
-  return accepted.some((head) => sameHead(headOid, head));
+  const reviewedHeads = new Set();
+  let latestReview = null;
+  let latestReviewPos = -1;
+  let latestAcceptedPos = -1;
+  let pos = 0;
+
+  for (const comment of trusted) {
+    for (const marker of commentMarkers(comment.body ?? '')) {
+      pos += 1;
+      if (marker.kind === 'review') {
+        reviewedHeads.add(marker.head.slice(0, 7));
+        if (sameHead(headOid, marker.head)) {
+          latestReview = marker;
+          latestReviewPos = pos;
+        }
+      } else if (sameHead(headOid, marker.head)) {
+        latestAcceptedPos = pos;
+      }
+    }
+  }
+
+  if (!latestReview) return false;
+  if (latestReview.high === 0 && latestReview.medium === 0) return true;
+  if (reviewedHeads.size < 2) return false;
+  return latestAcceptedPos > latestReviewPos;
 }
 
 export function policyBlockers(pr, requirements = [], { human = false, number } = {}) {

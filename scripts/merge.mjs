@@ -193,7 +193,7 @@ if (import.meta.main) {
     console.error('Usage: node scripts/merge.mjs <pull request number> [--dry-run] [--human]');
     process.exit(2);
   }
-  const view = spawnSync('gh', ['pr', 'view', number, '--json', 'state,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,statusCheckRollup,comments,changedFiles'], { encoding: 'utf8' });
+  const view = spawnSync('gh', ['pr', 'view', number, '--json', 'state,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,statusCheckRollup,comments,changedFiles'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (view.status !== 0) {
     console.error(`FAIL merge: gh pr view ${number} failed\n${view.stderr}`);
     process.exit(1);
@@ -202,7 +202,7 @@ if (import.meta.main) {
   const filesResponse = spawnSync(
     'gh',
     ['api', '--paginate', '--slurp', `repos/{owner}/{repo}/pulls/${number}/files?per_page=100`],
-    { encoding: 'utf8' },
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   const policyResponse = pr.baseRefName
     ? spawnSync(

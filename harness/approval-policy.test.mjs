@@ -232,6 +232,37 @@ test('AC-3: policyBlockers enforces trusted rule-review markers and rule-review-
   expect(policyBlockers(pr({ comments: [round1, round2, ruleReviewAccepted] }), reqs)).toEqual([]);
 });
 
+test('AC-3: an accept posted before a newer failing rule-review marker does not pass', () => {
+  const reqs = [{ requirement: 'rule-review', rule: 'finance', files: ['apps/api/src/modules/finance/x.ts'] }];
+  const sha7 = HEAD.slice(0, 7);
+  const expected = `finance changes need a clean rule-review marker for head ${sha7}; run skill rule-review`;
+  const rr = (head = HEAD, high = 0, medium = 0, authorAssociation = 'OWNER') => ({
+    authorAssociation,
+    body: `<!-- rule-review head=${head} high=${high} medium=${medium} -->`,
+  });
+  const ruleReviewAccepted = (head = HEAD, authorAssociation = 'MEMBER') => ({
+    authorAssociation,
+    body: `<!-- rule-review-accepted head=${head} -->`,
+  });
+  const old = '1111111aaaa';
+
+  const comments = [rr(old, 0, 1), rr(HEAD, 0, 1), ruleReviewAccepted(HEAD), rr(HEAD, 1, 0)];
+  expect(policyBlockers(pr({ comments }), reqs)).toEqual([expected]);
+  expect(policyBlockers(pr({ comments: comments.slice(0, -1) }), reqs)).toEqual([]);
+
+  const sameBodyBefore = {
+    authorAssociation: 'OWNER',
+    body: `${ruleReviewAccepted(HEAD).body}\n${rr(HEAD, 1, 0).body}`,
+  };
+  expect(policyBlockers(pr({ comments: [rr(old, 0, 1), sameBodyBefore] }), reqs)).toEqual([expected]);
+
+  const sameBodyAfter = {
+    authorAssociation: 'OWNER',
+    body: `${rr(HEAD, 1, 0).body}\n${ruleReviewAccepted(HEAD).body}`,
+  };
+  expect(policyBlockers(pr({ comments: [rr(old, 0, 1), sameBodyAfter] }), reqs)).toEqual([]);
+});
+
 test('AC-4: decide enforces policy blockers in enforce mode and observes them otherwise', () => {
   const base = ['base blocker'];
   const policy = ['policy blocker'];
