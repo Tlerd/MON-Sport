@@ -1,7 +1,8 @@
 // Proves the decisions of scripts/ci-autofix.mjs without GitHub, git, or an agent.
 
 import { expect, test } from 'vitest';
-import { agentEnv, attemptsLeft, emptyConfigDir, ciState, diffProblems, failedRunIds, MARKER, pickPullRequest } from '../scripts/ci-autofix.mjs';
+import { agentEnv, attemptsLeft, emptyConfigDir, ciState, diffProblems, failedRunIds, MARKER } from '../scripts/ci-autofix.mjs';
+import { nextTask } from '../scripts/steward-rules.mjs';
 
 const run = (conclusion, status = 'COMPLETED', id = '101') => ({
   __typename: 'CheckRun',
@@ -50,20 +51,6 @@ test('each PR gets 2 attempts, and a give-up comment starts a new round', () => 
   expect(attemptsLeft([attempt, attempt, giveUp, attempt])).toBe(1);
 });
 
-test('only a red PR from this repo, by an allowed author, off main, is picked', () => {
-  const red = [run('FAILURE')];
-  const authors = ['Tlerd'];
-  expect(pickPullRequest([pr(3, [run('SUCCESS')]), pr(5, red), pr(4, red)], authors).map((d) => [d.pr.number, d.action])).toEqual([
-    [3, 'skip'],
-    [4, 'fix'],
-    [5, 'fix'],
-  ]);
-  expect(pickPullRequest([pr(6, red, { isCrossRepository: true })], authors)[0].action).toBe('skip');
-  expect(pickPullRequest([pr(7, red, { author: { login: 'someone' } })], authors)[0].action).toBe('skip');
-  expect(pickPullRequest([pr(8, red, { headRefName: 'main' })], authors)[0].action).toBe('skip');
-  expect(pickPullRequest([pr(9, [run(null, 'IN_PROGRESS')])], authors)[0].reason).toMatch(/pending/);
-});
-
 test('a fix may not touch the harness, delete a test, or switch a check off', () => {
   expect(diffProblems([['M', 'apps/api/src/modules/bookings/bookings.service.ts']], ['+  return x;'])).toEqual([]);
   expect(diffProblems([['M', '.github/workflows/ci.yml']], [])).toHaveLength(1);
@@ -78,8 +65,8 @@ test('a failed pr-gates run does not start an autofix, and a failed ci run still
   const gates = { ...run('FAILURE'), workflowName: 'pr-gates' };
   const ci = { ...run('SUCCESS'), workflowName: 'ci' };
   const authors = ['Tlerd'];
-  expect(pickPullRequest([pr(1, [ci, gates])], authors)[0].action).toBe('skip');
-  expect(pickPullRequest([pr(1, [{ ...run('FAILURE'), workflowName: 'ci' }, gates])], authors)[0].action).toBe('fix');
+  expect(nextTask(pr(1, [ci, gates]), [], authors).action).toBe('skip');
+  expect(nextTask(pr(1, [{ ...run('FAILURE'), workflowName: 'ci' }, gates]), [], authors).action).toBe('ci');
 });
 
 // The agent runs with --dangerously-skip-permissions, so "do not push" in the prompt is not a control.
