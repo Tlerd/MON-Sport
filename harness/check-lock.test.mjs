@@ -136,4 +136,59 @@ describe('check-lock: single checkout lock for pnpm check', () => {
     const owner = JSON.parse(readFileSync(join(lock, 'owner.json'), 'utf8'));
     expect(owner.pid).toBe(22222);
   });
+
+  it('timeoutMs: 0 throws immediately with the holder pid and does not call onWait when held by a live owner', async () => {
+    const lock = join(tempDir, 'nowait.lock');
+    mkdirSync(lock);
+    const foreignPid = 54321;
+    writeFileSync(
+      join(lock, 'owner.json'),
+      JSON.stringify({ pid: foreignPid, startedAt: Date.now() }),
+    );
+
+    let waited = false;
+    const start = Date.now();
+    let caught;
+    try {
+      await acquire(lock, {
+        isAlive: () => true,
+        waitMs: 5000,
+        timeoutMs: 0,
+        onWait: () => {
+          waited = true;
+        },
+      });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(Error);
+    expect(caught.message).toMatch(/54321/);
+    expect(caught.pid).toBe(foreignPid);
+    expect(waited).toBe(false);
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('timeoutMs: 0 still takes over a stale lock', async () => {
+    const lock = join(tempDir, 'nowait-stale.lock');
+    mkdirSync(lock);
+    const past = Date.now() - 100_000;
+    writeFileSync(
+      join(lock, 'owner.json'),
+      JSON.stringify({ pid: 54321, startedAt: past }),
+    );
+
+    const release = await acquire(lock, {
+      isAlive: () => true,
+      staleMs: 50_000,
+      timeoutMs: 0,
+    });
+    expect(existsSync(lock)).toBe(true);
+    const owner = JSON.parse(readFileSync(join(lock, 'owner.json'), 'utf8'));
+    expect(owner.pid).toBe(process.pid);
+    expect(owner.startedAt).toBeGreaterThan(past);
+
+    release();
+    expect(existsSync(lock)).toBe(false);
+  });
 });

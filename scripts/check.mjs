@@ -48,15 +48,19 @@ if (hook) {
   if (hookSkips(input, treeIsClean, treePassed)) process.exit(0);
 }
 
-// The Stop hook has a 300 s timeout: a hook run waits 180 s at most, so the check still has time, and it blocks (exit 2) on a timeout.
+// In hook mode, try the lock once with no wait: when another live check holds it, exit 0 and leave the result to that run.
 // A lock is stale after 30 min, longer than any normal check, so a live slow run is never taken over.
 let release;
 try {
   release = await acquire(lockPath(root), {
-    timeoutMs: hook ? 180_000 : 25 * 60 * 1000,
-    onWait: (pid) => console.error(`Waiting for another pnpm check in this checkout (pid ${pid})`),
+    timeoutMs: hook ? 0 : 25 * 60 * 1000,
+    onWait: hook ? undefined : (pid) => console.error(`Waiting for another pnpm check in this checkout (pid ${pid})`),
   });
 } catch (error) {
+  if (hook && error?.pid != null) {
+    console.error(`check: another pnpm check is running in this checkout (pid ${error.pid}); the Stop hook leaves the result to it`);
+    process.exit(0);
+  }
   console.error(`check: ${error.message}. Run pnpm check again when that run ends.`);
   process.exit(hook ? 2 : 1);
 }
@@ -151,6 +155,7 @@ recordCheckResult({
   ok: failures.length === 0,
   failedSteps,
   testOutput,
+  tree: keyAfter ? keyAfter.split('|')[1] : undefined,
   key: keyBefore && keyBefore === keyAfter ? keyBefore : null,
 });
 

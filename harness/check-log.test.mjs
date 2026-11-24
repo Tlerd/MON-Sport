@@ -187,6 +187,23 @@ describe('check-log', () => {
     expect(parsed.failedTests).toEqual(['harness/boundaries.test.mjs > allowed imports pass']);
   });
 
+  test('recordCheckResult uses explicit tree without recomputing from git', () => {
+    const nonGit = mkdtempSync(join(tmpdir(), 'monsport-nongit-log-'));
+    tempDirs.push(nonGit);
+    const logFile = join(nonGit, 'check.jsonl');
+    const explicitTree = 'b'.repeat(40);
+    const res = recordCheckResult({
+      root: nonGit,
+      ok: true,
+      tree: explicitTree,
+      key: `${nonGit}|${explicitTree}|${'1'.repeat(40)}|${'2'.repeat(40)}`,
+      env: { ...process.env, CI: '', MONSPORT_CHECK_LOG: logFile },
+    });
+
+    expect(res.written).toBe(true);
+    expect(res.entry.tree).toBe(explicitTree);
+  });
+
   test('does not write when CI is set', () => {
     const dir = makeTempRepo();
     const logFile = join(dir, 'ci.jsonl');

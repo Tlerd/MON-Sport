@@ -21,6 +21,12 @@ function defaultIsAlive(pid) {
   }
 }
 
+function lockTimeoutError(pid) {
+  const error = new Error(`Timeout waiting for check lock held by pid ${pid}`);
+  error.pid = pid;
+  return error;
+}
+
 export async function acquire(
   path,
   {
@@ -88,7 +94,7 @@ export async function acquire(
     }
 
     if (now() - startTime >= timeoutMs) {
-      throw new Error(`Timeout waiting for check lock held by pid ${owner.pid}`);
+      throw lockTimeoutError(owner.pid);
     }
 
     if (!warned) {
@@ -99,7 +105,7 @@ export async function acquire(
     await new Promise((resolve) => setTimeout(resolve, waitMs));
 
     if (now() - startTime >= timeoutMs) {
-      throw new Error(`Timeout waiting for check lock held by pid ${owner.pid}`);
+      throw lockTimeoutError(owner.pid);
     }
   }
 }
