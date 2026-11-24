@@ -21,9 +21,10 @@ function defaultIsAlive(pid) {
   }
 }
 
-function lockTimeoutError(pid) {
+function lockTimeoutError(pid, key = null) {
   const error = new Error(`Timeout waiting for check lock held by pid ${pid}`);
   error.pid = pid;
+  error.key = key ?? null;
   return error;
 }
 
@@ -31,6 +32,7 @@ export async function acquire(
   path,
   {
     pid = process.pid,
+    key = null,
     isAlive,
     now = Date.now,
     waitMs = 2000,
@@ -47,7 +49,7 @@ export async function acquire(
     try {
       mkdirSync(path);
       const startedAt = now();
-      writeFileSync(join(path, 'owner.json'), JSON.stringify({ pid, startedAt }));
+      writeFileSync(join(path, 'owner.json'), JSON.stringify({ pid, startedAt, key }));
       let released = false;
       return function release() {
         if (released) return;
@@ -94,7 +96,7 @@ export async function acquire(
     }
 
     if (now() - startTime >= timeoutMs) {
-      throw lockTimeoutError(owner.pid);
+      throw lockTimeoutError(owner.pid, owner.key);
     }
 
     if (!warned) {
@@ -105,7 +107,7 @@ export async function acquire(
     await new Promise((resolve) => setTimeout(resolve, waitMs));
 
     if (now() - startTime >= timeoutMs) {
-      throw lockTimeoutError(owner.pid);
+      throw lockTimeoutError(owner.pid, owner.key);
     }
   }
 }

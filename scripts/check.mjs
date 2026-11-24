@@ -40,34 +40,44 @@ function run(command) {
   return { ok: result.status === 0 && !timedOut, output: `${result.stdout ?? ''}${result.stderr ?? ''}${note}` };
 }
 
+let hookInput;
+let treeIsClean = false;
 if (hook) {
-  const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
-  const treeIsClean = run('git status --porcelain').output.trim() === '';
-  if (hookSkips(input, treeIsClean)) process.exit(0);
-  const treePassed = !process.env.CI && lastResultFor(computeStateKey(root), readCheckLog()) === true;
-  if (hookSkips(input, treeIsClean, treePassed)) process.exit(0);
+  hookInput = JSON.parse(readFileSync(0, 'utf8') || '{}');
+  treeIsClean = run('git status --porcelain').output.trim() === '';
+  if (hookSkips(hookInput, treeIsClean)) process.exit(0);
 }
 
-// In hook mode, try the lock once with no wait: when another live check holds it, exit 0 and leave the result to that run.
+const stateKey = computeStateKey(root);
+
+if (hook) {
+  const treePassed = !process.env.CI && lastResultFor(stateKey, readCheckLog()) === true;
+  if (hookSkips(hookInput, treeIsClean, treePassed)) process.exit(0);
+}
+
+// In hook mode, try the lock once with no wait: exit 0 only when another live check holds the same stateKey.
 // A lock is stale after 30 min, longer than any normal check, so a live slow run is never taken over.
 let release;
 try {
   release = await acquire(lockPath(root), {
+    key: stateKey,
     timeoutMs: hook ? 0 : 25 * 60 * 1000,
     onWait: hook ? undefined : (pid) => console.error(`Waiting for another pnpm check in this checkout (pid ${pid})`),
   });
 } catch (error) {
   if (hook && error?.pid != null) {
-    console.error(`check: another pnpm check is running in this checkout (pid ${error.pid}); the Stop hook leaves the result to it`);
-    process.exit(0);
+    if (stateKey && error.key === stateKey) {
+      console.error(`check: another pnpm check is running in this checkout (pid ${error.pid}); the Stop hook leaves the result to it`);
+      process.exit(0);
+    }
+    console.error(`check: another pnpm check (pid ${error.pid}) is running on a different state; run pnpm check when it ends`);
+    process.exit(2);
   }
   console.error(`check: ${error.message}. Run pnpm check again when that run ends.`);
   process.exit(hook ? 2 : 1);
 }
 process.on('exit', release);
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(130));
-
-const keyBefore = computeStateKey(root);
 
 // Locally the API tests need the Postgres of `pnpm db:start`. A reboot stops it, so start it here.
 // CI and a set DATABASE_URL bring their own database.
@@ -155,8 +165,8 @@ recordCheckResult({
   ok: failures.length === 0,
   failedSteps,
   testOutput,
-  tree: keyAfter ? keyAfter.split('|')[1] : undefined,
-  key: keyBefore && keyBefore === keyAfter ? keyBefore : null,
+  tree: keyAfter ? keyAfter.split('|').at(-3) : undefined,
+  key: stateKey && stateKey === keyAfter ? stateKey : null,
 });
 
 if (failures.length === 0) {

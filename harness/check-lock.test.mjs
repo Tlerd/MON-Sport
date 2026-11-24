@@ -165,8 +165,75 @@ describe('check-lock: single checkout lock for pnpm check', () => {
     expect(caught).toBeInstanceOf(Error);
     expect(caught.message).toMatch(/54321/);
     expect(caught.pid).toBe(foreignPid);
+    expect(caught.key).toBeNull();
     expect(waited).toBe(false);
     expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it('acquire writes key into owner.json when provided and defaults to null', async () => {
+    const lockWithKey = join(tempDir, 'with-key.lock');
+    const stateKey = 'D:/repo|tree|idx|head';
+    const release1 = await acquire(lockWithKey, { key: stateKey });
+    const owner1 = JSON.parse(readFileSync(join(lockWithKey, 'owner.json'), 'utf8'));
+    expect(owner1.key).toBe(stateKey);
+    release1();
+
+    const lockWithoutKey = join(tempDir, 'without-key.lock');
+    const release2 = await acquire(lockWithoutKey);
+    const owner2 = JSON.parse(readFileSync(join(lockWithoutKey, 'owner.json'), 'utf8'));
+    expect(owner2.key).toBeNull();
+    release2();
+  });
+
+  it('timeout throws with error.key null when holder owner.json has no key', async () => {
+    const lock = join(tempDir, 'timeout-nokey.lock');
+    mkdirSync(lock);
+    const foreignPid = 43211;
+    writeFileSync(
+      join(lock, 'owner.json'),
+      JSON.stringify({ pid: foreignPid, startedAt: Date.now() }),
+    );
+
+    let caught;
+    try {
+      await acquire(lock, {
+        isAlive: () => true,
+        waitMs: 10,
+        timeoutMs: 25,
+      });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(Error);
+    expect(caught.pid).toBe(foreignPid);
+    expect(caught.key).toBeNull();
+  });
+
+  it('timeoutMs: 0 throws with the holder key when held by a live owner with a key', async () => {
+    const lock = join(tempDir, 'nowait-key.lock');
+    mkdirSync(lock);
+    const foreignPid = 65432;
+    const holderKey = 'D:/repo|abc|def|123';
+    writeFileSync(
+      join(lock, 'owner.json'),
+      JSON.stringify({ pid: foreignPid, startedAt: Date.now(), key: holderKey }),
+    );
+
+    let caught;
+    try {
+      await acquire(lock, {
+        isAlive: () => true,
+        waitMs: 5000,
+        timeoutMs: 0,
+      });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(Error);
+    expect(caught.pid).toBe(foreignPid);
+    expect(caught.key).toBe(holderKey);
   });
 
   it('timeoutMs: 0 still takes over a stale lock', async () => {
