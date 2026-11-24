@@ -80,7 +80,7 @@ The session model is the Planner, and it gives the last review of each pull requ
 
 These keep the work safe. Do not bend them to make work pass:
 
-- Force push, push to `main`, and a merge by any way other than `node scripts/merge.mjs` (no `gh pr merge`, no `--admin`).
+- Force push, push to `main`, and a merge by any way other than `node scripts/merge.mjs` (no `gh pr merge`, no `--admin`), and `node scripts/merge.mjs` with `--human`.
 - Deleting data, a branch, or a cloud resource that this work did not create.
 - Writing a secret or a password into code, a log, a commit, or a comment.
 - Weakening `pnpm check`, CI, the hooks, or these rules.

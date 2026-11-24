@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { decide, matchesPath, parsePolicy, policyBlockers, requirementsFor } from '../scripts/approval-policy.mjs';
+import { changedPaths, decide, matchesPath, parsePolicy, policyBlockers, requirementsFor, sameHead } from '../scripts/approval-policy.mjs';
 
 const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
 const pr = (more = {}) => ({ headRefOid: HEAD, comments: [], ...more });
@@ -44,6 +44,14 @@ test('AC-1: parsePolicy validates mode, rules, rule name, paths, and require ite
   expect(nonArrayRules.errors).toHaveLength(1);
 });
 
+test('AC-1: parsePolicy rejects empty require arrays', () => {
+  const emptyRequire = parsePolicy(
+    JSON.stringify({ mode: 'enforce', rules: [{ name: 'harness', paths: ['scripts/'], require: [] }] }),
+  );
+  expect(emptyRequire.policy).toBeNull();
+  expect(emptyRequire.errors.length).toBeGreaterThan(0);
+});
+
 test('AC-1: parsePolicy accepts valid observe and enforce policies', () => {
   const valid = {
     mode: 'enforce',
@@ -57,6 +65,56 @@ test('AC-1: real .github/approval-policy.json parses with no errors', () => {
   const parsed = parsePolicy(raw);
   expect(parsed.errors).toEqual([]);
   expect(parsed.policy).not.toBeNull();
+});
+
+test('AC-2: real .github/approval-policy.json requires human and rule-review for harness, config, and admin paths', () => {
+  const raw = readFileSync(join(import.meta.dirname, '..', '.github', 'approval-policy.json'), 'utf8');
+  const { policy } = parsePolicy(raw);
+  const reqs = requirementsFor(policy, [
+    'vitest.config.mjs',
+    '.gitleaks.toml',
+    'package.json',
+    'apps/api/src/modules/admin/x.ts',
+  ]);
+  expect(reqs).toEqual([
+    { requirement: 'human', rule: 'harness', files: ['vitest.config.mjs', '.gitleaks.toml', 'package.json'] },
+    {
+      requirement: 'rule-review',
+      rule: 'schema, money, concurrency, personal data',
+      files: ['apps/api/src/modules/admin/x.ts'],
+    },
+  ]);
+
+  const extra = requirementsFor(policy, [
+    'apps/api/vitest.config.ts',
+    'apps/mobile/vitest.config.ts',
+    'apps/web/vitest.config.ts',
+    'packages/client/vitest.config.ts',
+    'packages/shared/vitest.config.ts',
+    'osv-scanner.toml',
+    '.zap/baseline.conf',
+    'apps/api/src/modules/mcp/server.ts',
+  ]);
+  expect(extra).toEqual([
+    {
+      requirement: 'human',
+      rule: 'harness',
+      files: [
+        'apps/api/vitest.config.ts',
+        'apps/mobile/vitest.config.ts',
+        'apps/web/vitest.config.ts',
+        'packages/client/vitest.config.ts',
+        'packages/shared/vitest.config.ts',
+        'osv-scanner.toml',
+        '.zap/baseline.conf',
+      ],
+    },
+    {
+      requirement: 'rule-review',
+      rule: 'schema, money, concurrency, personal data',
+      files: ['apps/api/src/modules/mcp/server.ts'],
+    },
+  ]);
 });
 
 test('AC-2: matchesPath matches folder prefixes ending in slash and exact files without globs', () => {
@@ -89,7 +147,34 @@ test('AC-2: requirementsFor returns triggered requirements across overlapping ru
   ]);
 });
 
-test('AC-3: policyBlockers enforces human flag and formats up to first 3 files', () => {
+test('AC-2: changedPaths returns both filename and previous_filename of a renamed file, deduplicated', () => {
+  expect(
+    changedPaths([
+      { filename: 'apps/web/new.ts', previous_filename: 'scripts/old.ts' },
+      { filename: 'scripts/old.ts', previous_filename: null },
+      { filename: 'README.md' },
+    ]),
+  ).toEqual(['apps/web/new.ts', 'scripts/old.ts', 'README.md']);
+
+  const policy = {
+    mode: 'enforce',
+    rules: [{ name: 'harness', paths: ['scripts/'], require: ['human'] }],
+  };
+  expect(
+    requirementsFor(policy, changedPaths([{ filename: 'apps/web/new.ts', previous_filename: 'scripts/old.ts' }])),
+  ).toEqual([{ requirement: 'human', rule: 'harness', files: ['scripts/old.ts'] }]);
+});
+
+test('AC-3: sameHead requires both strings to have at least 7 characters', () => {
+  expect(sameHead('abc123', HEAD)).toBe(false);
+  expect(sameHead(HEAD, 'abc123')).toBe(false);
+  expect(sameHead('', HEAD)).toBe(false);
+  expect(sameHead(HEAD, '')).toBe(false);
+  expect(sameHead('abc1234', HEAD)).toBe(true);
+  expect(sameHead(HEAD, 'abc1234')).toBe(true);
+});
+
+test('AC-3: policyBlockers enforces human flag, formats up to first 3 files, and uses the real PR number', () => {
   const reqs = [
     {
       requirement: 'human',
@@ -100,10 +185,16 @@ test('AC-3: policyBlockers enforces human flag and formats up to first 3 files',
   expect(policyBlockers(pr(), reqs, { human: false })).toEqual([
     'harness changes scripts/a.mjs, scripts/b.mjs, scripts/c.mjs need the owner: the owner merges with node scripts/merge.mjs <n> --human',
   ]);
+  expect(policyBlockers(pr({ number: 324 }), reqs, { human: false })).toEqual([
+    'harness changes scripts/a.mjs, scripts/b.mjs, scripts/c.mjs need the owner: the owner merges with node scripts/merge.mjs 324 --human',
+  ]);
+  expect(policyBlockers(pr(), reqs, { human: false, number: 99 })).toEqual([
+    'harness changes scripts/a.mjs, scripts/b.mjs, scripts/c.mjs need the owner: the owner merges with node scripts/merge.mjs 99 --human',
+  ]);
   expect(policyBlockers(pr(), reqs, { human: true })).toEqual([]);
 });
 
-test('AC-3: policyBlockers enforces trusted rule-review markers and review-accepted for current head', () => {
+test('AC-3: policyBlockers enforces trusted rule-review markers and rule-review-accepted after 2 rounds', () => {
   const reqs = [{ requirement: 'rule-review', rule: 'finance', files: ['apps/api/src/modules/finance/x.ts'] }];
   const sha7 = HEAD.slice(0, 7);
   const expected = `finance changes need a clean rule-review marker for head ${sha7}; run skill rule-review`;
@@ -125,10 +216,20 @@ test('AC-3: policyBlockers enforces trusted rule-review markers and review-accep
   expect(policyBlockers(pr({ comments: [rr(HEAD, 0, 2), rr(HEAD, 0, 0)] }), reqs)).toEqual([]);
   expect(policyBlockers(pr({ comments: [rr(HEAD, 0, 0), rr(HEAD, 0, 2)] }), reqs)).toEqual([expected]);
 
-  const accepted = { authorAssociation: 'MEMBER', body: `<!-- review-accepted head=${sha7} -->` };
-  expect(policyBlockers(pr({ comments: [rr(HEAD, 0, 1), accepted] }), reqs)).toEqual([]);
-  expect(policyBlockers(pr({ comments: [{ authorAssociation: 'NONE', body: accepted.body }] }), reqs)).toEqual([expected]);
-  expect(policyBlockers(pr({ comments: [{ authorAssociation: 'OWNER', body: '<!-- review-accepted head=0000000 -->' }] }), reqs)).toEqual([expected]);
+  const reviewAccepted = { authorAssociation: 'MEMBER', body: `<!-- review-accepted head=${sha7} -->` };
+  const ruleReviewAccepted = { authorAssociation: 'MEMBER', body: `<!-- rule-review-accepted head=${sha7} -->` };
+  const round1 = rr('1111111aaaa', 0, 1);
+  const round2 = rr(HEAD, 0, 1);
+
+  expect(policyBlockers(pr({ comments: [reviewAccepted] }), reqs)).toEqual([expected]);
+  expect(policyBlockers(pr({ comments: [round1, round2, reviewAccepted] }), reqs)).toEqual([expected]);
+  expect(policyBlockers(pr({ comments: [round1, ruleReviewAccepted] }), reqs)).toEqual([expected]);
+  expect(policyBlockers(pr({ comments: [round2, ruleReviewAccepted] }), reqs)).toEqual([expected]);
+  expect(policyBlockers(pr({ comments: [rr(HEAD, 0, 1), rr(HEAD, 0, 1), ruleReviewAccepted] }), reqs)).toEqual([expected]);
+  expect(policyBlockers(pr({ comments: [rr('1111111aaaa', 0, 1, 'NONE'), round2, ruleReviewAccepted] }), reqs)).toEqual([expected]);
+  expect(policyBlockers(pr({ comments: [round1, round2, { authorAssociation: 'NONE', body: ruleReviewAccepted.body }] }), reqs)).toEqual([expected]);
+  expect(policyBlockers(pr({ comments: [round1, round2, { authorAssociation: 'OWNER', body: '<!-- rule-review-accepted head=0000000 -->' }] }), reqs)).toEqual([expected]);
+  expect(policyBlockers(pr({ comments: [round1, round2, ruleReviewAccepted] }), reqs)).toEqual([]);
 });
 
 test('AC-4: decide enforces policy blockers in enforce mode and observes them otherwise', () => {

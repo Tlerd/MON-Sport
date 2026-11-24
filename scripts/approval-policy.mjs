@@ -2,9 +2,10 @@ const VALID_MODES = new Set(['observe', 'enforce']);
 const VALID_REQUIREMENTS = new Set(['rule-review', 'human']);
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 const RULE_REVIEW_MARKER = /<!--\s*rule-review\s+head=([0-9a-f]{7,40})\s+high=(\d+)\s+medium=(\d+)\s*-->/g;
-const ACCEPTED_MARKER = /<!--\s*review-accepted\s+head=([0-9a-f]{7,40})\s*-->/g;
+const RULE_REVIEW_ACCEPTED_MARKER = /<!--\s*rule-review-accepted\s+head=([0-9a-f]{7,40})\s*-->/g;
 
-const sameHead = (a, b) => Boolean(a && b) && (a.startsWith(b) || b.startsWith(a));
+export const sameHead = (a, b) =>
+  typeof a === 'string' && typeof b === 'string' && a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a));
 
 export function parsePolicy(text) {
   if (text === null || text === undefined || (typeof text === 'string' && text.trim() === '')) {
@@ -37,8 +38,8 @@ export function parsePolicy(text) {
       if (!Array.isArray(rule.paths) || rule.paths.length === 0 || rule.paths.some((p) => typeof p !== 'string' || p.trim() === '')) {
         errors.push(`rules[${index}].paths must be a non-empty array of strings`);
       }
-      if (!Array.isArray(rule.require)) {
-        errors.push(`rules[${index}].require must be an array`);
+      if (!Array.isArray(rule.require) || rule.require.length === 0) {
+        errors.push(`rules[${index}].require must be a non-empty array`);
       } else {
         for (const req of rule.require) {
           if (!VALID_REQUIREMENTS.has(req)) {
@@ -56,9 +57,24 @@ export function matchesPath(pattern, file) {
   return pattern.endsWith('/') ? file.startsWith(pattern) : file === pattern;
 }
 
+export function changedPaths(items = []) {
+  const paths = new Set();
+  for (const item of items ?? []) {
+    if (typeof item === 'string') {
+      if (item) paths.add(item);
+      continue;
+    }
+    if (!item || typeof item !== 'object') continue;
+    if (typeof item.filename === 'string' && item.filename) paths.add(item.filename);
+    if (typeof item.previous_filename === 'string' && item.previous_filename) paths.add(item.previous_filename);
+    if (typeof item.path === 'string' && item.path) paths.add(item.path);
+  }
+  return [...paths];
+}
+
 export function requirementsFor(policy, files) {
   if (!policy || !Array.isArray(policy.rules)) return [];
-  const fileList = [...new Set((files ?? []).map((f) => (typeof f === 'string' ? f : f?.path)).filter(Boolean))];
+  const fileList = changedPaths(files);
   const triggered = [];
   for (const rule of policy.rules) {
     const matched = fileList.filter((file) => rule.paths.some((pattern) => matchesPath(pattern, file)));
@@ -73,8 +89,6 @@ export function requirementsFor(policy, files) {
 function hasCleanRuleReview(pr) {
   const headOid = pr?.headRefOid ?? '';
   const trusted = (pr?.comments ?? []).filter((c) => TRUSTED.has(c.authorAssociation));
-  const accepted = trusted.flatMap((c) => [...(c.body ?? '').matchAll(ACCEPTED_MARKER)].map((m) => m[1]));
-  if (accepted.some((head) => sameHead(headOid, head))) return true;
   const markers = trusted.flatMap((c) =>
     [...(c.body ?? '').matchAll(RULE_REVIEW_MARKER)].map((m) => ({
       head: m[1],
@@ -83,18 +97,25 @@ function hasCleanRuleReview(pr) {
     })),
   );
   const latest = markers.filter((m) => sameHead(headOid, m.head)).at(-1);
-  return Boolean(latest && latest.high === 0 && latest.medium === 0);
+  if (!latest) return false;
+  if (latest.high === 0 && latest.medium === 0) return true;
+  if (new Set(markers.map((m) => m.head.slice(0, 7))).size < 2) return false;
+  const accepted = trusted.flatMap((c) =>
+    [...(c.body ?? '').matchAll(RULE_REVIEW_ACCEPTED_MARKER)].map((m) => m[1]),
+  );
+  return accepted.some((head) => sameHead(headOid, head));
 }
 
-export function policyBlockers(pr, requirements = [], { human = false } = {}) {
+export function policyBlockers(pr, requirements = [], { human = false, number } = {}) {
   const sha7 = (pr?.headRefOid ?? '').slice(0, 7);
+  const prNumber = number ?? pr?.number ?? '<n>';
   const blockers = [];
   let ruleReviewClean;
   for (const req of requirements) {
     if (req.requirement === 'human') {
       if (!human) {
         const sample = req.files.slice(0, 3).join(', ');
-        blockers.push(`${req.rule} changes ${sample} need the owner: the owner merges with node scripts/merge.mjs <n> --human`);
+        blockers.push(`${req.rule} changes ${sample} need the owner: the owner merges with node scripts/merge.mjs ${prNumber} --human`);
       }
     } else if (req.requirement === 'rule-review') {
       if (ruleReviewClean === undefined) ruleReviewClean = hasCleanRuleReview(pr);

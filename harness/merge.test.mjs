@@ -1,7 +1,7 @@
 // Proves the decisions of scripts/merge.mjs: the one way to merge a pull request.
 
 import { expect, test } from 'vitest';
-import { deleteBranchArgs, evaluateMerge, latestChecks, mergeArgs, mergeBlockers, mergeResult, reviewMarker } from '../scripts/merge.mjs';
+import { changedPaths, deleteBranchArgs, evaluateMerge, latestChecks, mergeArgs, mergeBlockers, mergeResult, readPolicyResponse, reviewMarker } from '../scripts/merge.mjs';
 
 const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
 const green = [{ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS' }];
@@ -132,20 +132,95 @@ test('reviewMarker reads the numbers and ignores text that is not a marker', () 
   expect(reviewMarker('review head=abc1234 high=0 medium=0')).toBeNull();
 });
 
-test('AC-1: missing policy (404 or Not Found) adds no blocker; unreadable or invalid policy fails closed', () => {
-  const samplePr = pr({ files: [{ path: 'scripts/merge.mjs' }] });
+test('AC-1: readPolicyResponse fails closed on empty text and non-404 errors, and treats HTTP 404 as missing', () => {
+  expect(readPolicyResponse({ status: 0, stdout: '' }, 'main')).toEqual({
+    policy: null,
+    blocker: 'the approval policy on main is invalid: the file is empty',
+  });
+  expect(readPolicyResponse({ status: 0, stdout: '   \n\t ' }, 'main')).toEqual({
+    policy: null,
+    blocker: 'the approval policy on main is invalid: the file is empty',
+  });
+  expect(readPolicyResponse({ status: 1, stderr: 'HTTP 502 Bad Gateway (request id 94041)' }, 'main')).toEqual({
+    policy: null,
+    blocker: 'the approval policy could not be read: HTTP 502 Bad Gateway (request id 94041)',
+  });
+  expect(readPolicyResponse({ status: 1, stderr: 'Not Found' }, 'main')).toEqual({
+    policy: null,
+    blocker: 'the approval policy could not be read: Not Found',
+  });
+  expect(readPolicyResponse({ status: 1, stderr: 'HTTP 404: Not Found' }, 'main')).toEqual({
+    policy: null,
+    blocker: null,
+  });
+});
 
-  expect(evaluateMerge(samplePr, { status: 1, stderr: 'gh: Not Found (HTTP 404)' })).toEqual({ blockers: [], observed: [] });
-  expect(evaluateMerge(samplePr, { status: 1, stderr: 'HTTP 404' })).toEqual({ blockers: [], observed: [] });
+test('AC-1: missing policy (HTTP 404) adds no blocker; unreadable or invalid policy fails closed', () => {
+  const samplePr = pr();
+  const files = [{ filename: 'scripts/merge.mjs' }];
 
-  const unreadable = evaluateMerge(samplePr, { status: 1, stderr: 'HTTP 502 Bad Gateway\nretry later' });
-  expect(unreadable.blockers).toEqual(['the approval policy could not be read: HTTP 502 Bad Gateway']);
+  expect(evaluateMerge(samplePr, { status: 1, stderr: 'gh: Not Found (HTTP 404)' }, files)).toEqual({ blockers: [], observed: [] });
+  expect(evaluateMerge(samplePr, { status: 1, stderr: 'HTTP 404: Not Found' }, files)).toEqual({ blockers: [], observed: [] });
+
+  const unreadable = evaluateMerge(samplePr, { status: 1, stderr: 'HTTP 502 Bad Gateway (request id 94041)\nretry later' }, files);
+  expect(unreadable.blockers).toEqual(['the approval policy could not be read: HTTP 502 Bad Gateway (request id 94041)']);
   expect(unreadable.observed).toEqual([]);
 
-  const invalid = evaluateMerge(samplePr, { status: 0, stdout: JSON.stringify({ mode: 'bad', rules: 'nope' }) });
+  const empty = evaluateMerge(samplePr, { status: 0, stdout: '   ' }, files);
+  expect(empty.blockers).toEqual(['the approval policy on main is invalid: the file is empty']);
+
+  const invalid = evaluateMerge(samplePr, { status: 0, stdout: JSON.stringify({ mode: 'bad', rules: 'nope' }) }, files);
   expect(invalid.blockers).toHaveLength(1);
   expect(invalid.blockers[0]).toContain('the approval policy on main is invalid:');
   expect(invalid.blockers[0]).toContain('; ');
+});
+
+test('AC-2: changedPaths returns both names of a renamed file and evaluateMerge fails closed on incomplete or failed file lists', () => {
+  expect(changedPaths([{ filename: 'apps/web/new.ts', previous_filename: 'scripts/old.ts' }])).toEqual([
+    'apps/web/new.ts',
+    'scripts/old.ts',
+  ]);
+
+  const enforcePolicy = JSON.stringify({
+    mode: 'enforce',
+    rules: [{ name: 'harness', paths: ['scripts/'], require: ['human'] }],
+  });
+  const observePolicy = JSON.stringify({
+    mode: 'observe',
+    rules: [{ name: 'harness', paths: ['scripts/'], require: ['human'] }],
+  });
+
+  const renamed = evaluateMerge(
+    pr({ number: 324, changedFiles: 1 }),
+    { status: 0, stdout: enforcePolicy },
+    [{ filename: 'apps/web/new.ts', previous_filename: 'scripts/old.ts' }],
+  );
+  expect(renamed.blockers).toEqual([
+    'harness changes scripts/old.ts need the owner: the owner merges with node scripts/merge.mjs 324 --human',
+  ]);
+
+  const paged = evaluateMerge(
+    pr({ number: 324, changedFiles: 2 }),
+    { status: 0, stdout: enforcePolicy },
+    { status: 0, stdout: JSON.stringify([[{ filename: 'scripts/a.mjs' }], [{ filename: 'README.md' }]]) },
+  );
+  expect(paged.blockers).toEqual([
+    'harness changes scripts/a.mjs need the owner: the owner merges with node scripts/merge.mjs 324 --human',
+  ]);
+
+  const incomplete = evaluateMerge(
+    pr({ changedFiles: 3 }),
+    { status: 0, stdout: observePolicy },
+    [{ filename: 'README.md' }, { filename: 'docs/x.md' }],
+  );
+  expect(incomplete.blockers).toEqual(['the file list of the pull request is incomplete: 2 of 3']);
+
+  const failedFilesApi = evaluateMerge(
+    pr({ changedFiles: 1 }),
+    { status: 0, stdout: observePolicy },
+    { status: 1, stderr: 'HTTP 502 Bad Gateway\nretry' },
+  );
+  expect(failedFilesApi.blockers).toEqual(['the file list of the pull request could not be read: HTTP 502 Bad Gateway']);
 });
 
 test('AC-4: observe mode reports policy blockers in observed while enforce mode blocks without --human or rule-review', () => {
@@ -157,20 +232,21 @@ test('AC-4: observe mode reports policy blockers in observed while enforce mode 
     mode: 'enforce',
     rules: [{ name: 'harness', paths: ['scripts/'], require: ['human'] }],
   });
-  const samplePr = pr({ files: [{ path: 'scripts/merge.mjs' }] });
+  const samplePr = pr({ number: 324 });
+  const files = [{ filename: 'scripts/merge.mjs' }];
 
-  const obs = evaluateMerge(samplePr, { status: 0, stdout: observePolicy });
+  const obs = evaluateMerge(samplePr, { status: 0, stdout: observePolicy }, files);
   expect(obs.blockers).toEqual([]);
   expect(obs.observed).toEqual([
-    'harness changes scripts/merge.mjs need the owner: the owner merges with node scripts/merge.mjs <n> --human',
+    'harness changes scripts/merge.mjs need the owner: the owner merges with node scripts/merge.mjs 324 --human',
   ]);
 
-  const enfBlocked = evaluateMerge(samplePr, { status: 0, stdout: enforcePolicy }, { human: false });
+  const enfBlocked = evaluateMerge(samplePr, { status: 0, stdout: enforcePolicy }, files, { human: false });
   expect(enfBlocked.blockers).toEqual([
-    'harness changes scripts/merge.mjs need the owner: the owner merges with node scripts/merge.mjs <n> --human',
+    'harness changes scripts/merge.mjs need the owner: the owner merges with node scripts/merge.mjs 324 --human',
   ]);
   expect(enfBlocked.observed).toEqual([]);
 
-  const enfHuman = evaluateMerge(samplePr, { status: 0, stdout: enforcePolicy }, { human: true });
+  const enfHuman = evaluateMerge(samplePr, { status: 0, stdout: enforcePolicy }, files, { human: true });
   expect(enfHuman).toEqual({ blockers: [], observed: [] });
 });

@@ -80,7 +80,7 @@ Cột "Chặn" ghi việc dừng lại vì câu hỏi. "Không" nghĩa là việ
 | 72 | Máy chủ cấp phép nhận `client_id` (CIMD) từ host nào? (F-038) | Chỉ `claude.ai`. Thêm host bằng biến `OAUTH_CIMD_HOSTS`. Không mở đăng ký client động (DCR) | Không | F-038 |
 | 76 | Có thêm `ANTHROPIC_API_KEY` vào GitHub để chạy vòng Maintain trên workflow `schedule` của GitHub không? | Chạy trên máy dev qua Task Scheduler | Không | `docs/design/ke-hoach-maintain.md` |
 | 77 | Ngoài email của GitHub khi có issue `maintain` mới, có cần gửi thông báo qua Telegram không? | Chỉ email GitHub | Không | `docs/design/ke-hoach-maintain.md` |
-| 78 | Khi nào chuyển `.github/approval-policy.json` từ `observe` sang `enforce`? Ở `enforce`, PR đổi harness (`.github/`, `scripts/`, `harness/`, `.claude/`, `.agents/`, `AGENTS.md`, `REVIEW.md`) chỉ merge khi chủ repo chạy `node scripts/merge.mjs <n> --human`. PR đổi schema, đặt sân, trận, tài chính, đăng nhập hoặc dữ liệu cá nhân cần marker `rule-review` sạch | `observe`: `merge.mjs` chỉ in dòng `POLICY (observe)`, agent vẫn tự merge | Không | issue #323 |
+| 78 | Khi nào chuyển `.github/approval-policy.json` từ `observe` sang `enforce`? Ở `enforce`, PR đổi harness (mọi đường dẫn của rule `harness` trong file policy: `.github/`, `.githooks/`, `.claude/`, `.agents/`, `.gemini/`, `scripts/`, `harness/`, `AGENTS.md`, `REVIEW.md`, `package.json`, các `vitest.config`, cấu hình gitleaks, OSV và ZAP) chỉ merge khi chủ repo chạy `node scripts/merge.mjs <n> --human`. PR đổi schema, đặt sân, trận, tài chính, đăng nhập, quản trị, MCP hoặc dữ liệu cá nhân cần marker `rule-review` sạch | `observe`: `merge.mjs` chỉ in dòng `POLICY (observe)`, agent vẫn tự merge | Không | issue #323 |
 
 ## Việc chỉ người dùng làm được
 

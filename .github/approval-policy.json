@@ -13,7 +13,17 @@
         "harness/",
         "AGENTS.md",
         "REVIEW.md",
-        ".dependency-cruiser.cjs"
+        ".dependency-cruiser.cjs",
+        "vitest.config.mjs",
+        "apps/api/vitest.config.ts",
+        "apps/mobile/vitest.config.ts",
+        "apps/web/vitest.config.ts",
+        "packages/client/vitest.config.ts",
+        "packages/shared/vitest.config.ts",
+        ".gitleaks.toml",
+        "osv-scanner.toml",
+        ".zap/",
+        "package.json"
       ],
       "require": ["human"]
     },
@@ -29,7 +39,9 @@
         "apps/api/src/modules/oauth/",
         "apps/api/src/modules/access-tokens/",
         "apps/api/src/modules/staff/",
-        "apps/api/src/modules/database/"
+        "apps/api/src/modules/database/",
+        "apps/api/src/modules/admin/",
+        "apps/api/src/modules/mcp/"
       ],
       "require": ["rule-review"]
     }

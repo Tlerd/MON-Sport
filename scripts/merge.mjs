@@ -19,8 +19,10 @@
 // Exit 3 means the state could not be read after the merge command.
 
 import { spawnSync } from 'node:child_process';
-import { decide, parsePolicy, policyBlockers, requirementsFor } from './approval-policy.mjs';
+import { changedPaths, decide, parsePolicy, policyBlockers, requirementsFor, sameHead } from './approval-policy.mjs';
 import { ciState } from './ci-autofix.mjs';
+
+export { changedPaths };
 
 const MARKER = /<!--\s*review\s+head=([0-9a-f]{7,40})\s+high=(\d+)\s+medium=(\d+)\s*-->/g;
 
@@ -31,7 +33,6 @@ export function reviewMarker(text = '') {
 
 // "Autonomy" in AGENTS.md: a finding still open after 2 review rounds is recorded, and the work continues.
 // The agent then posts `<!-- review-accepted head=<sha> -->` and writes the finding in PROGRESS.md.
-const sameHead = (a, b) => a.startsWith(b) || b.startsWith(a);
 
 // The repository is public, so anyone can comment. Only a comment by someone with write access counts as a marker.
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
@@ -108,11 +109,14 @@ export function mergeBlockers(pr) {
   return blockers;
 }
 
-function readPolicyResponse({ status, stdout = '', stderr = '', error }, base) {
+export function readPolicyResponse({ status, stdout = '', stderr = '', error }, base) {
   if (status !== 0) {
-    if (/404|Not Found/.test(stderr)) return { policy: null, blocker: null };
-    const firstLine = stderr.trim().split(/\r?\n/)[0] || error?.message || `gh exited ${status}`;
+    if (/HTTP 404/.test(String(stderr ?? ''))) return { policy: null, blocker: null };
+    const firstLine = String(stderr ?? '').trim().split(/\r?\n/)[0] || error?.message || `gh exited ${status}`;
     return { policy: null, blocker: `the approval policy could not be read: ${firstLine}` };
+  }
+  if (typeof stdout !== 'string' || stdout.trim() === '') {
+    return { policy: null, blocker: `the approval policy on ${base} is invalid: the file is empty` };
   }
   const { policy, errors } = parsePolicy(stdout);
   if (errors.length) {
@@ -121,17 +125,64 @@ function readPolicyResponse({ status, stdout = '', stderr = '', error }, base) {
   return { policy, blocker: null };
 }
 
+function readFilesResponse({ status, stdout = '', stderr = '', error }) {
+  if (status !== 0) {
+    const firstLine = String(stderr ?? '').trim().split(/\r?\n/)[0] || error?.message || `gh exited ${status}`;
+    return { items: [], blocker: `the file list of the pull request could not be read: ${firstLine}` };
+  }
+  if (typeof stdout !== 'string' || stdout.trim() === '') {
+    return { items: [], blocker: 'the file list of the pull request could not be parsed: empty response' };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch (err) {
+    return { items: [], blocker: `the file list of the pull request could not be parsed: ${err.message}` };
+  }
+  if (!Array.isArray(parsed)) {
+    return { items: [], blocker: 'the file list of the pull request could not be parsed: expected a JSON array' };
+  }
+  const items = parsed.flat();
+  if (items.some((item) => !item || (typeof item !== 'object' && typeof item !== 'string') || Array.isArray(item))) {
+    return { items: [], blocker: 'the file list of the pull request could not be parsed: expected file objects' };
+  }
+  return { items, blocker: null };
+}
+
+function readFilesInput(filesInput) {
+  if (!filesInput) return { items: [], blocker: null };
+  if (Array.isArray(filesInput)) return { items: filesInput, blocker: null };
+  return readFilesResponse(filesInput);
+}
+
 /** Combine base merge blockers with approval policy evaluation from the base branch. */
-export function evaluateMerge(pr, policyResponse, { human = false } = {}) {
+export function evaluateMerge(pr, policyResponse, filesInput = null, options = {}) {
+  let filesArg = filesInput;
+  let opts = options;
+  if (
+    filesInput &&
+    typeof filesInput === 'object' &&
+    !Array.isArray(filesInput) &&
+    !('status' in filesInput)
+  ) {
+    opts = filesInput;
+    filesArg = opts.filesResponse ?? opts.files ?? null;
+  }
+  const { human = false, number = pr?.number } = opts ?? {};
   const baseBlockers = mergeBlockers(pr);
   const { policy, blocker: policyError } = policyResponse
     ? readPolicyResponse(policyResponse, pr.baseRefName)
     : { policy: null, blocker: null };
-  const files = (pr.files ?? []).map((f) => f.path);
+  const { items, blocker: filesError } = readFilesInput(filesArg);
+  const files = changedPaths(items);
   const reqs = requirementsFor(policy, files);
-  const pBlockers = policyBlockers(pr, reqs, { human });
+  const pBlockers = policyBlockers(pr, reqs, { human, number });
   const { blockers, observed } = decide(baseBlockers, pBlockers, policy?.mode);
   if (policyError) blockers.push(policyError);
+  if (filesError) blockers.push(filesError);
+  if (!filesError && typeof pr.changedFiles === 'number' && pr.changedFiles > items.length) {
+    blockers.push(`the file list of the pull request is incomplete: ${items.length} of ${pr.changedFiles}`);
+  }
   return { blockers, observed };
 }
 
@@ -142,12 +193,17 @@ if (import.meta.main) {
     console.error('Usage: node scripts/merge.mjs <pull request number> [--dry-run] [--human]');
     process.exit(2);
   }
-  const view = spawnSync('gh', ['pr', 'view', number, '--json', 'state,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,statusCheckRollup,comments,files'], { encoding: 'utf8' });
+  const view = spawnSync('gh', ['pr', 'view', number, '--json', 'state,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,statusCheckRollup,comments,changedFiles'], { encoding: 'utf8' });
   if (view.status !== 0) {
     console.error(`FAIL merge: gh pr view ${number} failed\n${view.stderr}`);
     process.exit(1);
   }
   const pr = JSON.parse(view.stdout);
+  const filesResponse = spawnSync(
+    'gh',
+    ['api', '--paginate', '--slurp', `repos/{owner}/{repo}/pulls/${number}/files?per_page=100`],
+    { encoding: 'utf8' },
+  );
   const policyResponse = pr.baseRefName
     ? spawnSync(
         'gh',
@@ -155,7 +211,7 @@ if (import.meta.main) {
         { encoding: 'utf8' },
       )
     : null;
-  const { blockers, observed } = evaluateMerge(pr, policyResponse, { human: args.includes('--human') });
+  const { blockers, observed } = evaluateMerge(pr, policyResponse, filesResponse, { human: args.includes('--human'), number });
   for (const item of observed) console.error(`POLICY (observe): ${item}`);
   if (blockers.length) {
     console.error(`FAIL merge #${number}:\n${blockers.map((b) => `- ${b}`).join('\n')}`);
