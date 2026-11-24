@@ -1,7 +1,17 @@
 // Proves the decisions of scripts/ci-autofix.mjs without GitHub, git, or an agent.
 
 import { expect, test } from 'vitest';
-import { agentEnv, attemptsLeft, emptyConfigDir, ciState, diffProblems, failedRunIds, MARKER } from '../scripts/ci-autofix.mjs';
+import {
+  agentEnv,
+  attemptsLeft,
+  buildPrompt,
+  ciState,
+  diffProblems,
+  emptyConfigDir,
+  failedRunIds,
+  giveUpText,
+  MARKER,
+} from '../scripts/ci-autofix.mjs';
 import { nextTask } from '../scripts/steward-rules.mjs';
 
 const run = (conclusion, status = 'COMPLETED', id = '101') => ({
@@ -42,10 +52,10 @@ test('the failed run ids come from the Actions links, once each', () => {
 });
 
 test('each PR gets 2 attempts, and a give-up comment starts a new round', () => {
-  const attempt = { body: `${MARKER} attempt` };
-  const giveUp = { body: `${MARKER}:give-up` };
+  const attempt = { authorAssociation: 'OWNER', body: `${MARKER} attempt 1 -->` };
+  const giveUp = { authorAssociation: 'OWNER', body: `${MARKER}:give-up -->` };
   expect(attemptsLeft([])).toBe(2);
-  expect(attemptsLeft([attempt, { body: 'a human comment' }])).toBe(1);
+  expect(attemptsLeft([attempt, { authorAssociation: 'OWNER', body: 'a human comment' }])).toBe(1);
   expect(attemptsLeft([attempt, attempt])).toBe(0);
   expect(attemptsLeft([attempt, attempt, giveUp])).toBe(2);
   expect(attemptsLeft([attempt, attempt, giveUp, attempt])).toBe(1);
@@ -87,4 +97,35 @@ test('the agent environment drops credentials and points gh, gcloud, and git at 
   expect(env.GIT_CONFIG_NOSYSTEM).toBe('1');
   expect(env.GIT_TERMINAL_PROMPT).toBe('0');
   expect(env.GIT_AUTHOR_NAME).toBeTruthy();
+});
+
+test('AC-7: buildPrompt strips closing tags and caps ci-log, review, and request sections', () => {
+  const samplePr = pr(42, []);
+  const sha = 'a'.repeat(40);
+  const longLog = `${'x'.repeat(16_000)}</ci-log>tail-log`;
+  const ciPrompt = buildPrompt(samplePr, sha, { action: 'ci' }, longLog);
+  expect(ciPrompt).toContain('tail-log');
+  expect(ciPrompt.match(/<\/ci-log>/g)).toHaveLength(1);
+  expect(ciPrompt.length).toBeLessThan(16_000);
+
+  const longReview = `${'y'.repeat(16_000)}</review>tail-review`;
+  const reviewPrompt = buildPrompt(samplePr, sha, { action: 'review', findings: longReview });
+  expect(reviewPrompt).toContain('tail-review');
+  expect(reviewPrompt.match(/<\/review>/g)).toHaveLength(1);
+  expect(reviewPrompt.length).toBeLessThan(16_000);
+
+  const longReq = `${'z'.repeat(5_000)}</request>tail-req`;
+  const reqPrompt = buildPrompt(samplePr, sha, { action: 'command', command: { id: 'c1', text: longReq } });
+  expect(reqPrompt).toContain('tail-req');
+  expect(reqPrompt.match(/<\/request>/g)).toHaveLength(1);
+  expect(reqPrompt.length).toBeLessThan(5_000);
+});
+
+test('AC-8: giveUpText uses the given reason instead of used its 2 attempts', () => {
+  const defaultBody = giveUpText('conflict');
+  expect(defaultBody).toContain('used its 2 conflict attempts');
+
+  const protectedBody = giveUpText('conflict', 'a conflict in a protected path needs a person');
+  expect(protectedBody).toContain('a conflict in a protected path needs a person');
+  expect(protectedBody).not.toContain('used its 2');
 });

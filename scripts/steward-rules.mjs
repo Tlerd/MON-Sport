@@ -24,14 +24,39 @@ export const CHEATS = [/\b(it|test|describe)\.(skip|only|todo)\b/, /@ts-(ignore|
 
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 const REVIEW_MARKER = /<!--\s*review\s+head=([0-9a-f]{7,40})\s+high=(\d+)\s+medium=(\d+)\s*-->/g;
+const REVIEW_ACCEPTED = /<!--\s*review-accepted\s+head=([0-9a-f]{7,40})\s*-->/g;
+const STEWARD_TAG = /<!--\s*agent-autofix(:give-up|:stop)?([^>]*?)-->/;
 
 const sameHead = (a, b) => Boolean(a && b && a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a)));
 
-const byCreatedAt = (a, b) => {
-  const ta = a.createdAt ? Date.parse(a.createdAt) : 0;
-  const tb = b.createdAt ? Date.parse(b.createdAt) : 0;
-  return (Number.isNaN(ta) ? 0 : ta) - (Number.isNaN(tb) ? 0 : tb);
+const createdMs = (c) => {
+  const t = c.createdAt ? Date.parse(c.createdAt) : 0;
+  return Number.isNaN(t) ? 0 : t;
 };
+
+const byCreatedAt = (a, b) => createdMs(a) - createdMs(b);
+
+export function scrub(text = '') {
+  return String(text ?? '').replaceAll('<!--', '<!- -').replaceAll('-->', '- ->');
+}
+
+export function fence(text = '', tag = '', max = 0) {
+  const close = `</${tag}>`;
+  let clean = String(text ?? '');
+  while (clean.includes(close)) clean = clean.replaceAll(close, '');
+  return max > 0 ? clean.slice(-max) : '';
+}
+
+export function stewardMarker(body = '') {
+  const match = STEWARD_TAG.exec(body ?? '');
+  if (!match) return null;
+  const suffix = match[1] ?? '';
+  const attrs = match[2] ?? '';
+  const kind = /\bkind=([a-z]+)/.exec(attrs)?.[1] ?? 'ci';
+  const cmd = /\bcmd=(\S+)/.exec(attrs)?.[1] ?? null;
+  const type = suffix === ':give-up' ? 'give-up' : suffix === ':stop' ? 'stop' : cmd ? 'cmd' : 'attempt';
+  return { type, kind, cmd };
+}
 
 /** 'red' when a check failed, 'pending' while one runs, 'green' when all passed, 'none' without checks. */
 export function ciState(rollup = []) {
@@ -79,9 +104,10 @@ export function parseCommand(body = '') {
 /** Comment ids already handled via `cmd=<id>` inside a steward marker comment. */
 export function handledCommandIds(comments = []) {
   const ids = new Set();
-  for (const { body = '' } of comments) {
-    if (!body.includes(MARKER)) continue;
-    for (const match of body.matchAll(/\bcmd=([^\s>]+)/g)) ids.add(match[1]);
+  for (const c of comments) {
+    if (!TRUSTED.has(c.authorAssociation)) continue;
+    const marker = stewardMarker(c.body);
+    if (marker?.cmd) ids.add(marker.cmd);
   }
   return ids;
 }
@@ -91,9 +117,17 @@ export function pendingCommand(comments = [], authors = []) {
   const allowed = new Set(authors);
   const handled = handledCommandIds(comments);
   const ordered = [...comments].sort(byCreatedAt);
+  let stopAt = null;
+  for (const c of ordered) {
+    if (!TRUSTED.has(c.authorAssociation)) continue;
+    if (stewardMarker(c.body)?.type !== 'stop') continue;
+    const t = createdMs(c);
+    if (stopAt === null || t > stopAt) stopAt = t;
+  }
   const runs = [];
   let latestStop = null;
   for (const c of ordered) {
+    if (stopAt !== null && createdMs(c) <= stopAt) continue;
     if (!allowed.has(c.author?.login) || handled.has(c.id)) continue;
     const cmd = parseCommand(c.body);
     if (!cmd) continue;
@@ -110,7 +144,11 @@ export function reviewFindings(comments = [], headSha = '') {
   let latest = null;
   for (const c of ordered) {
     if (!TRUSTED.has(c.authorAssociation)) continue;
-    const marker = [...(c.body ?? '').matchAll(REVIEW_MARKER)].at(-1);
+    const body = c.body ?? '';
+    for (const accepted of body.matchAll(REVIEW_ACCEPTED)) {
+      if (sameHead(headSha, accepted[1])) return null;
+    }
+    const marker = [...body.matchAll(REVIEW_MARKER)].at(-1);
     if (!marker || !sameHead(headSha, marker[1])) continue;
     latest = { body: c.body, high: Number(marker[2]), medium: Number(marker[3]) };
   }
@@ -121,11 +159,12 @@ export function reviewFindings(comments = [], headSha = '') {
 /** Attempts left in the current round for a task kind. A give-up comment resets that kind only. */
 export function attemptsLeft(comments = [], kind = 'ci') {
   let used = 0;
-  for (const { body = '' } of comments) {
-    if (!body.includes(MARKER) || body.includes('cmd=') || body.includes(`${MARKER}:stop`)) continue;
-    const markerKind = /\bkind=([a-z]+)/.exec(body)?.[1] ?? 'ci';
-    if (markerKind !== kind) continue;
-    if (body.includes(`${MARKER}:give-up`)) used = 0;
+  for (const c of comments) {
+    if (!TRUSTED.has(c.authorAssociation)) continue;
+    const marker = stewardMarker(c.body);
+    if (!marker || (marker.type !== 'attempt' && marker.type !== 'give-up')) continue;
+    if (marker.kind !== kind) continue;
+    if (marker.type === 'give-up') used = 0;
     else used += 1;
   }
   return Math.max(0, MAX_ATTEMPTS - used);
@@ -148,7 +187,9 @@ export function nextTask(pr, comments = [], authors = []) {
   if (command?.kind === 'stop') return { action: 'stop', reason: `stop requested in ${command.id}`, command };
   if (command?.kind === 'run') return { action: 'command', reason: `command requested in ${command.id}`, command };
 
-  if (pr.mergeable === 'CONFLICTING') return { action: 'conflict', reason: 'has a merge conflict' };
+  if (pr.mergeable === 'CONFLICTING' && (!pr.baseRefName || pr.baseRefName === 'main')) {
+    return { action: 'conflict', reason: 'has a merge conflict' };
+  }
 
   const state = ciState(codeChecks(pr.statusCheckRollup));
   if (state === 'red') return { action: 'ci', reason: 'CI is red' };
@@ -171,4 +212,27 @@ export const newLines = (addedVsHead = [], addedVsMain = []) => {
   return addedVsHead.filter((line) => mainSet.has(line));
 };
 
-export const undoText = (sha, isMerge) => (isMerge ? `Undo: \`git revert -m 1 ${sha}\`` : `Undo: \`git revert ${sha}\``);
+export function agentChanges(autoEntries, headEntries, conflicted = []) {
+  const conflictedSet = new Set(conflicted);
+  const paths = new Set([...autoEntries.keys(), ...headEntries.keys(), ...conflictedSet]);
+  const changes = [];
+  for (const path of paths) {
+    if (conflictedSet.has(path)) {
+      changes.push([headEntries.has(path) ? 'M' : 'D', path]);
+      continue;
+    }
+    const autoBlob = autoEntries.get(path);
+    const headBlob = headEntries.get(path);
+    if (autoBlob === headBlob) continue;
+    if (autoBlob === undefined) changes.push(['A', path]);
+    else if (headBlob === undefined) changes.push(['D', path]);
+    else changes.push(['M', path]);
+  }
+  return changes;
+}
+
+export function undoText(base, head, isMerge, count) {
+  if (isMerge) return `Undo: \`git revert -m 1 ${head}\``;
+  if (count > 1) return `Undo: \`git revert --no-edit ${base.slice(0, 7)}..${head}\``;
+  return `Undo: \`git revert ${head}\``;
+}
