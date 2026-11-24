@@ -44,11 +44,11 @@ describe('Mobile SessionProvider Web Push lifecycle', () => {
     );
 
     await waitFor(() => expect(screen.getByTestId('user').textContent).toBe('u1'));
-    expect(clientModule.resyncPush).toHaveBeenCalledWith('u1');
+    await waitFor(() => expect(clientModule.resyncPush).toHaveBeenCalledWith('u1'));
 
     fireEvent.click(screen.getByRole('button', { name: 'switch' }));
     await waitFor(() => expect(screen.getByTestId('user').textContent).toBe('u2'));
-    expect(clientModule.resyncPush).toHaveBeenCalledWith('u2');
+    await waitFor(() => expect(clientModule.resyncPush).toHaveBeenCalledWith('u2'));
   });
 
   it('calls disablePush before POST /api/auth/logout and clears session even if disablePush rejects', async () => {
