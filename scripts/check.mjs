@@ -8,7 +8,7 @@ import { connect } from 'node:net';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquire, lockPath } from './check-lock.mjs';
-import { recordCheckResult } from './check-log.mjs';
+import { computeStateKey, lastResultFor, readCheckLog, recordCheckResult } from './check-log.mjs';
 import { DOC_LIMITS, sizeFailures } from './doc-size.mjs';
 import { hookSkips } from './hook-skip.mjs';
 import { INSTALL_HINT, scan } from './secret-scan.mjs';
@@ -40,21 +40,39 @@ function run(command) {
   return { ok: result.status === 0 && !timedOut, output: `${result.stdout ?? ''}${result.stderr ?? ''}${note}` };
 }
 
+let hookInput;
+let treeIsClean = false;
 if (hook) {
-  const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
-  const treeIsClean = run('git status --porcelain').output.trim() === '';
-  if (hookSkips(input, treeIsClean)) process.exit(0);
+  hookInput = JSON.parse(readFileSync(0, 'utf8') || '{}');
+  treeIsClean = run('git status --porcelain').output.trim() === '';
+  if (hookSkips(hookInput, treeIsClean)) process.exit(0);
 }
 
-// The Stop hook has a 300 s timeout: a hook run waits 180 s at most, so the check still has time, and it blocks (exit 2) on a timeout.
+const stateKey = computeStateKey(root);
+
+if (hook) {
+  const treePassed = !process.env.CI && lastResultFor(stateKey, readCheckLog()) === true;
+  if (hookSkips(hookInput, treeIsClean, treePassed)) process.exit(0);
+}
+
+// In hook mode, try the lock once with no wait: exit 0 only when another live check holds the same stateKey.
 // A lock is stale after 30 min, longer than any normal check, so a live slow run is never taken over.
 let release;
 try {
   release = await acquire(lockPath(root), {
-    timeoutMs: hook ? 180_000 : 25 * 60 * 1000,
-    onWait: (pid) => console.error(`Waiting for another pnpm check in this checkout (pid ${pid})`),
+    key: stateKey,
+    timeoutMs: hook ? 0 : 25 * 60 * 1000,
+    onWait: hook ? undefined : (pid) => console.error(`Waiting for another pnpm check in this checkout (pid ${pid})`),
   });
 } catch (error) {
+  if (hook && error?.pid != null) {
+    if (stateKey && error.key === stateKey) {
+      console.error(`check: another pnpm check is running in this checkout (pid ${error.pid}); the Stop hook leaves the result to it`);
+      process.exit(0);
+    }
+    console.error(`check: another pnpm check (pid ${error.pid}) is running on a different state; run pnpm check when it ends`);
+    process.exit(2);
+  }
   console.error(`check: ${error.message}. Run pnpm check again when that run ends.`);
   process.exit(hook ? 2 : 1);
 }
@@ -141,7 +159,15 @@ for (const [name, command] of steps) {
   failures.push([`FAIL ${name}: ${command}`, ...cut, ...lines.slice(-MAX_LINES)].join('\n'));
 }
 
-recordCheckResult({ root, ok: failures.length === 0, failedSteps, testOutput });
+const keyAfter = computeStateKey(root);
+recordCheckResult({
+  root,
+  ok: failures.length === 0,
+  failedSteps,
+  testOutput,
+  tree: keyAfter ? keyAfter.split('|').at(-3) : undefined,
+  key: stateKey && stateKey === keyAfter ? stateKey : null,
+});
 
 if (failures.length === 0) {
   if (!hook) {
