@@ -32,7 +32,7 @@ Do not run it on a screen-only or docs-only pull request. The cost and the Revie
    Add `"rules": ["BR-1", "BR-8"]` to check only those rules. Add `"head": "<sha>"` when the working tree is not at the pull request head. Get the sha with `gh pr view <n> --json headRefOid`, then run `git fetch origin pull/<n>/head`.
 2. Call the Workflow tool with `scriptPath` set to `.claude/skills/rule-review/scripts/rule-review.workflow.js` and `args` set to the input. Calling this skill is the opt-in that the Workflow tool asks for.
 3. Read the result. `comment` holds the markdown. `counts`, `confirmed`, and `dismissed` hold the data.
-4. Write `comment` to a file in the scratchpad, then post it with `gh pr comment <n> --body-file <file>`.
+4. Write `comment` to a file in the scratchpad. End it with the marker line `<!-- rule-review head=<sha> high=<n> medium=<n> -->`: `<sha>` is the head you reviewed, and the counts are the confirmed findings of that rating that this change introduced. Post it with `gh pr comment <n> --body-file <file>`. `scripts/merge.mjs` reads this marker when `.github/approval-policy.json` requires `rule-review`.
 5. Treat each confirmed finding that this change introduced as a Reviewer finding of its severity, under the merge rule in skill `agent-workflow`, step 7.
 6. A finding under "Older than this change" is pre-existing. As `REVIEW.md` says, it does not block the merge. Record each one of medium or higher in `PROGRESS.md` as a next step, in the same pull request. Add `PROGRESS.md` to the paths in the pull request description when it is not there.
 

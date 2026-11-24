@@ -1,0 +1,37 @@
+{
+  "mode": "observe",
+  "rules": [
+    {
+      "name": "harness",
+      "paths": [
+        ".github/",
+        ".githooks/",
+        ".claude/",
+        ".agents/",
+        ".gemini/",
+        "scripts/",
+        "harness/",
+        "AGENTS.md",
+        "REVIEW.md",
+        ".dependency-cruiser.cjs"
+      ],
+      "require": ["human"]
+    },
+    {
+      "name": "schema, money, concurrency, personal data",
+      "paths": [
+        "apps/api/prisma/",
+        "apps/api/src/modules/bookings/",
+        "apps/api/src/modules/matches/",
+        "apps/api/src/modules/finance/",
+        "apps/api/src/modules/auth/",
+        "apps/api/src/modules/otp/",
+        "apps/api/src/modules/oauth/",
+        "apps/api/src/modules/access-tokens/",
+        "apps/api/src/modules/staff/",
+        "apps/api/src/modules/database/"
+      ],
+      "require": ["rule-review"]
+    }
+  ]
+}
