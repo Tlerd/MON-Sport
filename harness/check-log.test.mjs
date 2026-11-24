@@ -1,11 +1,12 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
   buildCheckEntry,
   checkLogPath,
+  computeStateKey,
   computeTreeHash,
   lastResultFor,
   parseVitestFailures,
@@ -78,16 +79,85 @@ describe('check-log', () => {
     expect(readFileSync(join(dir, '.git', 'index'))).toEqual(realIndexBefore);
   });
 
+  test('computes state key from root, working tree, index tree, and HEAD; returns null on failure', () => {
+    const dir = makeTempRepo();
+    const k1 = computeStateKey(dir);
+    expect(typeof k1).toBe('string');
+    const [root1, work1, index1, head1] = k1.split('|');
+    expect(root1).toBe(resolve(dir));
+    expect(work1).toBe(computeTreeHash(dir));
+    expect(index1).toMatch(/^[0-9a-f]{40}$/);
+    expect(head1).toMatch(/^[0-9a-f]{40}$/);
+
+    writeFileSync(join(dir, 'a.txt'), 'v2\n');
+    const k2 = computeStateKey(dir);
+    const [, work2, index2, head2] = k2.split('|');
+    expect(k2).not.toBe(k1);
+    expect(work2).not.toBe(work1);
+    expect(index2).toBe(index1);
+    expect(head2).toBe(head1);
+
+    execFileSync('git', ['add', 'a.txt'], { cwd: dir, stdio: 'ignore' });
+    const k3 = computeStateKey(dir);
+    const [, work3, index3, head3] = k3.split('|');
+    expect(k3).not.toBe(k2);
+    expect(work3).toBe(work2);
+    expect(index3).not.toBe(index2);
+    expect(head3).toBe(head2);
+
+    execFileSync('git', ['commit', '-m', 'v2'], { cwd: dir, stdio: 'ignore' });
+    const k4 = computeStateKey(dir);
+    const [, work4, index4, head4] = k4.split('|');
+    expect(k4).not.toBe(k3);
+    expect(work4).toBe(work3);
+    expect(index4).toBe(index3);
+    expect(head4).not.toBe(head3);
+
+    const nonGit = mkdtempSync(join(tmpdir(), 'monsport-nongit-'));
+    tempDirs.push(nonGit);
+    expect(computeStateKey(nonGit)).toBe(null);
+
+    const emptyRepo = mkdtempSync(join(tmpdir(), 'monsport-empty-'));
+    tempDirs.push(emptyRepo);
+    execFileSync('git', ['init'], { cwd: emptyRepo, stdio: 'ignore' });
+    expect(computeStateKey(emptyRepo)).toBe(null);
+
+    const baseBranch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
+    execFileSync('git', ['checkout', '-b', 'side'], { cwd: dir, stdio: 'ignore' });
+    writeFileSync(join(dir, 'a.txt'), 'side\n');
+    execFileSync('git', ['commit', '-am', 'side'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['checkout', baseBranch], { cwd: dir, stdio: 'ignore' });
+    writeFileSync(join(dir, 'a.txt'), 'main\n');
+    execFileSync('git', ['commit', '-am', 'main'], { cwd: dir, stdio: 'ignore' });
+    spawnSync('git', ['merge', 'side'], { cwd: dir, stdio: 'ignore' });
+    expect(computeStateKey(dir)).toBe(null);
+  });
+
   test('resolves log path from MONSPORT_CHECK_LOG, then LOCALAPPDATA, then HOME', () => {
     expect(checkLogPath({ MONSPORT_CHECK_LOG: '/tmp/custom.jsonl', LOCALAPPDATA: '/local' })).toBe('/tmp/custom.jsonl');
     expect(checkLogPath({ LOCALAPPDATA: '/local', HOME: '/home/u' })).toBe(join('/local', 'monsport', 'check.jsonl'));
     expect(checkLogPath({ HOME: '/home/u' })).toBe(join('/home/u', '.local', 'monsport', 'check.jsonl'));
   });
 
-  test('writes one JSON line with tree hash, failedSteps, and failedTests', () => {
+  test('buildCheckEntry writes key and defaults key to null', () => {
+    const now = new Date('2026-11-21T10:00:00.000Z');
+    const t1 = 'a'.repeat(40);
+    expect(buildCheckEntry({ ok: true, tree: t1, key: '/repo|a|b|c', now })).toEqual({
+      at: '2026-11-21T10:00:00.000Z',
+      tree: t1,
+      key: '/repo|a|b|c',
+      ok: true,
+      failedSteps: [],
+      failedTests: [],
+    });
+    expect(buildCheckEntry({ ok: true, tree: t1, now }).key).toBe(null);
+  });
+
+  test('writes one JSON line with tree hash, optional key, failedSteps, and failedTests', () => {
     const dir = makeTempRepo();
     const logFile = join(dir, 'logs', 'check.jsonl');
     const now = new Date('2026-11-21T10:00:00.000Z');
+    const stateKey = computeStateKey(dir);
     const res = recordCheckResult({
       root: dir,
       ok: false,
@@ -95,6 +165,7 @@ describe('check-log', () => {
       testOutput: ' FAIL  |harness| harness/boundaries.test.mjs > allowed imports pass\n',
       env: { ...process.env, CI: '', MONSPORT_CHECK_LOG: logFile },
       now,
+      key: stateKey,
     });
 
     expect(res.written).toBe(true);
@@ -107,10 +178,12 @@ describe('check-log', () => {
         failedSteps: ['tests'],
         testOutput: ' FAIL  |harness| harness/boundaries.test.mjs > allowed imports pass\n',
         tree: parsed.tree,
+        key: stateKey,
         now,
       }),
     );
     expect(parsed.tree).toMatch(/^[0-9a-f]{40}$/);
+    expect(parsed.key).toBe(stateKey);
     expect(parsed.failedTests).toEqual(['harness/boundaries.test.mjs > allowed imports pass']);
   });
 
@@ -143,34 +216,44 @@ describe('check-log', () => {
     expect(res.reason).toBe('error');
   });
 
-  test('lastResultFor returns the last ok value for a tree and null when missing or tree is null', () => {
+  test('lastResultFor matches by key, isolates same tree with different key, and returns null for null or missing key', () => {
     const t1 = 'a'.repeat(40);
-    const t2 = 'b'.repeat(40);
+    const k1 = `/repo|${t1}|${'1'.repeat(40)}|${'2'.repeat(40)}`;
+    const k2 = `/repo|${t1}|${'3'.repeat(40)}|${'4'.repeat(40)}`;
 
     const failAfterPass = [
-      JSON.stringify({ tree: t1, ok: true }),
-      JSON.stringify({ tree: t2, ok: false }),
-      JSON.stringify({ tree: t1, ok: false }),
+      JSON.stringify({ tree: t1, key: k1, ok: true }),
+      JSON.stringify({ tree: t1, key: k2, ok: false }),
+      JSON.stringify({ tree: t1, key: k1, ok: false }),
     ].join('\n');
-    expect(lastResultFor(t1, failAfterPass)).toBe(false);
+    expect(lastResultFor(k1, failAfterPass)).toBe(false);
 
     const passAfterFail = [
-      JSON.stringify({ tree: t1, ok: false }),
-      JSON.stringify({ tree: t1, ok: true }),
+      JSON.stringify({ tree: t1, key: k1, ok: false }),
+      JSON.stringify({ tree: t1, key: k1, ok: true }),
     ].join('\n');
-    expect(lastResultFor(t1, passAfterFail)).toBe(true);
+    expect(lastResultFor(k1, passAfterFail)).toBe(true);
 
-    expect(lastResultFor('c'.repeat(40), passAfterFail)).toBe(null);
-    expect(lastResultFor(t1, '')).toBe(null);
-    expect(lastResultFor(null, JSON.stringify({ tree: null, ok: true }))).toBe(null);
+    const sameTreeDifferentKeys = [
+      JSON.stringify({ tree: t1, key: k1, ok: true }),
+    ].join('\n');
+    expect(lastResultFor(k2, sameTreeDifferentKeys)).toBe(null);
+
+    const treeOnlyLegacyEntry = JSON.stringify({ tree: k1, ok: true });
+    expect(lastResultFor(k1, treeOnlyLegacyEntry)).toBe(null);
+
+    expect(lastResultFor(`/repo|${t1}|${'5'.repeat(40)}|${'6'.repeat(40)}`, passAfterFail)).toBe(null);
+    expect(lastResultFor(k1, '')).toBe(null);
+    expect(lastResultFor(null, JSON.stringify({ tree: t1, key: null, ok: true }))).toBe(null);
+    expect(lastResultFor(undefined, JSON.stringify({ tree: t1, ok: true }))).toBe(null);
 
     const withBrokenLines = [
       'not json',
-      JSON.stringify({ tree: t1, ok: true }),
+      JSON.stringify({ tree: t1, key: k1, ok: true }),
       '{broken',
       '',
     ].join('\n');
-    expect(lastResultFor(t1, withBrokenLines)).toBe(true);
+    expect(lastResultFor(k1, withBrokenLines)).toBe(true);
   });
 
   test('readCheckLog returns the log text or empty string when missing', () => {

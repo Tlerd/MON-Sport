@@ -11,7 +11,7 @@ test('the Stop hook skips a plan-mode session, a clean tree, and its own rerun',
   expect(hookSkips({ permission_mode: 'bypassPermissions' }, false)).toBe(false);
 });
 
-test('the Stop hook skips a dirty tree whose hash already passed', () => {
+test('the Stop hook skips a dirty tree whose state key already passed', () => {
   expect(hookSkips({}, false, true)).toBe(true);
   expect(hookSkips({}, false, false)).toBe(false);
 });

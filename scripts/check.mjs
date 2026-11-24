@@ -8,7 +8,7 @@ import { connect } from 'node:net';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquire, lockPath } from './check-lock.mjs';
-import { computeTreeHash, lastResultFor, readCheckLog, recordCheckResult } from './check-log.mjs';
+import { computeStateKey, lastResultFor, readCheckLog, recordCheckResult } from './check-log.mjs';
 import { DOC_LIMITS, sizeFailures } from './doc-size.mjs';
 import { hookSkips } from './hook-skip.mjs';
 import { INSTALL_HINT, scan } from './secret-scan.mjs';
@@ -44,8 +44,7 @@ if (hook) {
   const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
   const treeIsClean = run('git status --porcelain').output.trim() === '';
   if (hookSkips(input, treeIsClean)) process.exit(0);
-  const hash = computeTreeHash(root);
-  const treePassed = lastResultFor(hash, readCheckLog()) === true;
+  const treePassed = !process.env.CI && lastResultFor(computeStateKey(root), readCheckLog()) === true;
   if (hookSkips(input, treeIsClean, treePassed)) process.exit(0);
 }
 
@@ -63,6 +62,8 @@ try {
 }
 process.on('exit', release);
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(130));
+
+const keyBefore = computeStateKey(root);
 
 // Locally the API tests need the Postgres of `pnpm db:start`. A reboot stops it, so start it here.
 // CI and a set DATABASE_URL bring their own database.
@@ -144,7 +145,14 @@ for (const [name, command] of steps) {
   failures.push([`FAIL ${name}: ${command}`, ...cut, ...lines.slice(-MAX_LINES)].join('\n'));
 }
 
-recordCheckResult({ root, ok: failures.length === 0, failedSteps, testOutput });
+const keyAfter = computeStateKey(root);
+recordCheckResult({
+  root,
+  ok: failures.length === 0,
+  failedSteps,
+  testOutput,
+  key: keyBefore && keyBefore === keyAfter ? keyBefore : null,
+});
 
 if (failures.length === 0) {
   if (!hook) {

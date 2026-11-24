@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -48,16 +48,24 @@ export function parseVitestFailures(output = '') {
   return files;
 }
 
+function runGitHash(args, cwd, env) {
+  try {
+    const res = spawnSync('git', args, { cwd, env, encoding: 'utf8', timeout: GIT_TIMEOUT_MS });
+    if (res.status !== 0) return null;
+    const hash = (res.stdout ?? '').trim();
+    return /^[0-9a-f]{40}$/.test(hash) ? hash : null;
+  } catch {
+    return null;
+  }
+}
+
 export function computeTreeHash(cwd = ROOT, env = process.env) {
   const tempIndex = join(tmpdir(), `monsport-idx-${process.pid}-${randomUUID()}`);
   const gitEnv = { ...env, GIT_INDEX_FILE: tempIndex };
   try {
     const add = spawnSync('git', ['add', '-A'], { cwd, env: gitEnv, encoding: 'utf8', timeout: GIT_TIMEOUT_MS });
     if (add.status !== 0) return null;
-    const tree = spawnSync('git', ['write-tree'], { cwd, env: gitEnv, encoding: 'utf8', timeout: GIT_TIMEOUT_MS });
-    if (tree.status !== 0) return null;
-    const hash = (tree.stdout ?? '').trim();
-    return /^[0-9a-f]{40}$/.test(hash) ? hash : null;
+    return runGitHash(['write-tree'], cwd, gitEnv);
   } catch {
     return null;
   } finally {
@@ -65,10 +73,26 @@ export function computeTreeHash(cwd = ROOT, env = process.env) {
   }
 }
 
-export function buildCheckEntry({ ok, failedSteps = [], testOutput = '', tree = null, now = new Date() }) {
+export function computeStateKey(cwd = ROOT, env = process.env) {
+  try {
+    const resolvedRoot = resolve(cwd);
+    const workTree = computeTreeHash(resolvedRoot, env);
+    if (!workTree) return null;
+    const indexTree = runGitHash(['write-tree'], resolvedRoot, env);
+    if (!indexTree) return null;
+    const head = runGitHash(['rev-parse', 'HEAD'], resolvedRoot, env);
+    if (!head) return null;
+    return `${resolvedRoot}|${workTree}|${indexTree}|${head}`;
+  } catch {
+    return null;
+  }
+}
+
+export function buildCheckEntry({ ok, failedSteps = [], testOutput = '', tree = null, key = null, now = new Date() }) {
   return {
     at: now.toISOString(),
     tree,
+    key,
     ok: Boolean(ok),
     failedSteps: [...failedSteps],
     failedTests: ok ? [] : parseVitestFailures(testOutput),
@@ -83,12 +107,13 @@ export function recordCheckResult({
   env = process.env,
   now = new Date(),
   tree,
+  key = null,
 } = {}) {
   if (env.CI) return { written: false, reason: 'ci' };
   try {
     const file = checkLogPath(env, root);
     const resolvedTree = tree === undefined ? computeTreeHash(root, env) : tree;
-    const entry = buildCheckEntry({ ok, failedSteps, testOutput, tree: resolvedTree, now });
+    const entry = buildCheckEntry({ ok, failedSteps, testOutput, tree: resolvedTree, key, now });
     mkdirSync(dirname(file), { recursive: true });
     appendFileSync(file, `${JSON.stringify(entry)}\n`, 'utf8');
     return { written: true, path: file, entry };
@@ -105,15 +130,15 @@ export function readCheckLog(env = process.env, root = ROOT) {
   }
 }
 
-export function lastResultFor(tree, text) {
-  if (tree === null || tree === undefined) return null;
+export function lastResultFor(key, text) {
+  if (key === null || key === undefined || key === '') return null;
   const lines = String(text ?? '').split(/\r?\n/);
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i].trim();
     if (!line) continue;
     try {
       const entry = JSON.parse(line);
-      if (entry && typeof entry === 'object' && entry.tree === tree) {
+      if (entry && typeof entry === 'object' && entry.key === key) {
         return entry.ok ?? null;
       }
     } catch {
