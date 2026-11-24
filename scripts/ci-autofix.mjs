@@ -251,22 +251,20 @@ function diffStats(dir, sha, kind, conflictData) {
     const changed = must('git', ['diff', '--name-only', `${sha}..HEAD`], { cwd: dir }).split('\n').filter(Boolean);
     return { files, added, changedList: changed };
   }
-  const { autoEntries, headEntries, conflicted } = conflictData;
+  const { autoEntries, headEntries, conflicted, mainSha } = conflictData;
   const files = agentChanges(autoEntries, headEntries, conflicted);
   const paths = files.map(([, path]) => path);
-  let added = [];
-  if (paths.length) {
-    const mainSha = must('git', ['rev-parse', 'origin/main'], { cwd: dir });
-    added = newLines(diffAdded(dir, `${sha}..HEAD`, paths), diffAdded(dir, `${mainSha}..HEAD`, paths));
-  }
+  const added = paths.length
+    ? newLines(diffAdded(dir, `${sha}..HEAD`, paths), diffAdded(dir, `${mainSha}..HEAD`, paths))
+    : [];
   return { files, added, changedList: [...paths, 'merged origin/main'] };
 }
 
 function verifyMerge(dir, sha, mainSha) {
-  if (!sh('git', ['merge-base', '--is-ancestor', sha, 'HEAD'], { cwd: dir }).ok) return false;
-  if (!sh('git', ['merge-base', '--is-ancestor', mainSha, 'HEAD'], { cwd: dir }).ok) return false;
-  if (!sh('git', ['rev-parse', '--verify', '-q', 'HEAD^2'], { cwd: dir }).ok) return false;
-  return sh('git', ['rev-parse', 'HEAD^1'], { cwd: dir }).out === sha;
+  const res = sh('git', ['rev-list', '--parents', '-n', '1', 'HEAD'], { cwd: dir });
+  if (!res.ok) return false;
+  const parts = res.out.split(' ');
+  return parts.length === 3 && parts[1] === sha && parts[2] === mainSha;
 }
 
 function commitMergeIfActive(pr, dir, attempt, gitEnv, stageAll) {
@@ -298,7 +296,7 @@ function resolveConflict(pr, dir, sha, attempt) {
         report(pr, 'conflict', attempt, 'the agent did not leave one merge of origin/main');
         return null;
       }
-      return { ok: true, said: '', autoEntries, headEntries: lsTreeHead(dir), conflicted };
+      return { ok: true, said: '', autoEntries, headEntries: lsTreeHead(dir), conflicted, mainSha };
     }
     const blockedPaths = protectedConflicts(conflicted);
     if (blockedPaths.length) {
@@ -328,7 +326,7 @@ function resolveConflict(pr, dir, sha, attempt) {
       report(pr, 'conflict', attempt, 'the agent did not leave one merge of origin/main');
       return null;
     }
-    return { ...agent, autoEntries, headEntries: lsTreeHead(dir), conflicted };
+    return { ...agent, autoEntries, headEntries: lsTreeHead(dir), conflicted, mainSha };
   } finally {
     rmSync(emptyConfigDir(dir), { recursive: true, force: true });
   }
@@ -385,6 +383,11 @@ function runTask(pr, task, attempt) {
   const { files, added, changedList } = diffStats(dir, sha, kind, agentResult);
   const problems = diffProblems(files, added);
   if (problems.length) return report(pr, kind, attempt, `The fix was not pushed:\n${problems.map((p) => `- ${p}`).join('\n')}`);
+  const dirty = must('git', ['status', '--porcelain'], { cwd: dir });
+  if (dirty) {
+    const lines = dirty.split('\n').slice(0, 40).join('\n');
+    return report(pr, kind, attempt, `The agent left uncommitted changes, so nothing was pushed:\n${lines}`);
+  }
   rmSync(emptyConfigDir(dir), { recursive: true, force: true });
   let check;
   try {

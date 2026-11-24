@@ -25,7 +25,7 @@ export const CHEATS = [/\b(it|test|describe)\.(skip|only|todo)\b/, /@ts-(ignore|
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 const REVIEW_MARKER = /<!--\s*review\s+head=([0-9a-f]{7,40})\s+high=(\d+)\s+medium=(\d+)\s*-->/g;
 const REVIEW_ACCEPTED = /<!--\s*review-accepted\s+head=([0-9a-f]{7,40})\s*-->/g;
-const STEWARD_TAG = /<!--\s*agent-autofix(:give-up|:stop)?([^>]*?)-->/;
+const STEWARD_TAG = /^\s*<!--\s*agent-autofix(:give-up|:stop)?([^>]*?)-->/;
 
 const sameHead = (a, b) => Boolean(a && b && a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a)));
 

@@ -299,3 +299,16 @@ test('AC-7: reviewFindings returns null when a trusted review-accepted marker ma
   expect(fence('0123456789', 'ci-log', 4)).toBe('6789');
   expect(fence('abc', 'request', 100)).toBe('abc');
 });
+
+test('AC-8: a marker quoted later in a trusted comment is not a steward marker', () => {
+  expect(stewardMarker('Round 1 found that <!-- agent-autofix:give-up kind=ci --> ...')).toBeNull();
+  expect(stewardMarker('<!-- agent-autofix:give-up kind=ci -->\nDetails')).toEqual({
+    type: 'give-up',
+    kind: 'ci',
+    cmd: null,
+  });
+
+  const a1 = comment('q-a1', `${MARKER} attempt 1 kind=ci -->`);
+  const quoted = comment('q1', 'Round 1 found that <!-- agent-autofix:give-up kind=ci --> ...');
+  expect(attemptsLeft([a1, quoted], 'ci')).toBe(1);
+});
