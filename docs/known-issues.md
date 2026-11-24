@@ -59,3 +59,10 @@ Errors that happened before. When a new error looks the same, apply the fix firs
   5. Run `Start-ScheduledTask WSL-KeepAlive` in PowerShell. Check that the runner is `online`.
 - The vhdx file does not get smaller by itself. The owner shrinks it with an elevated `diskpart`: `select vdisk file=D:\WSL\Ubuntu\ext4.vhdx`, `attach vdisk readonly`, `compact vdisk`, `detach vdisk`. Run `wsl --shutdown` first.
 - Prevention: the last step of the `image` job keeps at most 5 GB of build cache. The last step of `check` and of `image` removes unused volumes.
+
+## `session.test.tsx` fails once in CI, then passes on a rerun
+
+- Seen: 2026-11-24, CI run 45394533720 on pull request #322. The failed test is `calls resyncPush when session loads and when switching users` in `apps/mobile/src/app/session.test.tsx`. The error was `expected "vi.fn()" to be called with arguments: [ 'u1' ]`. The rerun of the failed job passed. The test passes locally.
+- Likely cause: `SessionProvider` calls `resyncPush` in a `useEffect` that runs after the render that shows the user. The test checks the call right after `waitFor` sees the user id. A slow CI runner can make that check before the effect runs. The `u2` assertion has the same race.
+- Fix for now: rerun the failed job with `gh run rerun <id> --failed`. Do not skip or weaken the test. On a pull request with the label `agent-autofix`, the steward sees this flake as a red CI and spends an attempt on it. Rerun the job before the next steward run.
+- Lasting fix: put both `resyncPush` assertions inside `waitFor`, in a pull request of its own.
