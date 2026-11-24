@@ -26,7 +26,7 @@ Kết quả cần có:
 | CI (`gh run list --workflow ci --limit 200`) | 182 pass, 6 fail, 12 cancel. 5 trong 6 lần fail ở nhánh PR. 7 lần chạy cần rerun |
 | Commit hook | `AC-31` (`google-auth.e2e.test.ts`) và `AC-9` (`VenueScreen.test.tsx`) fail nhiều lần ngày 2026-11-10. `scripts/check.mjs` không lưu kết quả, nên không có số liệu |
 | Live | `deploy.yml` kiểm `/api/health` ngay sau deploy và rollback khi lỗi. Sau đó không có gì theo dõi. `gcloud logging read` trên máy dev đọc được log Cloud Run. 7 ngày qua không có response 5xx |
-| Mẫu sẵn có | `scripts/ci-autofix.mjs` sửa CI đỏ của PR có nhãn `agent-autofix`. Nó chạy agent trong worktree riêng, xóa token khỏi môi trường, cấm `.skip` và cấm sửa `.github/`, `scripts/`, `harness/` |
+| Mẫu sẵn có | `scripts/ci-autofix.mjs` là steward của PR có nhãn `agent-autofix` (issue #321). Mỗi lượt nó làm một việc, theo thứ tự: `@agy stop`, lệnh `@agy <yêu cầu>`, merge conflict, CI đỏ, finding high hoặc medium của Reviewer. Luật quyết định nằm trong `scripts/steward-rules.mjs`. Nó chạy agent trong worktree riêng, xóa token khỏi môi trường, cấm `.skip` và cấm sửa `.github/`, `scripts/`, `harness/` |
 | Quyền | GitHub chỉ có biến GCP, không có secret Anthropic. Máy dev có `claude`, `gh` và `gcloud` đã đăng nhập |
 
 ## Quyết định (Assumptions)
