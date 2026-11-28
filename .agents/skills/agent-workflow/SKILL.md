@@ -13,6 +13,8 @@ Coder order: run `node scripts/agy-run.mjs --check-usage`, then `node scripts/ag
 
 The agy terminal sandbox can have no Node (`docs/known-issues.md`, "agy cannot run `node`"). Then agy is a file-only coder: tell it in the task to run no command, and run `pnpm map`, `pnpm check`, and `verify-flow` yourself after each run. Send each failure back in a new run. Never turn the sandbox off and never tell agy to bypass it.
 
+Claude Code runs a subagent on the `model` in its `.claude/agents/` file, unless the call sets `model`, or on the session model when neither sets one. One coder does a step. Run `backend` and `frontend` together only when the contract in `packages/shared` is on the branch and their paths do not overlap. Then run `tester`, then a Reviewer round (below). The `qa` agent lists questions for the owner after the last step. `deployer` checks a deploy.
+
 ## Swarm step (agy Hydrogen)
 
 Use it when a change to a shared part (`packages/shared`, `packages/client`, a shared component or hook) needs edits at many call sites. A swarm runs only on agy with `gemini-4-hydrogen-high`, never on another model.
@@ -62,11 +64,11 @@ This section is for Claude Code sessions. Use it when `pnpm check` fails after t
 
 Findings of medium or higher from a Reviewer round use the same rungs. One attempt there is one fix, `pnpm check`, and a new Reviewer round on the new head. Start at rung 0, or at rung 2 for money, concurrency, the schema, or personal data. The 2-round rule in `AGENTS.md`, section "Autonomy", still caps it: after 2 rounds, follow that rule.
 
-Claude Code runs a subagent on the `model` in its `.claude/agents/` file, unless the call sets `model`, or on the session model when neither sets one. One coder does a step. Run `backend` and `frontend` together only when the contract in `packages/shared` is on the branch and their paths do not overlap. Then run `tester`, then a Reviewer round (below). The `qa` agent lists questions for the owner after the last step. `deployer` checks a deploy.
+## Reviewer rounds
 
 A Reviewer round runs `node scripts/agy-run.mjs --strong-only --mode plan --print-timeout 30m -p "You are the Reviewer in AGENTS.md. Read REVIEW.md first. Read only: do not edit, commit, or push. Review <brief file, pull request #n, or git diff <base>..<head>>. List findings as: severity | file:line | problem | fix. Start with a count by severity. End with the REVIEW.md marker line for <head sha>."` in the background. It tries Neon, then Opus, then Argon. Exit 4: use the `reviewer` subagent. The session model then gives the last review: it checks each finding against the code, drops a wrong one with the reason, and posts the review comment with the marker.
 
-A heavy step (money, concurrency, the schema, personal data, or a hard failure of the fix ladder) also gets a second Reviewer round on agy Carbon (`HUMAN_DECISIONS.md`, row 79). Run the same command in one line with `AGY_REVIEW_MODELS=gemini-4-carbon-high` in front, so the variable holds for that run only. In PowerShell, set `$env:AGY_REVIEW_MODELS`, run, then `Remove-Item Env:AGY_REVIEW_MODELS`. Run both rounds at the same time. The last review compares the two outputs: a finding counts when the code confirms it, whichever round found it. Exit 4 on Carbon: run the second round on the `reviewer` subagent.
+A heavy step (money, concurrency, the schema, personal data, or a hard failure of the fix ladder) also gets a Carbon pass in each round (`HUMAN_DECISIONS.md`, row 79). Run the same command with `AGY_REVIEW_MODELS=gemini-4-carbon-high` in front, at the same time as the Neon pass, on the same head. In PowerShell: `$env:AGY_REVIEW_MODELS='gemini-4-carbon-high'; node scripts/agy-run.mjs <same args>; $c=$LASTEXITCODE; Remove-Item Env:AGY_REVIEW_MODELS; exit $c`. The Neon pass and the Carbon pass on one head are one round. The last review keeps each finding that the code confirms, whichever pass found it, and posts one comment with one marker. Exit 4 on Carbon: in Claude Code, run the `reviewer` subagent instead. In Antigravity, go on with the Neon pass and write in the pull request that Carbon was out of quota.
 
 ## Steps
 
