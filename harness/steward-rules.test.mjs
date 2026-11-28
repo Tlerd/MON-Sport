@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import {
   agentChanges,
   attemptsLeft,
+  COMMAND_MODELS,
   fence,
   gate,
   handledCommandIds,
@@ -70,8 +71,8 @@ test('AC-1: nextTask skips a fork, an author not allowed, and head main', () => 
 });
 
 test('AC-2: nextTask picks stop before command before conflict before ci before review, and skip when idle', () => {
-  const stop = comment('c-stop', '@agy stop', { createdAt: '2026-01-01T00:02:00Z' });
-  const cmd = comment('c-cmd', '@agy fix typo', { createdAt: '2026-01-01T00:01:00Z' });
+  const stop = comment('c-stop', 'carbon: stop', { createdAt: '2026-01-01T00:02:00Z' });
+  const cmd = comment('c-cmd', 'hydrogen: fix typo', { createdAt: '2026-01-01T00:01:00Z' });
   const review = comment('c-rev', `Fix bug\n<!-- review head=${HEAD} high=1 medium=0 -->`);
   const red = [run('FAILURE')];
   const green = [run('SUCCESS')];
@@ -87,37 +88,64 @@ test('AC-2: nextTask picks stop before command before conflict before ci before 
 });
 
 test('AC-3: parseCommand recognizes stop variants and nextTask returns stop with comment id', () => {
-  expect(parseCommand('@agy stop')).toEqual({ kind: 'stop' });
-  expect(parseCommand('@AGY stop.')).toEqual({ kind: 'stop' });
-  expect(parseCommand('  @agy STOP!  ')).toEqual({ kind: 'stop' });
+  expect(parseCommand('carbon: stop')).toEqual({ kind: 'stop' });
+  expect(parseCommand('CARBON: stop.')).toEqual({ kind: 'stop' });
+  expect(parseCommand('  NEON: STOP!  ')).toEqual({ kind: 'stop' });
 
-  const c1 = comment('IC_stop1', '@agy stop', { createdAt: '2026-01-01T00:01:00Z' });
-  const c2 = comment('IC_run1', '@agy fix typo', { createdAt: '2026-01-01T00:00:00Z' });
+  const c1 = comment('IC_stop1', 'carbon: stop', { createdAt: '2026-01-01T00:01:00Z' });
+  const c2 = comment('IC_run1', 'hydrogen: fix typo', { createdAt: '2026-01-01T00:00:00Z' });
   const task = nextTask(pr(11, [run('SUCCESS')]), [c2, c1], AUTHORS);
   expect(task.action).toBe('stop');
   expect(task.command?.id).toBe('IC_stop1');
 });
 
 test('AC-4: parseCommand and pendingCommand handle run instructions, non-commands, unauthorized authors, handled markers, and ordering', () => {
-  expect(parseCommand('@agy fix the typo in X')).toEqual({ kind: 'run', text: 'fix the typo in X' });
-  expect(parseCommand('@agy\nline one\nline two')).toEqual({ kind: 'run', text: 'line one\nline two' });
-  expect(parseCommand('please @agy do x')).toBeNull();
+  expect(COMMAND_MODELS).toEqual(['hydrogen', 'argon', 'neon', 'carbon']);
+  expect(parseCommand('hydrogen: fix the typo in X')).toEqual({
+    kind: 'run',
+    text: 'fix the typo in X',
+    model: 'gemini-4-hydrogen-high',
+  });
+  expect(parseCommand('Carbon:\nline one\nline two')).toEqual({
+    kind: 'run',
+    text: 'line one\nline two',
+    model: 'gemini-4-carbon-high',
+  });
+  expect(parseCommand('neon\nreview this')).toEqual({
+    kind: 'run',
+    text: 'review this',
+    model: 'gemini-4-neon-high',
+  });
+  expect(parseCommand('gemini-4-argon-medium: x')).toEqual({
+    kind: 'run',
+    text: 'x',
+    model: 'gemini-4-argon-medium',
+  });
+  expect(parseCommand('@agy fix x')).toBeNull();
+  expect(parseCommand('please carbon: x')).toBeNull();
+  expect(parseCommand('Neon review found 2 findings')).toBeNull();
   expect(parseCommand(`${MARKER} cmd=1 -->`)).toBeNull();
-  expect(parseCommand('@agy')).toBeNull();
-  expect(parseCommand('@agy   ')).toBeNull();
-  expect(parseCommand('@agymore do x')).toBeNull();
+  expect(parseCommand('carbon:')).toBeNull();
+  expect(parseCommand('carbon:   ')).toBeNull();
+  expect(parseCommand('carbonate: x')).toBeNull();
+  expect(parseCommand('gemini-4-oxygen-high: x')).toBeNull();
 
-  const intruder = comment('c-intruder', '@agy do bad', { author: { login: 'stranger' } });
-  const handledRun = comment('c-done', '@agy done', { createdAt: '2026-01-01T00:00:00Z' });
-  const handledStop = comment('c-stop-done', '@agy stop', { createdAt: '2026-01-01T00:00:30Z' });
+  const intruder = comment('c-intruder', 'hydrogen: do bad', { author: { login: 'stranger' } });
+  const handledRun = comment('c-done', 'hydrogen: done', { createdAt: '2026-01-01T00:00:00Z' });
+  const handledStop = comment('c-stop-done', 'carbon: stop', { createdAt: '2026-01-01T00:00:30Z' });
   const markerRun = comment('m1', `${MARKER} cmd=c-done -->\nDone.`);
   const markerStop = comment('m2', `${MARKER}:stop cmd=c-stop-done -->\nStopped.`);
-  const newerRun = comment('c-new', '@agy second task', { createdAt: '2026-01-01T00:03:00Z' });
-  const olderRun = comment('c-old', '@agy first task', { createdAt: '2026-01-01T00:02:00Z' });
+  const newerRun = comment('c-new', 'argon: second task', { createdAt: '2026-01-01T00:03:00Z' });
+  const olderRun = comment('c-old', 'hydrogen: first task', { createdAt: '2026-01-01T00:02:00Z' });
 
   const comments = [intruder, handledRun, handledStop, markerRun, markerStop, newerRun, olderRun];
   expect(handledCommandIds(comments)).toEqual(new Set(['c-done', 'c-stop-done']));
-  expect(pendingCommand(comments, AUTHORS)).toEqual({ id: 'c-old', kind: 'run', text: 'first task' });
+  expect(pendingCommand(comments, AUTHORS)).toEqual({
+    id: 'c-old',
+    kind: 'run',
+    text: 'first task',
+    model: 'gemini-4-hydrogen-high',
+  });
 });
 
 test('AC-5: a PR with mergeable CONFLICTING gives action conflict even while CI is red', () => {
@@ -224,29 +252,44 @@ test('AC-8: stewardMarker and attemptsLeft ignore untrusted markers and text out
 
 test('AC-4: handledCommandIds ignores markers from untrusted associations', () => {
   const untrustedCmd = comment('u-cmd', `${MARKER} cmd=c-target -->`, { authorAssociation: 'NONE' });
-  const target = comment('c-target', '@agy fix it', { createdAt: '2026-01-01T00:01:00Z' });
+  const target = comment('c-target', 'hydrogen: fix it', { createdAt: '2026-01-01T00:01:00Z' });
   expect(handledCommandIds([untrustedCmd])).toEqual(new Set());
-  expect(pendingCommand([target, untrustedCmd], AUTHORS)).toEqual({ id: 'c-target', kind: 'run', text: 'fix it' });
+  expect(pendingCommand([target, untrustedCmd], AUTHORS)).toEqual({
+    id: 'c-target',
+    kind: 'run',
+    text: 'fix it',
+    model: 'gemini-4-hydrogen-high',
+  });
 });
 
 test('AC-3: pendingCommand ignores commands at or before the latest trusted stop marker', () => {
-  const c1 = comment('c1', '@agy fix x', { createdAt: '2026-01-01T00:01:00Z' });
-  const c2 = comment('c2', '@agy stop', { createdAt: '2026-01-01T00:02:00Z' });
+  const c1 = comment('c1', 'hydrogen: fix x', { createdAt: '2026-01-01T00:01:00Z' });
+  const c2 = comment('c2', 'carbon: stop', { createdAt: '2026-01-01T00:02:00Z' });
   const m2 = comment('m2', `${MARKER}:stop cmd=c2 -->`, { createdAt: '2026-01-01T00:03:00Z' });
   expect(pendingCommand([c1, c2, m2], AUTHORS)).toBeNull();
 
-  const c3 = comment('c3', '@agy stop', { createdAt: '2026-01-01T00:04:00Z' });
+  const c3 = comment('c3', 'carbon: stop', { createdAt: '2026-01-01T00:04:00Z' });
   const m3 = comment('m3', `${MARKER}:stop cmd=c3 -->`, { createdAt: '2026-01-01T00:05:00Z' });
   expect(pendingCommand([c2, c3, m3], AUTHORS)).toBeNull();
 
-  const c4 = comment('c4', '@agy after stop', { createdAt: '2026-01-01T00:06:00Z' });
-  expect(pendingCommand([c1, c2, m2, c3, m3, c4], AUTHORS)).toEqual({ id: 'c4', kind: 'run', text: 'after stop' });
+  const c4 = comment('c4', 'argon: after stop', { createdAt: '2026-01-01T00:06:00Z' });
+  expect(pendingCommand([c1, c2, m2, c3, m3, c4], AUTHORS)).toEqual({
+    id: 'c4',
+    kind: 'run',
+    text: 'after stop',
+    model: 'gemini-4-argon-high',
+  });
 
   const untrustedStop = comment('u-stop', `${MARKER}:stop cmd=c2 -->`, {
     authorAssociation: 'NONE',
     createdAt: '2026-01-01T00:05:00Z',
   });
-  expect(pendingCommand([c1, untrustedStop], AUTHORS)).toEqual({ id: 'c1', kind: 'run', text: 'fix x' });
+  expect(pendingCommand([c1, untrustedStop], AUTHORS)).toEqual({
+    id: 'c1',
+    kind: 'run',
+    text: 'fix x',
+    model: 'gemini-4-hydrogen-high',
+  });
 });
 
 test('AC-5: stacked PR with mergeable CONFLICTING skips when CI is green', () => {

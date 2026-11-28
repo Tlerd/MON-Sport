@@ -3,6 +3,7 @@
 export const LABEL = 'agent-autofix';
 export const MARKER = '<!-- agent-autofix';
 export const MAX_ATTEMPTS = 2;
+export const COMMAND_MODELS = ['hydrogen', 'argon', 'neon', 'carbon'];
 
 export const FAILED = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR']);
 export const PASSED = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL']);
@@ -26,6 +27,11 @@ const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 const REVIEW_MARKER = /<!--\s*review\s+head=([0-9a-f]{7,40})\s+high=(\d+)\s+medium=(\d+)\s*-->/g;
 const REVIEW_ACCEPTED = /<!--\s*review-accepted\s+head=([0-9a-f]{7,40})\s*-->/g;
 const STEWARD_TAG = /^\s*<!--\s*agent-autofix(:give-up|:stop)?([^>]*?)-->/;
+const COMMAND_MODEL_LIST = COMMAND_MODELS.join('|');
+const COMMAND_PATTERN = new RegExp(
+  `^(gemini-4-(?:${COMMAND_MODEL_LIST})-(?:low|medium|high)|${COMMAND_MODEL_LIST})(?:[ \\t]*:|[ \\t]*\\r?\\n)([\\s\\S]*)$`,
+  'i',
+);
 
 const sameHead = (a, b) => Boolean(a && b && a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a)));
 
@@ -91,14 +97,16 @@ export function diffProblems(files, added) {
   return problems;
 }
 
-/** Parses an `@agy` command from a PR comment body, or returns null. */
+/** Parses a model command such as `carbon: <instruction>` from a PR comment body, or returns null. */
 export function parseCommand(body = '') {
-  const match = /^@agy\b\s*(.*)$/is.exec((body ?? '').trim());
+  const match = COMMAND_PATTERN.exec((body ?? '').trim());
   if (!match) return null;
-  const rest = match[1].trim();
+  const rest = match[2].trim();
   if (!rest) return null;
   if (/^stop[.!]?$/i.test(rest)) return { kind: 'stop' };
-  return { kind: 'run', text: rest };
+  const rawModel = match[1].toLowerCase();
+  const model = rawModel.startsWith('gemini-4-') ? rawModel : `gemini-4-${rawModel}-high`;
+  return { kind: 'run', text: rest, model };
 }
 
 /** Comment ids already handled via `cmd=<id>` inside a steward marker comment. */
@@ -112,7 +120,7 @@ export function handledCommandIds(comments = []) {
   return ids;
 }
 
-/** Picks the next unhandled `@agy` command from allowed authors: latest stop wins, else oldest run. */
+/** Picks the next unhandled model command from allowed authors: latest stop wins, else oldest run. */
 export function pendingCommand(comments = [], authors = []) {
   const allowed = new Set(authors);
   const handled = handledCommandIds(comments);
@@ -132,7 +140,7 @@ export function pendingCommand(comments = [], authors = []) {
     const cmd = parseCommand(c.body);
     if (!cmd) continue;
     if (cmd.kind === 'stop') latestStop = { id: c.id, kind: 'stop' };
-    else runs.push({ id: c.id, kind: 'run', text: cmd.text });
+    else runs.push({ id: c.id, kind: 'run', text: cmd.text, model: cmd.model });
   }
   return latestStop ?? runs[0] ?? null;
 }
