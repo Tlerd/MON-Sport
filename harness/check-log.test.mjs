@@ -9,6 +9,7 @@ import {
   computeStateKey,
   computeTreeHash,
   lastResultFor,
+  lastResultForFiles,
   parseVitestFailures,
   readCheckLog,
   recordCheckResult,
@@ -271,6 +272,66 @@ describe('check-log', () => {
       '',
     ].join('\n');
     expect(lastResultFor(k1, withBrokenLines)).toBe(true);
+  });
+
+  const makeKey = (root = '/repo', work = 'a'.repeat(40), index = '1'.repeat(40), head = '2'.repeat(40)) =>
+    `${root}|${work}|${index}|${head}`;
+
+  test('lastResultForFiles returns true when root, work tree, and head match and only the index tree differs', () => {
+    const w1 = 'a'.repeat(40);
+    const h1 = '2'.repeat(40);
+    const log = JSON.stringify({ key: makeKey('/repo|work', w1, '1'.repeat(40), h1), ok: true });
+    expect(lastResultForFiles(makeKey('/repo|work', w1, '9'.repeat(40), h1), log)).toBe(true);
+  });
+
+  test('lastResultForFiles returns null when the work tree, head, or root differs', () => {
+    const w1 = 'a'.repeat(40);
+    const w2 = 'b'.repeat(40);
+    const idx1 = '1'.repeat(40);
+    const h1 = '2'.repeat(40);
+    const h2 = '3'.repeat(40);
+    const log = JSON.stringify({ key: makeKey('/repo', w1, idx1, h1), ok: true });
+
+    expect(lastResultForFiles(makeKey('/repo', w2, idx1, h1), log)).toBe(null);
+    expect(lastResultForFiles(makeKey('/repo', w1, idx1, h2), log)).toBe(null);
+    expect(lastResultForFiles(makeKey('/other', w1, idx1, h1), log)).toBe(null);
+  });
+
+  test('lastResultForFiles returns the newest matching entry when multiple entries exist', () => {
+    const w1 = 'a'.repeat(40);
+    const w2 = 'b'.repeat(40);
+    const h1 = '2'.repeat(40);
+    const failAfterPass = [
+      JSON.stringify({ key: makeKey('/repo', w1, '1'.repeat(40), h1), ok: true }),
+      JSON.stringify({ key: makeKey('/repo', w2, '1'.repeat(40), h1), ok: true }),
+      JSON.stringify({ key: makeKey('/repo', w1, '3'.repeat(40), h1), ok: false }),
+    ].join('\n');
+    expect(lastResultForFiles(makeKey('/repo', w1, '9'.repeat(40), h1), failAfterPass)).toBe(false);
+
+    const passAfterFail = [
+      JSON.stringify({ key: makeKey('/repo', w1, '1'.repeat(40), h1), ok: false }),
+      JSON.stringify({ key: makeKey('/repo', w1, '3'.repeat(40), h1), ok: true }),
+    ].join('\n');
+    expect(lastResultForFiles(makeKey('/repo', w1, '9'.repeat(40), h1), passAfterFail)).toBe(true);
+  });
+
+  test('lastResultForFiles returns null for null, undefined, or empty keys and skips non-JSON lines', () => {
+    const w1 = 'a'.repeat(40);
+    const h1 = '2'.repeat(40);
+    const validLog = JSON.stringify({ key: makeKey('/repo', w1, '1'.repeat(40), h1), ok: true });
+
+    expect(lastResultForFiles(null, validLog)).toBe(null);
+    expect(lastResultForFiles(undefined, validLog)).toBe(null);
+    expect(lastResultForFiles('', validLog)).toBe(null);
+
+    const withBrokenLines = [
+      'not json',
+      JSON.stringify({ key: null, ok: false }),
+      validLog,
+      '{broken',
+      '',
+    ].join('\n');
+    expect(lastResultForFiles(makeKey('/repo', w1, '9'.repeat(40), h1), withBrokenLines)).toBe(true);
   });
 
   test('readCheckLog returns the log text or empty string when missing', () => {

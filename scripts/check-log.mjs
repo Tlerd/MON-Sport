@@ -130,15 +130,14 @@ export function readCheckLog(env = process.env, root = ROOT) {
   }
 }
 
-export function lastResultFor(key, text) {
-  if (key === null || key === undefined || key === '') return null;
+function findLastResult(text, matches) {
   const lines = String(text ?? '').split(/\r?\n/);
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i].trim();
     if (!line) continue;
     try {
       const entry = JSON.parse(line);
-      if (entry && typeof entry === 'object' && entry.key === key) {
+      if (entry && typeof entry === 'object' && matches(entry)) {
         return entry.ok ?? null;
       }
     } catch {
@@ -146,4 +145,33 @@ export function lastResultFor(key, text) {
     }
   }
   return null;
+}
+
+function parseFilesKey(key) {
+  if (typeof key !== 'string' || key === '') return null;
+  const parts = key.split('|');
+  if (parts.length < 4) return null;
+  const head = parts.at(-1);
+  const workTree = parts.at(-3);
+  const root = parts.slice(0, -3).join('|');
+  return { root, workTree, head };
+}
+
+export function lastResultFor(key, text) {
+  if (key === null || key === undefined || key === '') return null;
+  return findLastResult(text, (entry) => entry.key === key);
+}
+
+export function lastResultForFiles(key, text) {
+  const target = parseFilesKey(key);
+  if (!target) return null;
+  return findLastResult(text, (entry) => {
+    const candidate = parseFilesKey(entry.key);
+    return (
+      candidate !== null &&
+      candidate.root === target.root &&
+      candidate.workTree === target.workTree &&
+      candidate.head === target.head
+    );
+  });
 }
