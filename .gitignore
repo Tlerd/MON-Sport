@@ -12,6 +12,10 @@ apps/api/src/generated/
 !.agents/skills/verify-flow/
 !.agents/skills/brief-questions/
 !.agents/skills/agent-workflow/
+!.agents/skills/db-migration-safety/
+!.agents/skills/sre-ops/
+!.agents/skills/security-scan/
+!.agents/skills/NOTICE-agency-agents.md
 # Screenshots and reports of the verify-flow skill.
 verify-output/
 # Code graph of graphify (`pnpm graph`). Each agent builds it on its own machine.
