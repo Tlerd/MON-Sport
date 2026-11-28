@@ -1,6 +1,7 @@
 // The one verification command: `pnpm check`.
 // A passing step prints nothing. A failing step prints its last lines only.
 // `--hook` is for an agent stop hook: it skips a clean tree and a plan-mode session, and exits 2 on failure.
+// `--pre-commit` reuses a pass of the last 30 minutes when the staged snapshot equals the tested files and HEAD is the same, and still scans secrets.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -8,7 +9,14 @@ import { connect } from 'node:net';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquire, lockPath } from './check-lock.mjs';
-import { computeStateKey, lastResultFor, readCheckLog, recordCheckResult } from './check-log.mjs';
+import {
+  computeStateKey,
+  lastResultFor,
+  lastResultForFiles,
+  readCheckLog,
+  recordCheckResult,
+  stagedMatchesDisk,
+} from './check-log.mjs';
 import { DOC_LIMITS, sizeFailures } from './doc-size.mjs';
 import { hookSkips } from './hook-skip.mjs';
 import { INSTALL_HINT, scan } from './secret-scan.mjs';
@@ -16,6 +24,17 @@ import { INSTALL_HINT, scan } from './secret-scan.mjs';
 const MAX_LINES = 60;
 const root = fileURLToPath(new URL('..', import.meta.url));
 const hook = process.argv.includes('--hook');
+const preCommit = process.argv.includes('--pre-commit');
+const SECRET_MISSING_WARN = `WARN secrets: gitleaks is not installed, so no secret scan ran. CI still scans. ${INSTALL_HINT}`;
+
+function secretFailure(status, output) {
+  // Only a leak gets the secret hint. An error (a policy break, a git failure, a config gitleaks cannot load) says its own cause.
+  const hint =
+    status === 'leak'
+      ? '\nFix: remove the secret and read it from an environment variable. For public test data, add an allowlist entry with a reason to .gitleaks.toml.'
+      : '';
+  return `FAIL secrets: gitleaks (${status})\n${output}${hint}`;
+}
 
 const env = {
   ...process.env,
@@ -53,6 +72,21 @@ const stateKey = computeStateKey(root);
 if (hook) {
   const treePassed = !process.env.CI && lastResultFor(stateKey, readCheckLog()) === true;
   if (hookSkips(hookInput, treeIsClean, treePassed)) process.exit(0);
+}
+
+if (preCommit && !process.env.CI && stagedMatchesDisk(root) && lastResultForFiles(stateKey, readCheckLog()) === true) {
+  const { status, output } = scan({ cwd: root, config: join(root, '.gitleaks.toml') });
+  if (status === 'ok') {
+    console.log('check ok: these files already passed; secrets');
+    process.exit(0);
+  }
+  if (status === 'missing') {
+    console.log('check ok: these files already passed');
+    console.error(SECRET_MISSING_WARN);
+    process.exit(0);
+  }
+  console.error(secretFailure(status, output));
+  process.exit(1);
 }
 
 // In hook mode, try the lock once with no wait: exit 0 only when another live check holds the same stateKey.
@@ -123,14 +157,9 @@ if (!process.env.GITHUB_ACTIONS) {
   const { status, output } = scan({ cwd: root, config: join(root, '.gitleaks.toml') });
   secretsScanned = status === 'ok';
   if (status === 'missing') {
-    warnings.push(`WARN secrets: gitleaks is not installed, so no secret scan ran. CI still scans. ${INSTALL_HINT}`);
+    warnings.push(SECRET_MISSING_WARN);
   } else if (status !== 'ok') {
-    // Only a leak gets the secret hint. An error (a policy break, a git failure, a config gitleaks cannot load) says its own cause.
-    const hint =
-      status === 'leak'
-        ? '\nFix: remove the secret and read it from an environment variable. For public test data, add an allowlist entry with a reason to .gitleaks.toml.'
-        : '';
-    failures.push(`FAIL secrets: gitleaks (${status})\n${output}${hint}`);
+    failures.push(secretFailure(status, output));
   }
 }
 

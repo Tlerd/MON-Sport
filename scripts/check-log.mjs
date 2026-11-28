@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const GIT_TIMEOUT_MS = 15_000;
 const ANSI = /\x1b\[[0-9;]*m/g;
+const SHA1_HEX = /^[0-9a-f]{40}$/;
 
 export function checkLogPath(env = process.env, fallbackRoot = ROOT) {
   if (env.MONSPORT_CHECK_LOG) return env.MONSPORT_CHECK_LOG;
@@ -53,7 +54,7 @@ function runGitHash(args, cwd, env) {
     const res = spawnSync('git', args, { cwd, env, encoding: 'utf8', timeout: GIT_TIMEOUT_MS });
     if (res.status !== 0) return null;
     const hash = (res.stdout ?? '').trim();
-    return /^[0-9a-f]{40}$/.test(hash) ? hash : null;
+    return SHA1_HEX.test(hash) ? hash : null;
   } catch {
     return null;
   }
@@ -130,15 +131,14 @@ export function readCheckLog(env = process.env, root = ROOT) {
   }
 }
 
-export function lastResultFor(key, text) {
-  if (key === null || key === undefined || key === '') return null;
+function findLastResult(text, matches) {
   const lines = String(text ?? '').split(/\r?\n/);
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i].trim();
     if (!line) continue;
     try {
       const entry = JSON.parse(line);
-      if (entry && typeof entry === 'object' && entry.key === key) {
+      if (entry && typeof entry === 'object' && matches(entry)) {
         return entry.ok ?? null;
       }
     } catch {
@@ -146,4 +146,61 @@ export function lastResultFor(key, text) {
     }
   }
   return null;
+}
+
+function parseFilesKey(key) {
+  if (typeof key !== 'string' || key === '') return null;
+  const parts = key.split('|');
+  if (parts.length < 4) return null;
+  const head = parts.at(-1);
+  const indexTree = parts.at(-2);
+  const workTree = parts.at(-3);
+  const root = parts.slice(0, -3).join('|');
+  if (!root || !SHA1_HEX.test(workTree) || !SHA1_HEX.test(indexTree) || !SHA1_HEX.test(head)) return null;
+  return { root, workTree, indexTree, head };
+}
+
+export function stagedMatchesDisk(cwd = ROOT, env = process.env) {
+  try {
+    const diff = spawnSync('git', ['diff', '--quiet'], { cwd, env, encoding: 'utf8', timeout: GIT_TIMEOUT_MS });
+    if (diff.error || diff.status !== 0) return false;
+    const ignored = spawnSync('git', ['ls-files', '-z', '--cached', '--ignored', '--exclude-standard'], {
+      cwd,
+      env,
+      encoding: 'utf8',
+      timeout: GIT_TIMEOUT_MS,
+    });
+    if (ignored.error || ignored.status !== 0) return false;
+    return (ignored.stdout ?? '') === '';
+  } catch {
+    return false;
+  }
+}
+
+function isFreshEntry(entry, nowMs, maxAgeMs) {
+  if (typeof entry.at !== 'string') return false;
+  const atMs = Date.parse(entry.at);
+  if (!Number.isFinite(atMs)) return false;
+  return nowMs - atMs <= maxAgeMs;
+}
+
+export function lastResultFor(key, text) {
+  if (key === null || key === undefined || key === '') return null;
+  return findLastResult(text, (entry) => entry.key === key);
+}
+
+export function lastResultForFiles(key, text, now = Date.now(), maxAgeMs = 30 * 60 * 1000) {
+  const target = parseFilesKey(key);
+  if (!target) return null;
+  const nowMs = Number(now);
+  return findLastResult(text, (entry) => {
+    if (!isFreshEntry(entry, nowMs, maxAgeMs)) return false;
+    const candidate = parseFilesKey(entry.key);
+    return (
+      candidate !== null &&
+      candidate.root === target.root &&
+      candidate.workTree === target.workTree &&
+      candidate.head === target.head
+    );
+  });
 }
