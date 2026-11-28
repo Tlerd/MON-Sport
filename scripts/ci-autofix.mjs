@@ -339,7 +339,7 @@ function runTask(pr, task, attempt) {
   const dir = join(home, `pr-${pr.number}`);
   const ciLog = kind === 'ci' ? failedLog(failedRunIds(pr.statusCheckRollup)) : '';
   if (dry) {
-    const detail = kind === 'command' ? `command ${task.command.id}` : `${kind} attempt ${attempt}/${MAX_ATTEMPTS}`;
+    const detail = kind === 'command' ? `command ${task.command.id} on ${task.command.model}` : `${kind} attempt ${attempt}/${MAX_ATTEMPTS}`;
     return log(`Dry run. Would run ${detail} on #${pr.number} in ${dir}.`);
   }
 
@@ -354,7 +354,7 @@ function runTask(pr, task, attempt) {
     kind === 'command' ? `${MARKER} cmd=${task.command.id} -->` : `${MARKER} attempt ${attempt} kind=${kind} -->`;
   const startBody =
     kind === 'command'
-      ? `Steward runs the command of ${task.command.id} on ${sha7}.`
+      ? `Steward runs the command of ${task.command.id} on ${sha7} with ${task.command.model}.`
       : `Steward ${kind} attempt ${attempt}/${MAX_ATTEMPTS} started on ${sha7}.`;
   comment(pr.number, startBody, startMarker);
 

@@ -29,7 +29,7 @@ const REVIEW_ACCEPTED = /<!--\s*review-accepted\s+head=([0-9a-f]{7,40})\s*-->/g;
 const STEWARD_TAG = /^\s*<!--\s*agent-autofix(:give-up|:stop)?([^>]*?)-->/;
 const COMMAND_MODEL_LIST = COMMAND_MODELS.join('|');
 const COMMAND_PATTERN = new RegExp(
-  `^(gemini-4-(?:${COMMAND_MODEL_LIST})-(?:low|medium|high)|${COMMAND_MODEL_LIST})(?:[ \\t]*:|[ \\t]*\\r?\\n)([\\s\\S]*)$`,
+  `^(gemini-4-(?:${COMMAND_MODEL_LIST})-(?:low|medium|high)|${COMMAND_MODEL_LIST})(?:[ \\t]*:(?:[ \\t]+|\\r?\\n)|[ \\t]*\\r?\\n)([\\s\\S]*)$`,
   'i',
 );
 
@@ -99,7 +99,9 @@ export function diffProblems(files, added) {
 
 /** Parses a model command such as `carbon: <instruction>` from a PR comment body, or returns null. */
 export function parseCommand(body = '') {
-  const match = COMMAND_PATTERN.exec((body ?? '').trim());
+  const text = String(body ?? '').trim();
+  if (text.includes('<!--')) return null;
+  const match = COMMAND_PATTERN.exec(text);
   if (!match) return null;
   const rest = match[2].trim();
   if (!rest) return null;

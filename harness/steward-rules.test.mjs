@@ -355,3 +355,29 @@ test('AC-8: a marker quoted later in a trusted comment is not a steward marker',
   const quoted = comment('q1', 'Round 1 found that <!-- agent-autofix:give-up kind=ci --> ...');
   expect(attemptsLeft([a1, quoted], 'ci')).toBe(1);
 });
+
+test('AC-4: parseCommand ignores bodies with HTML comments and requires separator whitespace after a colon', () => {
+  expect(parseCommand('Carbon: 0 high, 0 medium, 1 low\n\n<!-- review head=abc high=0 medium=0 -->')).toBeNull();
+  expect(parseCommand('Neon:\n0 high, 1 medium\n<!-- review head=abc high=0 medium=1 -->')).toBeNull();
+  expect(parseCommand('neon://user@host/db')).toBeNull();
+  expect(parseCommand('carbon:latest is broken')).toBeNull();
+  expect(parseCommand('carbon:stop')).toBeNull();
+  expect(parseCommand('carbon: stop')).toEqual({ kind: 'stop' });
+  expect(parseCommand('hydrogen:\nfix x')).toEqual({
+    kind: 'run',
+    text: 'fix x',
+    model: 'gemini-4-hydrogen-high',
+  });
+
+  const green = [run('SUCCESS')];
+  const cleanReview = comment(
+    'rev-clean',
+    `Carbon: 0 high, 0 medium, 1 low\n\n<!-- review head=${HEAD} high=0 medium=0 -->`,
+  );
+  const mediumReview = comment(
+    'rev-med',
+    `Neon:\n0 high, 1 medium\n<!-- review head=${HEAD} high=0 medium=1 -->`,
+  );
+  expect(nextTask(pr(16, green), [cleanReview], AUTHORS)).toEqual({ action: 'skip', reason: 'nothing to do' });
+  expect(nextTask(pr(17, green), [mediumReview], AUTHORS).action).toBe('review');
+});
