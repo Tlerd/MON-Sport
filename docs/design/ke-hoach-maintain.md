@@ -131,6 +131,16 @@ Mỗi tuần một lần, script mở một issue `maintain` tổng hợp:
 
 Khi chủ dự án đóng issue với nhãn `maintain-dismissed`, agent xem lại ngưỡng của chỉ số đó ở lần sửa sau.
 
+## Khoảng trống để tính SLO (2026-11-29)
+
+Pha 1 chỉ báo khi vượt ngưỡng. Nó chưa đủ để tính SLI hoặc SLO, vì 5 lý do:
+
+- `live_5xx` chỉ đếm số lỗi 5xx. Script không đếm tổng request, nên không có tỷ lệ lỗi. Nó đọc tối đa 100 entry và không phân trang.
+- Không có latency. Không code nào đọc `httpRequest.latency` hoặc metric `run.googleapis.com/request_latencies`. `apps/api` không có interceptor hay logger cho request.
+- Không có mục tiêu SLO, error budget hoặc burn rate. `maintain-bands.json` chỉ có ngưỡng tức thời.
+- Không đo liên tục. Script chạy trên máy dev, và `.github/workflows` không có `schedule`.
+- `maintain.jsonl` chỉ ghi các lần vượt ngưỡng. Nó không giữ lịch sử của các lần đạt.
+
 ## Rủi ro
 
 | Rủi ro | Cách xử lý |
