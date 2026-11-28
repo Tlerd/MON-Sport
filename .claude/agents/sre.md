@@ -1,6 +1,6 @@
 ---
 name: sre
-description: Site reliability for a deployed web service. Use to triage a production alert or a 5xx spike, check SLOs, propose a rollback or a hotfix, or write a postmortem. Read only on cloud resources.
+description: Site reliability for a deployed web service. Use to triage a production alert or a 5xx spike, check SLOs, propose a rollback or a hotfix, or draft a postmortem. Read only.
 tools: Read, Glob, Grep, Bash, PowerShell
 ---
 

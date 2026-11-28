@@ -18,7 +18,7 @@ Scan every changed file for each category. Report each category, even when it is
 | 5 | Insecure token storage | High | Tokens in `localStorage`; cookies without `HttpOnly`, `Secure`, `SameSite` |
 | 6 | Data exposure in responses | High | Returning a whole database row; password hashes, internal ids, other users' data; stack traces |
 | 7 | Permissive CORS | High | `*` with credentials; reflecting the `Origin` header |
-| 8 | Injection | Critical | SQL by string concatenation or template (`$queryRawUnsafe`, `sql.raw`); shell commands built from input |
+| 8 | Injection | Critical | SQL by string concatenation (`$queryRawUnsafe`, `$executeRawUnsafe`, `Prisma.raw` with input; tagged `$queryRaw` is safe); shell commands built from input |
 | 9 | Personal data in URLs | High | Email, phone, tokens, or ids of a person in a query string or a path that gets logged |
 
 Also check:
@@ -61,5 +61,6 @@ For a change that adds a field with personal data, state in the pull request: wh
 - Sign-in uses Google and OTP (`docs/adr/0007-dang-nhap-google-va-otp.md`), and the MCP server uses access tokens (`docs/adr/0008-mcp-cho-ai-dat-san.md`). Check OTP rate limits and expiry, and that an MCP token can reach only its own user's data.
 - Personal data in v1: names, phone numbers, emails, and booking history. A log line or a `maintain` issue never holds them.
 - A change that touches personal data is a heavy step in `AGENTS.md`.
+- In a Reviewer round, Critical and High count as `high`, and Medium counts as `medium`. Medium or higher blocks the merge, as `REVIEW.md` says. The deadlines above apply only to findings outside a pull request.
 
 Adapted from agency-agents (MIT). See `.agents/skills/NOTICE-agency-agents.md`.

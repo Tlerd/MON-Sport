@@ -72,8 +72,8 @@ Blameless: name the system and the gap, not a person.
 
 - The API runs on Cloud Run. `.github/workflows/deploy.yml` deploys on each merge to `main` and rolls back a failed deploy by itself. The `deployer` agent checks each deploy. This skill covers what comes after: alerts, incidents, and SLOs.
 - Signals: `pnpm maintain --dry-run --once` reads the 4 signals of `scripts/maintain-bands.json` and the open `maintain` issues. `/api/health` must answer `{"status":"ok","db":"up"}`. The SLO gaps are listed in `docs/design/ke-hoach-maintain.md`, section "Khoảng trống để tính SLO".
-- Read with `gh run view`, `gcloud run services describe`, `gcloud run revisions list`, and `gcloud logging read`. Never run a `gcloud` command that deploys, deletes, updates, or rolls back, and never change a secret. Write the exact command for the owner.
+- Read with `gh run view`, `gcloud run services describe`, `gcloud run revisions list`, and `gcloud run services logs read monsport --region asia-southeast1 --limit 50` (`docs/deploy-gcp.md`). On Windows, `gcloud` is `gcloud.cmd`: a `gcloud logging read` filter with `>` goes through `cmd.exe` and becomes a redirect. Avoid `>` in that filter, or let `scripts/maintain.mjs` read the logs. Never run a `gcloud` command that deploys, deletes, updates, or rolls back, and never change a secret. Write the exact command for the owner.
 - A rollback of the service does not undo a migration. When a migration ran, check that the old revision works with the new schema before you propose the rollback.
-- Save a postmortem as `docs/postmortems/<yyyy-mm-dd>-<slug>.md`, and add each action to `PROGRESS.md` or a GitHub issue.
+- The `sre` subagent writes no file. It returns the postmortem draft. The session model saves it as `docs/postmortems/<yyyy-mm-dd>-<slug>.md` and adds each action to `PROGRESS.md` or a GitHub issue.
 
 Adapted from agency-agents (MIT). See `.agents/skills/NOTICE-agency-agents.md`.
