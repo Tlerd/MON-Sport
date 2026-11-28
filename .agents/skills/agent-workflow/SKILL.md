@@ -7,19 +7,13 @@ Read this before you plan a step, open a pull request, review, or merge a pull r
 
 ## Roles
 
-Each tool maps these roles to its own models. In Claude Code, the session model (Opus) is the Planner and gives the last review before the merge; it reads each coder diff and runs `pnpm check`. agy on `gemini-4-neon-high` is the Reviewer.
-
-| Role | Does | Never |
-|---|---|---|
-| Planner | Reads the brief and the code. Writes a plan that lists each file to change. Uses the strongest model for money, concurrency, schema, or personal data | Edits a file |
-| Reader | Finds and reads files. Use the cheap read-only `Explore` agent for a search over several files | Edits a file, or changes state |
-| Coder | Writes the tests first, then the code the plan lists. Runs `pnpm check` | Edits a path the brief does not list |
-| Reviewer | A fresh agy session on `gemini-4-neon-high` (`node scripts/agy-run.mjs --strong-only --mode plan`). Reads `REVIEW.md` first. Rates each finding high, medium, or low | Edits, commits, or pushes |
-| Last review | The session model. Reads the Reviewer output and the diff, decides each finding, posts the review with its marker, then merges | Writes the code |
+`AGENTS.md`, section "Agent roles", defines the roles. This file adds the coder order and the fallbacks.
 
 Coder order: run `node scripts/agy-run.mjs --check-usage`, then `node scripts/agy-run.mjs --mode accept-edits -p "<plan>"` (the default agy list starts with `gemini-4-hydrogen-high`, then `gemini-4-argon-high`). Exit code 4 means every agy model is out of quota. Then use the subagent `backend` or `frontend` (Sonnet). When Sonnet is out of quota, run it with `model: haiku`.
 
 The agy terminal sandbox can have no Node (`docs/known-issues.md`, "agy cannot run `node`"). Then agy is a file-only coder: tell it in the task to run no command, and run `pnpm map`, `pnpm check`, and `verify-flow` yourself after each run. Send each failure back in a new run. Never turn the sandbox off and never tell agy to bypass it.
+
+Claude Code runs a subagent on the `model` in its `.claude/agents/` file, unless the call sets `model`, or on the session model when neither sets one. One coder does a step. Run `backend` and `frontend` together only when the contract in `packages/shared` is on the branch and their paths do not overlap. Then run `tester`, then a Reviewer round (below). The `qa` agent lists questions for the owner after the last step. `deployer` checks a deploy.
 
 ## Swarm step (agy Hydrogen)
 
@@ -68,11 +62,13 @@ This section is for Claude Code sessions. Use it when `pnpm check` fails after t
 - After rung 3, the check still fails: leave the pull request open and unmerged. Record the failure in the pull request and `PROGRESS.md`, and go on with other work. Never skip or weaken a test, and never post `review-accepted` for a red check.
 - Log each attempt in the pull request: rung, model, result, tokens, and minutes.
 
-Findings of medium or higher from a Reviewer round use the same rungs. One attempt there is one fix, `pnpm check`, and a new Reviewer round on the new head. Start at rung 0, or at rung 2 for money, concurrency, the schema, or personal data. The 2-round rule of "Autonomy details" still caps it: after 2 rounds, follow that rule.
+Findings of medium or higher from a Reviewer round use the same rungs. One attempt there is one fix, `pnpm check`, and a new Reviewer round on the new head. Start at rung 0, or at rung 2 for money, concurrency, the schema, or personal data. The 2-round rule in `AGENTS.md`, section "Autonomy", still caps it: after 2 rounds, follow that rule.
 
-Claude Code runs a subagent on the `model` in its `.claude/agents/` file, unless the call sets `model`, or on the session model when neither sets one. One coder does a step. Run `backend` and `frontend` together only when the contract in `packages/shared` is on the branch and their paths do not overlap. Then run `tester`, then a Reviewer round (below). The `qa` agent lists questions for the owner after the last step. `deployer` checks a deploy.
+## Reviewer rounds
 
-A Reviewer round runs `node scripts/agy-run.mjs --strong-only --mode plan --print-timeout 30m -p "You are the Reviewer in AGENTS.md. Read REVIEW.md first. Read only: do not edit, commit, or push. Review <pull request #n, or git diff <base>..<head>>. List findings as: severity | file:line | problem | fix. Start with a count by severity. End with the REVIEW.md marker line for <head sha>."` in the background. It tries Neon, then Opus, then Argon. Exit 4: use the `reviewer` subagent. The session model then gives the last review: it checks each finding against the code, drops a wrong one with the reason, and posts the review comment with the marker.
+A Reviewer round runs `node scripts/agy-run.mjs --strong-only --mode plan --print-timeout 30m -p "You are the Reviewer in AGENTS.md. Read REVIEW.md first. Read only: do not edit, commit, or push. Review <brief file, pull request #n, or git diff <base>..<head>>. List findings as: severity | file:line | problem | fix. Start with a count by severity. End with the REVIEW.md marker line for <head sha>."` in the background. It tries Neon, then Opus, then Argon. Exit 4: use the `reviewer` subagent. The session model then gives the last review: it checks each finding against the code, drops a wrong one with the reason, and posts the review comment with the marker.
+
+A heavy step (money, concurrency, the schema, personal data, or a hard failure of the fix ladder) also gets a Carbon pass in each round (`HUMAN_DECISIONS.md`, row 79). Run the same command with `AGY_REVIEW_MODELS=gemini-4-carbon-high` in front, at the same time as the Neon pass, on the same head. In PowerShell: `$env:AGY_REVIEW_MODELS='gemini-4-carbon-high'; node scripts/agy-run.mjs <same args>; $c=$LASTEXITCODE; Remove-Item Env:AGY_REVIEW_MODELS; exit $c`. The Neon pass and the Carbon pass on one head are one round. The last review keeps each finding that the code confirms, whichever pass found it, and posts one comment with one marker. Exit 4 on Carbon: in Claude Code, run the `reviewer` subagent instead. In Antigravity, go on with the Neon pass and write in the pull request that Carbon was out of quota.
 
 ## Steps
 
@@ -81,7 +77,7 @@ A Reviewer round runs `node scripts/agy-run.mjs --strong-only --mode plan --prin
 3. One branch per step from `main`: `feat/<issue>-<step>-<slug>`, for example `feat/12-1-booking-schema`. When the step needs an earlier step that is not merged yet, branch from that step's branch instead.
 4. One pull request per step with `gh pr create`, using `.github/pull_request_template.md` and the step paths under "Allowed paths". Write `Refs #<issue>`. Write `Closes #<issue>` on the last step only. A step branched from an earlier step uses that branch as `--base`, so the diff and `pr-gates` show this step only. When the earlier pull request merges, set the base to `main` with `gh pr edit <n> --base main`, if GitHub did not do it.
 5. After the last step, run `qa`. Put its questions in the end report and in `docs/qa/`.
-6. A Reviewer reviews each pull request. Post findings as a pull request comment that ends with the marker line of `REVIEW.md`. Fix each finding of medium or higher. Run a new Reviewer on the new head, on the diff since the last reviewed head. A finding is closed only when that Reviewer says so. Each run is one round. A pull request on money, concurrency, schema, or personal data also runs skill `rule-review` and posts its comment.
+6. A Reviewer reviews each pull request, except a docs-only pull request (`AGENTS.md`, section "Autonomy"). Post findings as a pull request comment that ends with the marker line of `REVIEW.md`. Fix each finding of medium or higher. Run a new Reviewer on the new head, on the diff since the last reviewed head. A finding is closed only when that Reviewer says so. Each run is one round. A pull request on money, concurrency, schema, or personal data also runs skill `rule-review` and posts its comment.
 7. Wait for checks in the background: `gh pr checks <n> --watch --fail-fast`. The pull request is ready when all checks pass and the latest marker for the current head shows no finding of medium or higher. A finding tagged pre-existing does not count. The check `pr-gates` fails a pull request that changes a path outside its allowed list, or lists an AC with no test.
 8. Fill the section "Chạy thử local" of the pull request body (see below). A stacked pull request starts that section with "Merge sau #<n của bước trước>". Then merge the ready pull request with `node scripts/merge.mjs <n>`, in merge order (`HUMAN_DECISIONS.md`, row 50). A stacked pull request merges only after its base pull request is merged and its base is `main`. Never use `gh pr merge`: `.claude/settings.json` denies it in Claude Code. Antigravity has no deny list, so there the rule holds only while agents follow it. Put the pull request in the end report. Go on with the next step.
 9. The script refuses a base other than `main`, a red check, and a head with no clean review marker. Then `.github/workflows/deploy.yml` deploys. In the next run, check that the deploy run passed and `/api/health` answers on the service URL. The owner runs `verify-flow` on the live service (`HUMAN_DECISIONS.md`): write the command in `PROGRESS.md` as a step for the owner, and go on. In a later run, read its `report.md` and fix a failure in a new pull request.
@@ -114,11 +110,8 @@ After a merge, if `@map.md` on `main` is stale, open `chore/map-refresh` with `p
 
 ## Autonomy details
 
-- Without a goal, do the steps in `PROGRESS.md` in order. Pick the next slice by the launch order in the intake.
-- A finding of medium or higher still open after 2 review rounds, or autofix giving up: choose the safest fix. Record the finding in the pull request and `PROGRESS.md`. Post `<!-- review-accepted head=<sha> -->` on the pull request and continue.
-- Keep a task list for the run, in the tool or in a file. Mark items done. Before you end a turn, read it again. While an item is open and not blocked, do it. A step only the user can do (a real device check) goes in the end report and `PROGRESS.md`. Go on with the other items.
+- `AGENTS.md`, section "Autonomy", holds the rules of an unattended run: the task list, the 2-round rule, and the end report.
 - You may create test data on the live service. Give each test account the name prefix `test-`.
-- End each run with a short report: what is done, the pull requests merged, each one still open with the reason, the assumptions, the service URL, what is next.
 
 ## Maintain
 
