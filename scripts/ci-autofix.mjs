@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // PR steward for open pull requests with the label "agent-autofix".
 // A scheduled task runs it, for example every 10 minutes. One run does ONE task at most, in this order:
-//   1. `@agy stop` command (posts stop marker, removes label)
-//   2. `@agy <instruction>` command (runs once per comment id, no attempt limit)
+//   1. `<model>: stop` command (posts stop marker, removes label)
+//   2. `<model>: <instruction>` command, for example `carbon: review again` (runs once per comment id on that model, no attempt limit)
 //   3. Merge conflict against main (merges origin/main, resolves non-protected conflicts)
 //   4. Red CI run (fixes failing checks)
 //   5. Open Reviewer findings (fixes high and medium findings when CI is not red)
@@ -187,13 +187,13 @@ export function buildPrompt(pr, sha, task, extra) {
   ].join('\n');
 }
 
-function runAgent(pr, dir, promptText) {
+function runAgent(pr, dir, promptText, model) {
   const agent = process.env.AUTOFIX_AGENT ?? 'agy';
-  const model = process.env.AUTOFIX_MODEL ?? 'gemini-4-argon-medium';
+  const targetModel = model ?? process.env.AUTOFIX_MODEL ?? 'gemini-4-argon-medium';
   const minutes = Number(process.env.AUTOFIX_TIMEOUT_MINUTES ?? 40);
-  log(`#${pr.number}: ${agent} --model ${model} starts in ${dir}`);
+  log(`#${pr.number}: ${agent} --model ${targetModel} starts in ${dir}`);
   rmSync(emptyConfigDir(dir), { recursive: true, force: true }); // an earlier attempt may have written config here
-  const run = sh(agent, ['--model', model, '--dangerously-skip-permissions', '--print-timeout', `${minutes}m`, '-p', promptText], {
+  const run = sh(agent, ['--model', targetModel, '--dangerously-skip-permissions', '--print-timeout', `${minutes}m`, '-p', promptText], {
     cwd: dir,
     env: agentEnv(process.env, dir),
     timeout: (minutes + 5) * 60_000,
@@ -339,7 +339,7 @@ function runTask(pr, task, attempt) {
   const dir = join(home, `pr-${pr.number}`);
   const ciLog = kind === 'ci' ? failedLog(failedRunIds(pr.statusCheckRollup)) : '';
   if (dry) {
-    const detail = kind === 'command' ? `command ${task.command.id}` : `${kind} attempt ${attempt}/${MAX_ATTEMPTS}`;
+    const detail = kind === 'command' ? `command ${task.command.id} on ${task.command.model}` : `${kind} attempt ${attempt}/${MAX_ATTEMPTS}`;
     return log(`Dry run. Would run ${detail} on #${pr.number} in ${dir}.`);
   }
 
@@ -354,7 +354,7 @@ function runTask(pr, task, attempt) {
     kind === 'command' ? `${MARKER} cmd=${task.command.id} -->` : `${MARKER} attempt ${attempt} kind=${kind} -->`;
   const startBody =
     kind === 'command'
-      ? `Steward runs the command of ${task.command.id} on ${sha7}.`
+      ? `Steward runs the command of ${task.command.id} on ${sha7} with ${task.command.model}.`
       : `Steward ${kind} attempt ${attempt}/${MAX_ATTEMPTS} started on ${sha7}.`;
   comment(pr.number, startBody, startMarker);
 
@@ -365,7 +365,9 @@ function runTask(pr, task, attempt) {
   pnpm('db:start', root);
 
   const agentResult =
-    kind === 'conflict' ? resolveConflict(pr, dir, sha, attempt) : runAgent(pr, dir, buildPrompt(pr, sha, task, ciLog));
+    kind === 'conflict'
+      ? resolveConflict(pr, dir, sha, attempt)
+      : runAgent(pr, dir, buildPrompt(pr, sha, task, ciLog), kind === 'command' ? task.command.model : undefined);
   if (!agentResult) return;
 
   const { ok: agentOk, said } = agentResult;
