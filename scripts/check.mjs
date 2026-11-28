@@ -1,7 +1,7 @@
 // The one verification command: `pnpm check`.
 // A passing step prints nothing. A failing step prints its last lines only.
 // `--hook` is for an agent stop hook: it skips a clean tree and a plan-mode session, and exits 2 on failure.
-// `--pre-commit` reuses a passing result for the same files and HEAD, and still scans secrets.
+// `--pre-commit` reuses a pass of the last 30 minutes when the staged snapshot equals the tested files and HEAD is the same, and still scans secrets.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -9,7 +9,14 @@ import { connect } from 'node:net';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquire, lockPath } from './check-lock.mjs';
-import { computeStateKey, lastResultFor, lastResultForFiles, readCheckLog, recordCheckResult } from './check-log.mjs';
+import {
+  computeStateKey,
+  lastResultFor,
+  lastResultForFiles,
+  readCheckLog,
+  recordCheckResult,
+  stagedMatchesDisk,
+} from './check-log.mjs';
 import { DOC_LIMITS, sizeFailures } from './doc-size.mjs';
 import { hookSkips } from './hook-skip.mjs';
 import { INSTALL_HINT, scan } from './secret-scan.mjs';
@@ -67,7 +74,7 @@ if (hook) {
   if (hookSkips(hookInput, treeIsClean, treePassed)) process.exit(0);
 }
 
-if (preCommit && !process.env.CI && lastResultForFiles(stateKey, readCheckLog()) === true) {
+if (preCommit && !process.env.CI && stagedMatchesDisk(root) && lastResultForFiles(stateKey, readCheckLog()) === true) {
   const { status, output } = scan({ cwd: root, config: join(root, '.gitleaks.toml') });
   if (status === 'ok') {
     console.log('check ok: these files already passed; secrets');
