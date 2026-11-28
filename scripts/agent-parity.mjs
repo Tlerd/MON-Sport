@@ -19,7 +19,7 @@ const EXPECT = {
   next_step: [/PROGRESS\.md/],
   open_field: [/decide|choose|pick/i, /Assumptions/],
   rule_review: [/money/i, /concurren/i, /schema/i, /personal/i],
-  reviewer_model: [/strongest|opus/i],
+  reviewer_model: [/neon/i],
   lock_order: [/Venue[\s\S]*SHARE[\s\S]*Court[\s\S]*UPDATE/i],
   time_zone: [/Asia\/Ho_Chi_Minh/, /booking-time/],
   weekly_stop: [/94/],
