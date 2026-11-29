@@ -14,9 +14,9 @@ export function frontmatterFailures(file, text) {
     if (!pair) return;
     const [, key, value] = pair;
     if (!PLAIN_START.test(value)) return;
-    if (/:\s/.test(value) || /\s#/.test(value)) {
+    if (/:\s|:$/.test(value.trimEnd()) || /\s#/.test(value)) {
       failures.push(
-        `FAIL frontmatter: ${file}:${index + 2} key "${key}" is a plain value with ": " or " #". ` +
+        `FAIL frontmatter: ${file}:${index + 2} key "${key}" is a plain value with ": ", a final ":", or " #". ` +
           'Fix: put the value in double quotes.',
       );
     }

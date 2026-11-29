@@ -93,6 +93,15 @@ export function summarize(sessions, known, since) {
   return [...rows.values()].sort((a, b) => b.sessions - a.sessions || b.uses - a.uses || a.name.localeCompare(b.name));
 }
 
+/** The value of `--days`: 30 when the flag is absent. Throws when the value is not a positive number. */
+export function parseDays(argv) {
+  const index = argv.indexOf('--days');
+  if (index < 0) return 30;
+  const days = Number(argv[index + 1]);
+  if (!Number.isFinite(days) || days <= 0) throw new Error(`--days needs a positive number, got "${argv[index + 1] ?? ''}"`);
+  return days;
+}
+
 async function readSession(file, toEvents) {
   const events = [];
   let named = false;
@@ -119,8 +128,7 @@ function knownNames(root) {
 
 async function main() {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const daysArg = process.argv.indexOf('--days');
-  const days = daysArg > 0 ? Number(process.argv[daysArg + 1]) : 30;
+  const days = parseDays(process.argv);
   const since = Date.now() - days * 86400000;
   const slug = root.replace(/[\\/]+$/, '').replace(/[:\\/.]/g, '-');
   const sessions = [];
