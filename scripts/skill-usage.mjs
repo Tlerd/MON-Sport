@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Skill and agent usage meter: `node scripts/skill-usage.mjs [--days 30]` (`pnpm skills:usage`).
-// Reads the session logs of Claude Code (~/.claude/projects/<this repo>*/*.jsonl) and of Antigravity
+// Reads the session logs of Claude Code (~/.claude/projects/<this repo>*/*.jsonl, with the subagents/*.jsonl of each session) and of Antigravity
 // (~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl, only those that name this repo).
 // A use is a Skill call, a read of a SKILL.md, a slash command, or an agent call. A mention in text is not a use.
 // It lists every known skill and agent of the repo, so a name with 0 sessions shows what nobody uses.
@@ -122,13 +122,19 @@ async function main() {
   const daysArg = process.argv.indexOf('--days');
   const days = daysArg > 0 ? Number(process.argv[daysArg + 1]) : 30;
   const since = Date.now() - days * 86400000;
-  const slug = root.replace(/[\\/]+$/, '').replace(/[:\\/]/g, '-');
+  const slug = root.replace(/[\\/]+$/, '').replace(/[:\\/.]/g, '-');
   const sessions = [];
   const claudeRoot = join(homedir(), '.claude', 'projects');
   for (const d of listDir(claudeRoot)) {
     if (!d.isDirectory() || !d.name.toLowerCase().startsWith(slug.toLowerCase())) continue;
     for (const f of listDir(join(claudeRoot, d.name))) {
-      if (f.name.endsWith('.jsonl')) sessions.push({ tool: 'claude', ...(await readSession(join(claudeRoot, d.name, f.name), claudeEvents)) });
+      if (!f.name.endsWith('.jsonl')) continue;
+      const { events } = await readSession(join(claudeRoot, d.name, f.name), claudeEvents);
+      const subagents = join(claudeRoot, d.name, basename(f.name, '.jsonl'), 'subagents');
+      for (const s of listDir(subagents)) {
+        if (s.name.endsWith('.jsonl')) events.push(...(await readSession(join(subagents, s.name), claudeEvents)).events);
+      }
+      sessions.push({ tool: 'claude', events });
     }
   }
   const brain = join(homedir(), '.gemini', 'antigravity-cli', 'brain');

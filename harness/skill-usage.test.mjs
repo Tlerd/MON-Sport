@@ -44,13 +44,15 @@ test('Claude: text that only mentions a SKILL.md path counts nothing', () => {
 test('agy: a read of a SKILL.md, a subagent, and a swarm each count', () => {
   const step = (calls) => JSON.stringify({ created_at: ts, tool_calls: calls });
   const line = step([
-    { name: 'view_file', args: { Path: '"D:\\\\MON-Sport\\\\.agents\\\\skills\\\\sre-ops\\\\SKILL.md"' } },
-    { name: 'invoke_subagent', args: { TypeName: 'research' } },
+    { name: 'view_file', args: { AbsolutePath: '"D:\\\\MON-Sport\\\\.agents\\\\skills\\\\sre-ops\\\\SKILL.md"' } },
+    { name: 'read_file', args: { Path: '"D:\\\\MON-Sport\\\\.agents\\\\skills\\\\ste\\\\SKILL.md"' } },
+    { name: 'invoke_subagent', args: { TypeName: '"research"' } },
     { name: 'swarm', args: {} },
     { name: 'read_file', args: { Path: '"D:\\\\MON-Sport\\\\REVIEW.md"' } },
   ]);
   expect(agyEvents(line)).toEqual([
     { kind: 'skill', name: 'sre-ops', at: Date.parse(ts) },
+    { kind: 'skill', name: 'ste', at: Date.parse(ts) },
     { kind: 'agent', name: 'research', at: Date.parse(ts) },
     { kind: 'agent', name: 'swarm', at: Date.parse(ts) },
   ]);
