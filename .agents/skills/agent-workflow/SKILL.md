@@ -5,6 +5,8 @@ description: Roles, branch names, review rounds, the merge, and the deploy check
 
 Read this before you plan a step, open a pull request, review, or merge a pull request.
 
+Paths such as `scripts/agy-run.mjs` and `scripts/merge.mjs` are from the repo root. `references/` is next to this file.
+
 ## Roles
 
 `AGENTS.md`, section "Agent roles", defines the roles. This file adds the coder order and the fallbacks.
@@ -19,52 +21,11 @@ Specialist subagents read their skill in `.agents/skills/` first. `db-engineer` 
 
 ## Swarm step (agy Hydrogen)
 
-Use it when a change to a shared part (`packages/shared`, `packages/client`, a shared component or hook) needs edits at many call sites. A swarm runs only on agy with `gemini-4-hydrogen-high`, never on another model.
-
-1. One coder changes the shared part and its tests first, by the coder order above. Commit it on the step branch.
-2. List the call sites: the plan names them, or run `pnpm -r --no-bail --if-present run typecheck` and read the failing files.
-3. Choose the coder for the call sites:
-   - 3 or more feature folders or modules, and each needs more than an import change (new logic, new tests): run a swarm.
-   - Otherwise: one coder, by the coder order above.
-4. Run the swarm in one command, so `AGY_MODELS` holds for this run only. Bash: `AGY_MODELS=gemini-4-hydrogen-high node scripts/agy-run.mjs --mode accept-edits --output-format json --print-timeout 45m -p "/swarm <task>"`. PowerShell: `$env:AGY_MODELS='gemini-4-hydrogen-high'; node scripts/agy-run.mjs <same args>; $c=$LASTEXITCODE; Remove-Item Env:AGY_MODELS; exit $c`, so exit 4 reaches you. Confirm the stderr line `agy-run: ran on gemini-4-hydrogen-high`. The task says:
-   - Every worker and the verifier run on `gemini-4-hydrogen-high`.
-   - One worker for each feature folder or module, with the files it owns. No two workers own one file.
-   - A worker runs `pnpm --filter <package> typecheck`, and the tests of its own files only in `apps/web`, `apps/mobile`, or `packages/*`. API tests share one database per checkout, so they run only in the verifier's `pnpm check`.
-   - Only the `@verifier` runs `pnpm map` and `pnpm check`, once all workers report done. It sends each failure to the worker that owns the file.
-   - Each member edits only the allowed paths of the step: list them.
-   - Never skip, delete, or weaken a test or a check.
-   - No member commits, pushes, or merges.
-5. Read the diff, commit, and go on with the tester and the Reviewer as usual.
-
-- The model of each worker is set by the task text only: the coordinator picks it. When the output names a member on another model, the run failed: one coder redoes the call sites.
-- Exit 4 (Hydrogen out of quota): one coder does the call sites. Never start a swarm on another model.
-- A worker that runs out of quota pauses and does not exit. Any nonzero exit after agy started, a timeout or exit 4 included, can leave a partial diff: one coder finishes the call sites from the diff in the working tree.
-- A swarm costs the quota of every worker and extra minutes of coordination. In the trial of 2026-11-12 on `gemini-3.8-flash-high`, the swarm model until 2026-11-14 (7 files changed their imports, 2 dropped their own copy of a helper), one coder took 13.2 minutes, and the shared step plus a swarm took 4.5 + 12.9 = 17.4 minutes. The diffs were the same.
+When a change to a shared part (`packages/shared`, `packages/client`, a shared component or hook) needs edits at many call sites, read `references/swarm.md` before you pick the coder.
 
 ## Fix ladder
 
-This section is for Claude Code sessions. Use it when `pnpm check` fails after the coder says the step is done. The Planner and the last review stay on the session model. The Reviewer stays on agy Neon.
-
-| Rung | Coder | Attempts | Climb when |
-|---|---|---|---|
-| 0 | The model that coded the step (agy, or Sonnet after exit 4) | 1 | The check still fails |
-| 1 | Subagent `backend` or `frontend` (Sonnet) | 2 | The check still fails |
-| 2 | The same subagent with `model: opus` | 2 | The check still fails, or the failure is hard |
-| 3 | The same subagent with `model: fable` | 1 | Stop: see the last rule |
-
-- One attempt is one fix and one run of `pnpm check`.
-- Past the weekly Claude line, `agy-run.mjs` runs on the Gemini models only (`HUMAN_DECISIONS.md`, row 75). Exit 4 (every agy model out of quota) skips rung 0.
-- A hard failure is a deadlock (`40P01`), a race, a flaky test with no known cause, or a failure across several modules. It climbs to rung 3 after one attempt on rung 2.
-- A step on money, concurrency, the schema, or personal data skips rung 1.
-- A failure only in a test known to be flaky (`PROGRESS.md`) gets one rerun before rung 0.
-- When a rung's model is out of quota, go to the next rung. Rung 1 uses `model: haiku` only when no higher rung has quota.
-- Each rung continues on the same branch. Give it the plan, the failing lines, the diff, and one line on each earlier attempt.
-- A coder that finds the plan wrong (a test that conflicts with the brief) stops. The Planner rewrites the plan. The ladder does not climb.
-- An Opus or Fable coder is a Coder. The Reviewer is still a fresh session.
-- After rung 3, the check still fails: leave the pull request open and unmerged. Record the failure in the pull request and `PROGRESS.md`, and go on with other work. Never skip or weaken a test, and never post `review-accepted` for a red check.
-- Log each attempt in the pull request: rung, model, result, tokens, and minutes.
-
-Findings of medium or higher from a Reviewer round use the same rungs. One attempt there is one fix, `pnpm check`, and a new Reviewer round on the new head. Start at rung 0, or at rung 2 for money, concurrency, the schema, or personal data. The 2-round rule in `AGENTS.md`, section "Autonomy", still caps it: after 2 rounds, follow that rule.
+When `pnpm check` fails after the coder says the step is done, or a Reviewer round leaves a finding of medium or higher, read `references/fix-ladder.md`. It holds the rungs, the attempts, and when to stop.
 
 ## Reviewer rounds
 
@@ -81,30 +42,13 @@ A heavy step (money, concurrency, the schema, personal data, or a hard failure o
 5. After the last step, run `qa`. Put its questions in the end report and in `docs/qa/`.
 6. A Reviewer reviews each pull request, except a docs-only pull request (`AGENTS.md`, section "Autonomy"). Post findings as a pull request comment that ends with the marker line of `REVIEW.md`. Fix each finding of medium or higher. Run a new Reviewer on the new head, on the diff since the last reviewed head. A finding is closed only when that Reviewer says so. Each run is one round. A pull request on money, concurrency, schema, or personal data also runs skill `rule-review` and posts its comment.
 7. Wait for checks in the background: `gh pr checks <n> --watch --fail-fast`. The pull request is ready when all checks pass and the latest marker for the current head shows no finding of medium or higher. A finding tagged pre-existing does not count. The check `pr-gates` fails a pull request that changes a path outside its allowed list, or lists an AC with no test.
-8. Fill the section "Chạy thử local" of the pull request body (see below). A stacked pull request starts that section with "Merge sau #<n của bước trước>". Then merge the ready pull request with `node scripts/merge.mjs <n>`, in merge order (`HUMAN_DECISIONS.md`, row 50). A stacked pull request merges only after its base pull request is merged and its base is `main`. Never use `gh pr merge`: `.claude/settings.json` denies it in Claude Code. Antigravity has no deny list, so there the rule holds only while agents follow it. Put the pull request in the end report. Go on with the next step.
+8. Fill the section "Chạy thử local" of the pull request body (`references/pr-local-run.md`). A stacked pull request starts that section with "Merge sau #<n của bước trước>". Then merge the ready pull request with `node scripts/merge.mjs <n>`, in merge order (`HUMAN_DECISIONS.md`, row 50). A stacked pull request merges only after its base pull request is merged and its base is `main`. Never use `gh pr merge`: `.claude/settings.json` denies it in Claude Code. Antigravity has no deny list, so there the rule holds only while agents follow it. Put the pull request in the end report. Go on with the next step.
 9. The script refuses a base other than `main`, a red check, and a head with no clean review marker. Then `.github/workflows/deploy.yml` deploys. In the next run, check that the deploy run passed and `/api/health` answers on the service URL. The owner runs `verify-flow` on the live service (`HUMAN_DECISIONS.md`): write the command in `PROGRESS.md` as a step for the owner, and go on. In a later run, read its `report.md` and fix a failure in a new pull request.
 10. At the start of each run, update each open pull request of the agents:
     - When its base branch was merged, set the base to `main` with `gh pr edit <n> --base main`, if GitHub did not do it.
     - When its branch is behind its base, or it conflicts, merge the base into the branch with `git merge`. Never rebase and force push. Run `pnpm map` when `@map.md` conflicts.
     - Push, wait for the checks, then run a Reviewer round. Give the Reviewer `git show --remerge-diff <merge sha>` for the merge commit, which shows only what the merge resolved, plus the diff of any other commit since the last reviewed head. The head changed, so `merge.mjs` needs a new marker.
     - Every pull request rewrites `PROGRESS.md`, so two open pull requests often conflict there. Keep the branch text, drop each item that `main` closed, then add each open item from `main` that the branch text lacks.
-
-The section "Chạy thử local" of a pull request body. Do not start a line there with `AC-n:`: `pr-gates` reads every such line as an AC claim.
-
-```
-gh pr checkout <n>
-pnpm install
-pnpm db:start
-pnpm --filter @monsport/api exec prisma migrate deploy
-pnpm --filter @monsport/api exec prisma generate
-pnpm dev:api
-pnpm dev:web
-```
-
-- First time on a machine: copy `apps/api/.env.example` to `apps/api/.env`.
-- Optional: `pnpm --filter @monsport/api db:seed` loads the demo data. It empties the local tables first.
-- Run `pnpm dev:api` and `pnpm dev:web` in two terminals, then open http://localhost:5173.
-- Add the screens and flows to check, one per line.
 
 A fix, chore, or docs change with no brief needs no issue. Branch: `fix/<slug>`, `chore/<slug>`, or `docs/<slug>`. It still gets a pull request and changes only the files its description lists.
 
@@ -117,7 +61,7 @@ After a merge, if `@map.md` on `main` is stale, open `chore/map-refresh` with `p
 
 ## Maintain
 
-- `pnpm maintain --once` reads CI and live signals (`scripts/maintain-bands.json`) and opens or updates issues labelled `maintain`.
+- `pnpm maintain --once` reads CI and live signals (`scripts/maintain-bands.json`, repo root) and opens or updates issues labelled `maintain`.
 - Before the owner triages a live signal (`live_5xx`, `live_health`), the `sre` subagent may diagnose it: symptom, severity, cause, and the command it proposes. It changes nothing on the cloud.
 - Triage: the owner decides whether to fix now, schedule, or close with the label `maintain-dismissed` (review that metric's band on the next maintain edit).
 - Fix an accepted `maintain` issue on `fix/<slug>` through the normal PR, Reviewer, and `node scripts/merge.mjs <n>` flow. Never add `.skip`, `.only`, or `.todo`.

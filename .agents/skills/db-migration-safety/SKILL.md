@@ -40,6 +40,10 @@ ALTER TABLE "Booking" ADD COLUMN "note" TEXT;
 COMMIT;
 ```
 
+## Check script
+
+Run `node .agents/skills/db-migration-safety/scripts/check-migration.mjs <migration.sql>...` first. It checks rules 1, 2, 3, 4, and 6, and the use of `BEGIN` or `COMMIT`. `pnpm check` runs it on each migration from `FIRST_CHECKED` on. A line `-- migration-check: allow <rule> <reason>` skips one rule in one file; write the reason. The checklist below still needs a reader: the back-out plan and the code that runs before and after.
+
 ## Review checklist
 
 Report each item as PASS, FAIL, or N/A, with the file and line:
@@ -61,5 +65,7 @@ Report each item as PASS, FAIL, or N/A, with the file and line:
 - Check a plan or a lock on the local database only: `pnpm db:sql "<sql>" --db <name>`. Never point it at Cloud SQL.
 - A change to a booking write path also follows the lock order and the `EXCLUDE` rule of `REVIEW.md`, and runs through `retryOnDeadlock` or `conflictOnDeadlock`.
 - A schema change is a heavy step in `AGENTS.md`: it gets the strongest model, a Carbon pass, and the skill `rule-review`.
+
+Evals: `evals/README.md` holds two planted migrations and their answer key. Run it after you edit this skill.
 
 Adapted from agency-agents (MIT). See `.agents/skills/NOTICE-agency-agents.md`.
