@@ -93,3 +93,26 @@ test('every migration from FIRST_CHECKED on passes', () => {
   const failures = checked.flatMap((m) => migrationFailures(m, readFileSync(join(dir, m, 'migration.sql'), 'utf8')));
   expect(failures.map((f) => f.message)).toEqual([]);
 });
+
+test('DROP TABLE needs expand-contract, and DROP TRIGGER on an existing table needs lock_timeout', () => {
+  expect(rules(`${LOCK}DROP TABLE "User";`)).toEqual(['expand-contract']);
+  expect(rules('DROP TRIGGER "t" ON "Match";')).toEqual(['lock-timeout']);
+});
+
+test('a dollar tag with digits keeps the body whole', () => {
+  const sql = [
+    'CREATE FUNCTION f() RETURNS trigger AS $fn1$',
+    'DECLARE x INT;',
+    'BEGIN',
+    '  UPDATE "X" SET a = 1;',
+    '  RETURN NEW;',
+    'END;',
+    '$fn1$ LANGUAGE plpgsql;',
+  ].join('\n');
+  expect(rules(sql)).toEqual([]);
+});
+
+test('unquoted names fold to lower case, as PostgreSQL does', () => {
+  expect(rules('CREATE TABLE booking_log (id uuid);\nCREATE INDEX booking_log_idx ON BOOKING_LOG(id);')).toEqual([]);
+  expect(rules('CREATE TABLE "Booking" (id uuid);\nCREATE INDEX b_idx ON booking(id);')).toEqual(['lock-timeout', 'index-existing-table']);
+});

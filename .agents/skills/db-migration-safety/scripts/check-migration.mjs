@@ -21,7 +21,10 @@ const FIX = {
 };
 
 const IDENT = String.raw`(?:"[^"]+"|[A-Za-z_]\w*)(?:\.(?:"[^"]+"|[A-Za-z_]\w*))*`;
-const tableName = (raw) => raw.split('.').pop().replace(/"/g, '');
+const tableName = (raw) => {
+  const last = raw.split('.').pop();
+  return last.startsWith('"') ? last.slice(1, -1) : last.toLowerCase();
+};
 
 function allowed(sql) {
   const rules = new Set();
@@ -36,7 +39,7 @@ export function statements(sql) {
   let i = 0;
   while (i < sql.length) {
     const rest = sql.slice(i);
-    const dollar = rest.match(/^\$[A-Za-z_]*\$/);
+    const dollar = rest.match(/^\$(?:[A-Za-z_]\w*)?\$/);
     if (rest.startsWith('--')) {
       const end = sql.indexOf('\n', i);
       i = end < 0 ? sql.length : end;
@@ -94,14 +97,16 @@ export function migrationFailures(file, sql) {
   const indexRe = new RegExp(String.raw`^CREATE (?:UNIQUE )?INDEX (?:CONCURRENTLY )?(?:IF NOT EXISTS )?(?:${IDENT} )?ON (?:ONLY )?(${IDENT})`, 'i');
   const triggerRe = new RegExp(String.raw`^CREATE (?:OR REPLACE )?(?:CONSTRAINT )?TRIGGER .* ON (${IDENT})`, 'i');
   const referencesRe = new RegExp(String.raw`\bREFERENCES (${IDENT})`, 'gi');
+  const dropTriggerRe = new RegExp(String.raw`^DROP TRIGGER (?:IF EXISTS )?${IDENT} ON (${IDENT})`, 'i');
   const dml = (s) => /^(UPDATE|DELETE)\b|^INSERT INTO .* SELECT\b/i.test(s);
 
   const touchesExisting = (s) => {
     const alter = s.match(alterRe);
     const index = s.match(indexRe);
     const trigger = s.match(triggerRe);
+    const dropTrigger = s.match(dropTriggerRe);
     const refs = [...s.matchAll(referencesRe)].some((m) => existing(m[1]));
-    return Boolean((alter && existing(alter[1])) || (index && existing(index[1])) || (trigger && existing(trigger[1])) || refs || /^DROP (TABLE|INDEX)\b/i.test(s));
+    return Boolean((alter && existing(alter[1])) || (index && existing(index[1])) || (trigger && existing(trigger[1])) || refs || (dropTrigger && existing(dropTrigger[1])) || /^DROP (TABLE|INDEX)\b/i.test(s));
   };
   const ddlOnExisting = list.some(touchesExisting);
 
@@ -123,6 +128,7 @@ export function migrationFailures(file, sql) {
         if (constraint.test(action) && !/\bNOT VALID$/i.test(action)) found.push('not-valid');
       }
     }
+    if (/^DROP TABLE\b/i.test(s)) found.push('expand-contract');
     const index = s.match(indexRe);
     if (index && existing(index[1])) found.push('index-existing-table');
     if (dml(s) && ddlOnExisting) found.push('backfill');
