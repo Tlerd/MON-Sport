@@ -46,3 +46,8 @@ test('every tracked agent and skill file has strict frontmatter', () => {
   const failures = files.flatMap((file) => frontmatterFailures(file, readFileSync(file, 'utf8')));
   expect(failures).toEqual([]);
 });
+
+test('a plain value that ends with a colon fails', () => {
+  expect(frontmatterFailures('a.md', '---\ndescription: note:\n---\n')).toHaveLength(1);
+  expect(frontmatterFailures('a.md', '---\ndescription: note:   \n---\n')).toHaveLength(1);
+});

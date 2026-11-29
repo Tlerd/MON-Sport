@@ -1,5 +1,5 @@
 // Strict frontmatter check for agent and skill files. Claude Code reads frontmatter leniently, but GitHub
-// and Antigravity use a strict YAML parser: a plain value that holds ": " or " #" breaks there.
+// and Antigravity use a strict YAML parser: a plain value that holds ": ", ends with ":", or holds " #" breaks there.
 // The harness test runs it on every tracked file in .claude/agents and the skills folders.
 
 const PLAIN_START = /^[^"'|>[{&*!%@`]/;
@@ -14,9 +14,9 @@ export function frontmatterFailures(file, text) {
     if (!pair) return;
     const [, key, value] = pair;
     if (!PLAIN_START.test(value)) return;
-    if (/:\s/.test(value) || /\s#/.test(value)) {
+    if (/:\s|:$/.test(value.trimEnd()) || /\s#/.test(value)) {
       failures.push(
-        `FAIL frontmatter: ${file}:${index + 2} key "${key}" is a plain value with ": " or " #". ` +
+        `FAIL frontmatter: ${file}:${index + 2} key "${key}" is a plain value with ": ", a final ":", or " #". ` +
           'Fix: put the value in double quotes.',
       );
     }

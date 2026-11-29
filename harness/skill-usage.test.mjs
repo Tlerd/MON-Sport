@@ -2,7 +2,7 @@
 // each skill and agent was used, and lists the known ones that no session used.
 
 import { expect, test } from 'vitest';
-import { agyEvents, claudeEvents, summarize } from '../scripts/skill-usage.mjs';
+import { agyEvents, claudeEvents, parseDays, summarize } from '../scripts/skill-usage.mjs';
 
 const ts = '2026-11-20T10:00:00Z';
 const toolUse = (name, input) =>
@@ -77,4 +77,13 @@ test('summarize: a slash command counts only when it names a known skill', () =>
   const at = Date.parse(ts);
   const sessions = [{ tool: 'claude', events: [{ kind: 'skill', name: 'compact', at, slash: true }, { kind: 'skill', name: 'a', at, slash: true }] }];
   expect(summarize(sessions, { skill: ['a'] }, 0).map((r) => [r.name, r.sessions])).toEqual([['a', 1]]);
+});
+
+test('parseDays: 30 by default, a positive number when given, and an error otherwise', () => {
+  expect(parseDays(['node', 'x'])).toBe(30);
+  expect(parseDays(['node', 'x', '--days', '7'])).toBe(7);
+  expect(parseDays(['node', 'x', '--days=14'])).toBe(14);
+  for (const bad of [['--days'], ['--days', 'abc'], ['--days', '0'], ['--days', '-3'], ['--days=abc'], ['--days=']]) {
+    expect(() => parseDays(['node', 'x', ...bad])).toThrow('--days needs a positive number');
+  }
 });
