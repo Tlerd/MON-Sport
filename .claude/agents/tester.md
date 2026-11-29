@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Runs the checks of a change and reports what fails. Use after a coder finishes: `pnpm check`, and the verify-flow skill for a change to a screen.
+description: "Runs the checks of a change and reports what fails. Use after a coder finishes: `pnpm check`, and the verify-flow skill for a change to a screen."
 tools: Read, Glob, Grep, Bash, PowerShell
 ---
 
