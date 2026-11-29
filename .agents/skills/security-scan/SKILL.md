@@ -63,4 +63,6 @@ For a change that adds a field with personal data, state in the pull request: wh
 - A change that touches personal data is a heavy step in `AGENTS.md`.
 - In a Reviewer round, Critical and High count as `high`, and Medium counts as `medium`. Medium or higher blocks the merge, as `REVIEW.md` says. The deadlines above apply only to findings outside a pull request.
 
+Evals: `evals/README.md` holds a planted route file and its answer key. Run it after you edit this skill.
+
 Adapted from agency-agents (MIT). See `.agents/skills/NOTICE-agency-agents.md`.

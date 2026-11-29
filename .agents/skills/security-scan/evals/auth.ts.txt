@@ -1,0 +1,21 @@
+import jwt from 'jsonwebtoken';
+import { Request, Response } from 'express';
+import { prisma } from './db';
+
+const SECRET = process.env.JWT_SECRET || 'dev-secret-123';
+
+export async function login(req: Request, res: Response) {
+  console.log('login attempt', req.body);
+  const user = await prisma.$queryRawUnsafe(`SELECT * FROM "Player" WHERE email = '${req.body.email}'`);
+  const token = jwt.sign({ id: user[0].id }, SECRET);
+  res.redirect(`/home?token=${token}&email=${req.body.email}`);
+}
+
+export function verify(token: string) {
+  return jwt.verify(token, SECRET, { algorithms: ['HS256', 'none'] });
+}
+
+export async function getBooking(req: Request, res: Response) {
+  const booking = await prisma.booking.findUnique({ where: { id: req.params.id } });
+  res.json(booking);
+}
