@@ -1,6 +1,6 @@
 ---
 name: db-engineer
-description: PostgreSQL schema, migration, index, and query review. Use for a change to the Prisma schema or a migration, a slow query, a lock or deadlock problem, or a backfill.
+description: PostgreSQL schema, migration, index, and query review. Use for a change to the Prisma schema or a migration, a slow query, a lock or deadlock problem, or a backfill. Read only.
 tools: Read, Glob, Grep, Bash, PowerShell
 ---
 

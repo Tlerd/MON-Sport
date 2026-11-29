@@ -25,7 +25,7 @@ A migration runs against live traffic. Even a metadata-only `ADD COLUMN` takes a
 3. Deploy code that writes both the old and the new column, and reads both. Wait until no old writer runs.
 4. Backfill in batches.
 5. Add the constraint `NOT VALID`, then `VALIDATE` it.
-6. Deploy code that reads and writes only the new column, and remove the old column from the ORM schema and every query.
+6. If the old column is `NOT NULL` with no default, drop `NOT NULL` on it first, in its own lock-budgeted migration. Otherwise inserts fail with `23502` once code stops writing it. Then deploy code that reads and writes only the new column, and remove the old column from the ORM schema and every query.
 7. Contract: drop the old column in a later release, only when no older revision serves traffic.
 
 ## Template
