@@ -1,5 +1,5 @@
 // Strict frontmatter check for agent and skill files. Claude Code reads frontmatter leniently, but GitHub
-// and Antigravity use a strict YAML parser: a plain value that holds ": " or " #" breaks there.
+// and Antigravity use a strict YAML parser: a plain value that holds ": ", ends with ":", or holds " #" breaks there.
 // The harness test runs it on every tracked file in .claude/agents and the skills folders.
 
 const PLAIN_START = /^[^"'|>[{&*!%@`]/;

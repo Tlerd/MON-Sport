@@ -93,12 +93,13 @@ export function summarize(sessions, known, since) {
   return [...rows.values()].sort((a, b) => b.sessions - a.sessions || b.uses - a.uses || a.name.localeCompare(b.name));
 }
 
-/** The value of `--days`: 30 when the flag is absent. Throws when the value is not a positive number. */
+/** The value of `--days <n>` or `--days=<n>`: 30 when the flag is absent. Throws when the value is not a positive number. */
 export function parseDays(argv) {
-  const index = argv.indexOf('--days');
+  const index = argv.findIndex((arg) => arg === '--days' || arg.startsWith('--days='));
   if (index < 0) return 30;
-  const days = Number(argv[index + 1]);
-  if (!Number.isFinite(days) || days <= 0) throw new Error(`--days needs a positive number, got "${argv[index + 1] ?? ''}"`);
+  const raw = argv[index].startsWith('--days=') ? argv[index].slice('--days='.length) : argv[index + 1] ?? '';
+  const days = raw.trim() === '' ? Number.NaN : Number(raw);
+  if (!Number.isFinite(days) || days <= 0) throw new Error(`--days needs a positive number, got "${raw}"`);
   return days;
 }
 

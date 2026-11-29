@@ -82,7 +82,8 @@ test('summarize: a slash command counts only when it names a known skill', () =>
 test('parseDays: 30 by default, a positive number when given, and an error otherwise', () => {
   expect(parseDays(['node', 'x'])).toBe(30);
   expect(parseDays(['node', 'x', '--days', '7'])).toBe(7);
-  for (const bad of [['--days'], ['--days', 'abc'], ['--days', '0'], ['--days', '-3']]) {
+  expect(parseDays(['node', 'x', '--days=14'])).toBe(14);
+  for (const bad of [['--days'], ['--days', 'abc'], ['--days', '0'], ['--days', '-3'], ['--days=abc'], ['--days=']]) {
     expect(() => parseDays(['node', 'x', ...bad])).toThrow('--days needs a positive number');
   }
 });
