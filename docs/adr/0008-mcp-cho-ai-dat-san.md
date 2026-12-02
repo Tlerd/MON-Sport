@@ -15,7 +15,7 @@ Lời người dùng, 16/11/2026: "Bắt đầu port app mobile cho W1, làm ph�
 
 ## Ghi chú 03/12/2026
 
-Quyết định không đổi. Hiện trạng: PAT (brief F-037) và OAuth (brief F-038) đã xong và chạy trên live. Chủ sân nối claude.ai bằng OAuth ngày 19/11/2026. Đã kiểm phiên bản đặc tả MCP và SDK ngày 16/11/2026 (mục Context). Còn mở: bước 1b (GPS) và công cụ cho chủ sân và admin (`HUMAN_DECISIONS.md`, dòng 27).
+Quyết định không đổi. Hiện trạng: PAT (brief F-037) và OAuth (brief F-038) đã xong và chạy trên live. Chủ dự án nối claude.ai bằng OAuth (tài khoản người dùng) ngày 19/11/2026. Đã kiểm phiên bản đặc tả MCP và SDK ngày 16/11/2026 (mục Context). Còn mở: bước 1b (GPS) và công cụ cho chủ sân và admin (`HUMAN_DECISIONS.md`, dòng 27).
 
 ## Context
 

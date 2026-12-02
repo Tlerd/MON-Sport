@@ -7,7 +7,7 @@ File này giữ nguyên văn các dòng của `HUMAN_DECISIONS.md`, kèm lời c
 
 ## Bản đầy đủ ngày 03/12/2026
 
-Đây là toàn bộ nội dung trước khi gọn. Các dòng 49, 67 và 68 đã bị thay (dòng 50 và 81). Phần Argon của dòng 73, 75 và 80 đã bị dòng 81 thay.
+Đây là toàn bộ nội dung trước khi gọn. Dòng 67 và 68 đã bị dòng 81 thay. Dòng 50 chỉ thay phần "agent không merge" của dòng 49; phần hoãn release, pre-release và staging vẫn còn hiệu lực. Dòng 53 đã xong với brief F-035. Phần Argon của dòng 73, 75 và 80 đã bị dòng 81 thay.
 ### Đang mở
 
 Cột "Chặn" ghi việc dừng lại vì câu hỏi. "Không" nghĩa là việc vẫn chạy theo mặc định.

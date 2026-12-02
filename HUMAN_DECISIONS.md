@@ -29,7 +29,6 @@ Cột "Chặn" ghi việc dừng lại vì câu hỏi. "Không" nghĩa là việ
 | 27 | Chủ sân và admin có công cụ MCP không? | Không. Chỉ công cụ cho người dùng | Không | `docs/design/ke-hoach-mcp.md` |
 | 45 | Đăng ký bằng số điện thoại và mật khẩu có cần OTP xác minh số không? Có phí SMS | Không cần OTP | Không | QA F-027 |
 | 46 | Đăng xuất có cần hủy phiên ở server không? Cookie bị chép dùng được 30 ngày | Chỉ xóa cookie | Không | QA F-027 |
-| 53 | Phòng chờ của app có ẩn trận "Host duyệt" tới khi có brief app không? | Không ẩn | Không | F-028 |
 | 54 | Duyệt intake V2 (`proposed`) và thứ tự W1 đến W7 của `docs/design/ke-hoach-v2.md`. W6 (thanh toán) chưa làm khi bạn chưa duyệt | Agent làm theo thứ tự của kế hoạch | W6 | V2 |
 | 55 | Tên ba mức trình độ | Mới chơi, Trung bình, Khá | Không | F-029 |
 | 56 | Luồng Google có bắt chọn trình độ khi đăng ký không? | Không | Không | F-029 |
@@ -46,7 +45,7 @@ Cột "Chặn" ghi việc dừng lại vì câu hỏi. "Không" nghĩa là việ
 | 77 | Ngoài email GitHub khi có issue `maintain` mới, có cần báo qua Telegram không? | Chỉ email GitHub | Không | `docs/design/ke-hoach-maintain.md` |
 | 78 | Khi nào chuyển `.github/approval-policy.json` từ `observe` sang `enforce`? Ở `enforce`, PR đổi harness chỉ merge bằng `node scripts/merge.mjs <n> --human`, và PR đổi schema, đặt sân, trận, tài chính, đăng nhập, quản trị, MCP hoặc dữ liệu cá nhân cần marker `rule-review` sạch | `observe`: `merge.mjs` chỉ in `POLICY (observe)` | Không | issue #323 |
 
-Các câu hỏi chi tiết giao diện có mặc định đã làm xong (dòng 10, 12 đến 25, 28 đến 44, 47, 48, 51, 52) nằm ở `docs/quyet-dinh-luu-tru.md`. Bạn vẫn trả lời được bất kỳ lúc nào.
+Các câu hỏi chi tiết giao diện có mặc định đã làm xong (dòng 10, 12 đến 25, 28 đến 44, 47, 48, 51 đến 53) nằm ở `docs/quyet-dinh-luu-tru.md`. Bạn vẫn trả lời được bất kỳ lúc nào.
 
 ## Việc chỉ người dùng làm được
 
@@ -62,7 +61,7 @@ Quy tắc còn hiệu lực. Lời gốc ở `docs/quyet-dinh-luu-tru.md`.
 
 | # | Quyết định | Ngày |
 |---|---|---|
-| 81 | Model agy: coder Hydrogen, rồi Claude. Reviewer Neon, rồi Opus. Không có model Gemini dự phòng, vì các model Gemini dùng chung một hạn mức. Không dùng Argon (gói Google AI Pro không có). `ci-autofix` mặc định `gemini-4-hydrogen-medium`. Phiên Antigravity tự lên plan thì dùng Orchestrator (Neon High lên plan, Hydrogen High thực thi). Coder headless nhận plan của Claude Code nên chạy Hydrogen. Thay dòng 67, 68 và phần Argon của dòng 73, 75, 80 | 03/12/2026 |
+| 81 | Model agy: coder Hydrogen, rồi Claude. Reviewer Neon, rồi Opus. Không có model Gemini dự phòng, vì các model Gemini dùng chung một hạn mức. Không dùng Argon (gói Google AI Pro không có). `ci-autofix` mặc định `gemini-4-hydrogen-medium`. Phiên Antigravity tự lên plan thì dùng Orchestrator (Neon High lên plan, Hydrogen High thực thi). Coder headless nhận plan của Claude Code nên chạy Hydrogen. Swarm chạy trên Hydrogen. Thay dòng 67, 68 và phần Argon của dòng 73, 75, 80 | 03/12/2026 |
 | 80 | Lệnh cho steward trên PR: ghi tên model ở đầu comment, rồi `:` hoặc xuống dòng, ví dụ `carbon: review lại`. Tên ngắn `hydrogen`, `neon`, `carbon` chạy bản `-high`. Tên đầy đủ `gemini-4-<tên>-<mức>` chạy đúng bản đó. `<model>: stop` dừng steward | 29/11/2026 |
 | 79 | Bước nặng (tiền, đồng thời, schema, dữ liệu cá nhân, lỗi khó của fix ladder) có thêm lượt Reviewer `gemini-4-carbon-high` song song với Neon. Claude Code đối chiếu hai kết quả | 29/11/2026 |
 | 75 | Khi Claude hết token tuần (quá 94%), `agy-run.mjs` bỏ mọi model `claude-*` và chạy tiếp trên Gemini. Phiên agy kiêm lên plan và review lần cuối. Reviewer vẫn là một phiên agy mới `--strong-only` | 20/11/2026 |
@@ -73,7 +72,8 @@ Quy tắc còn hiệu lực. Lời gốc ở `docs/quyet-dinh-luu-tru.md`.
 | 64 | Web dùng "trận", "đơn vị" theo intake, không dùng "kèo", "cụm sân" | 14/11/2026 |
 | 63 | Web giữ tên "MONSPORT" | 14/11/2026 |
 | 62 | Web theo mẫu `docs/design/web-ui-v3/` (ADR 0009). App mobile giữ `DESIGN.md`. Nút chưa có chức năng hiện "Sắp ra mắt" | 14/11/2026 |
-| 50 | Agent tự merge PR sẵn sàng bằng `node scripts/merge.mjs <n>`: check xanh và review marker sạch trên head hiện tại. `gh pr merge` bị chặn. Sau merge, agent kiểm deploy và service live. Thay dòng 49 | 13/11/2026 |
+| 50 | Agent tự merge PR sẵn sàng bằng `node scripts/merge.mjs <n>`: check xanh và review marker sạch trên head hiện tại. `gh pr merge` bị chặn. Sau merge, agent kiểm deploy và service live. Thay phần "agent không merge" của dòng 49 | 13/11/2026 |
+| 49 | Release, pre-release và staging hoãn tới khi người dùng yêu cầu | 12/11/2026 |
 | 26 | Duyệt ADR 0008 (MCP cho AI đặt sân). Vẫn mở: GPS (bước 1b) và công cụ cho chủ sân và admin (dòng 27) | 16/11/2026 |
 | 10a | Bảng admin đếm người dùng tạo booking `APP`, vào trận, hoặc làm host trong tuần. `User.lastLoginAt` chỉ làm khi người dùng đồng ý | 23/10/2026 |
 | 7 | Tài khoản Google xác minh số bằng OTP qua SMS. Tài khoản Zalo xác minh qua Zalo | 23/10/2026 |

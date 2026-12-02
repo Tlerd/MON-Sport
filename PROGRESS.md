@@ -5,7 +5,7 @@ This file holds what git and the tests cannot show. Rewrite it in place when the
 ## Current state
 
 - `main` holds the intake (ADR 0002), the requirements documents (glossary, BR-1 to BR-60, UC-1 to UC-17, UC-19, UC-20 (no UC-18), data dictionary, models), the agent roles, the workflow, and the issue and PR templates.
-- The done features are in `COMPLETED.md`: F-002 to F-027 (V1 web and app), F-028 to F-032 (V2 web, W1 to W5), F-033 and F-034 (the new web UI), F-035 (app host approval), and F-036 to F-038 (MCP, W7). The owner connected claude.ai to the live MCP on 2026-11-19.
+- The done features are in `COMPLETED.md`: F-002 to F-027 (V1 web and app), F-028 to F-032 (V2 web, W1 to W5), F-033 and F-034 (the new web UI), F-035 (app host approval), F-036 to F-038 (MCP, W7), and F-039 to F-041 (app ports of W2 to W4). The owner connected claude.ai to the live MCP on 2026-11-19.
 - Live at https://monsport-774323404592.asia-southeast1.run.app (Cloud Run + Cloud SQL, demo seed data). The deploy, the CI rules, the backups, and the runner history are in `docs/deploy-gcp.md`.
 - Local development uses its own Postgres 18 cluster on `localhost:55432` (`pnpm db:start`, data in `%LOCALAPPDATA%/monsport/pgdata`). Start it again after a reboot. The cluster runs `Asia/Bangkok`, so `PrismaService` sets `TimeZone=UTC` on each connection (Cloud SQL runs UTC). `monsport_dev` needs `prisma migrate reset` before it takes the F-003 and F-006 migrations; the reset deletes its data, so the agent left it. `monsport_preview` holds the seed data and every migration.
 - The usage guard (`D:/REPO_GITHUB_TRY/usage-guard`) pauses at 95% of the 5-hour window, stops new work at 90% of the week, and stops at 94%. At the reset, a scheduled `claude -p "tiếp tục làm"` continues the work. A desktop session writes `state.json` from `get_usage`.
@@ -19,7 +19,7 @@ This file holds what git and the tests cannot show. Rewrite it in place when the
 ## Waiting for the owner
 
 - F-004 step 4 (live): the Google sign-in code and the eSMS adapter (`apps/api/src/modules/otp/otp-sender.ts`) are built. Choose the SMS provider, register a brandname, do the Google console steps of the brief, then send the client ID. Then brief F-018 (Zalo, OTP over ZNS). Web Push (F-014) is not done until an Android phone passes.
-- V2: the intake `docs/requirements/intake-monsport-v2.md` stays `proposed` until the owner accepts it (`HUMAN_DECISIONS.md` row 54). W6 (payment) does not start before that. Defaults that wait for the owner: rows 51 to 61, and 69 to 72.
+- V2: the intake `docs/requirements/intake-monsport-v2.md` stays `proposed` until the owner accepts it (`HUMAN_DECISIONS.md` row 54). W6 (payment) does not start before that. Defaults that wait for the owner: rows 54 to 61, and 69 to 72.
 - `verify-flow` on live: the owner runs it with the accounts in `D:/runenv/verify.env`; an agent never signs in to the live service with a password. Last live runs: web V2 on 2026-11-14 (`952c5f7`, 24 PASS), F-033 on 2026-11-14 (`60100fa`; `/` at 390px fixed in PR #251), `web-responsive` on `58d05c2` (15 PASS). The admin routes need `VERIFY_ADMIN_PHONE` and `VERIFY_ADMIN_PASSWORD`.
 
 ## Next step for agents

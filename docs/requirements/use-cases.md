@@ -7,7 +7,7 @@ req_keyword: phải
 
 # Use case MONSPORT bản đầu
 
-Nguồn: `intake-monsport-v1.md` (đã duyệt ngày 16/10/2026). Quy tắc nằm trong `business-rules.md`. Thuật ngữ nằm trong `glossary.md`. Mọi use case do Claude viết ngày 16/10/2026. UC-15 đến UC-17, UC-19 và UC-20 đến từ `intake-monsport-v2.md` (trạng thái `proposed`, chờ bạn duyệt). Không có UC-18: W4 (trình độ người chơi) không có use case riêng và đổi UC-1 và UC-8. Tần suất tính theo mức chạy thử: 300 người dùng và 50 booking mỗi ngày.
+Nguồn: `intake-monsport-v1.md` (đã duyệt ngày 16/10/2026). Quy tắc nằm trong `business-rules.md`. Thuật ngữ nằm trong `glossary.md`. UC-1 đến UC-14 do Claude viết ngày 16/10/2026. UC-15 đến UC-17, UC-19 và UC-20 đến từ `intake-monsport-v2.md` (trạng thái `proposed`, chờ bạn duyệt). Không có UC-18: W4 (trình độ người chơi) không có use case riêng. Luật nằm ở BR-53 và brief F-029 (web), F-039 (app). Hai brief này ghi nhầm UC-18. Tần suất tính theo mức chạy thử: 300 người dùng và 50 booking mỗi ngày.
 
 ## Use Case List
 

@@ -1,6 +1,6 @@
 # Kế hoạch MCP (`apps/api/src/modules/mcp`)
 
-Trạng thái (03/12/2026): ADR 0008 đã Accepted ngày 16/11/2026 và intake V2 đã có mục W7 (UC-20, BR-58 đến BR-60). Bước 2 đến 5 đã xong và chạy trên live: lớp công cụ (F-036), PAT (F-037) và OAuth (F-038). Chủ sân nối claude.ai bằng OAuth ngày 19/11/2026. Còn mở: bước 1b (GPS), không có brief, ngoài phạm vi của intake V2. Công cụ cho chủ sân và admin: mặc định không (`HUMAN_DECISIONS.md`, dòng 27).
+Trạng thái (03/12/2026): ADR 0008 đã Accepted ngày 16/11/2026 và intake V2 đã có mục W7 (UC-20, BR-58 đến BR-60). Bước 2 đến 5 đã xong và chạy trên live: lớp công cụ (F-036), PAT (F-037) và OAuth (F-038). Chủ dự án nối claude.ai bằng OAuth (tài khoản người dùng) ngày 19/11/2026. Còn mở: bước 1b (GPS), không có brief, ngoài phạm vi của intake V2. Công cụ cho chủ sân và admin: mặc định không (`HUMAN_DECISIONS.md`, dòng 27).
 
 Xem [ADR 0008](../adr/0008-mcp-cho-ai-dat-san.md).
 
@@ -103,7 +103,7 @@ Người dùng cho phép lấy vị trí. Hệ thống liệt kê các sân tron
 2. **Lớp công cụ.** Đã xong (brief F-036). Module `mcp` trong API, schema trong `packages/shared`, test `AC-n` cho từng công cụ. Chưa có xác thực ngoài, chỉ test với một `userId` giả.
 3. **PAT và cách A.** Bảng token (đổi schema, cần reviewer mạnh nhất), mục "Kết nối AI" ở `/ho-so`, `POST /api/mcp`. Đã xong (brief F-037). Không có lệnh stdio (`HUMAN_DECISIONS.md`, dòng 70).
 4. **OAuth và cách B.** Đã xong (brief F-038). Điểm cuối OAuth (metadata, cấp phép, token), màn "Cho phép", dùng lại `POST /api/mcp`. Client nhận diện bằng CIMD, không đăng ký client động.
-5. **Deploy và thử thật.** Đã xong. Chủ sân nối bằng connector của Claude trên bản live ngày 19/11/2026. Hướng dẫn "Nối MONSPORT với AI" nằm ở `docs/huong-dan/noi-ai-voi-monsport.md`.
+5. **Deploy và thử thật.** Đã xong. Chủ dự án nối bằng connector của Claude (tài khoản người dùng) trên bản live ngày 19/11/2026. Hướng dẫn "Nối MONSPORT với AI" nằm ở `docs/huong-dan/noi-ai-voi-monsport.md`.
 
 Mỗi bước là một brief và một pull request, theo `AGENTS.md`. Các bước 3 và 4 chạm vào tiền, dữ liệu cá nhân và schema nên chạy thêm `rule-review`.
 

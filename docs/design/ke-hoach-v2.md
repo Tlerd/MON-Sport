@@ -23,7 +23,7 @@ Mọi mục lấy từ bảng "Out of scope" của intake V1. Cột "Lý do cắ
 | W4 | Trình độ người chơi | "Chưa cần" | Có: một trường và bộ lọc | Thấp. Cần W1 để có ý nghĩa khi duyệt người vào trận |
 | W5 | Điểm uy tín | Cắt B2: 3 ngày | Có: sự kiện và điểm | Cần W1 (rời trận, vắng mặt). Cần luật tính điểm từ bạn |
 | W6 | Thanh toán trong app | "Bản đầu chỉ cần chạy được" | Có | Tiền và pháp lý. Cần ADR, nhà cung cấp và bạn duyệt |
-| W7 | MCP cho AI đặt sân | Không có trong intake V1 | Có: token và client OAuth | Xong: ADR 0008 đã duyệt, F-036 tới F-038 chạy trên live. Chủ sân nối claude.ai ngày 19/11/2026 |
+| W7 | MCP cho AI đặt sân | Không có trong intake V1 | Có: token và client OAuth | Xong: ADR 0008 đã duyệt, F-036 tới F-038 chạy trên live. Chủ dự án nối claude.ai ngày 19/11/2026 |
 
 Mục nhỏ của web, làm khi tiện (mặc định hiện chạy, `HUMAN_DECISIONS.md`):
 

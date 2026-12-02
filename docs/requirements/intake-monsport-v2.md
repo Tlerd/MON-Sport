@@ -28,7 +28,7 @@ Kết quả đúng khi các luật V1 giữ nguyên: không có hai booking trù
 | W1 | Hàng chờ và host duyệt người vào trận | UC-7 và UC-8 đổi. UC-15 mới |
 | W2 | Đặt cố định hằng tuần | UC-16 |
 | W3 | Tài khoản nhân viên của chủ sân | UC-17 |
-| W4 | Trình độ người chơi | Không có use case riêng. Đổi UC-1 (đăng ký) và UC-8 (lọc phòng chờ) |
+| W4 | Trình độ người chơi | Không có use case riêng. Luật ở BR-53, brief F-029 (web) và F-039 (app) |
 | W5 | Điểm uy tín | UC-19 |
 | W7 | MCP cho AI đặt sân | UC-20 |
 
@@ -100,7 +100,7 @@ Người dùng đã đăng nhập, qua AI client của họ. AI hành động b�
 
 ### Cách hoạt động
 
-1. Người dùng nối AI client với MONSPORT. Có hai cách: mã truy cập cá nhân (PAT, brief F-037) và OAuth (brief F-038). Chủ sân nối claude.ai bằng OAuth ngày 19/11/2026.
+1. Người dùng nối AI client với MONSPORT. Có hai cách: mã truy cập cá nhân (PAT, brief F-037) và OAuth (brief F-038). Chủ dự án nối claude.ai bằng OAuth (tài khoản người dùng) ngày 19/11/2026.
 2. AI gọi công cụ: tìm đơn vị, xem giờ trống, gửi yêu cầu đặt sân, xem và hủy booking của người dùng, xem phòng chờ, mở trận, vào và rời trận (UC-20).
 3. Mỗi công cụ gọi cùng service với web và app. Công cụ không có luật riêng.
 4. Yêu cầu đặt sân qua AI ở trạng thái "Chờ xác nhận". Chủ sân vẫn xác nhận bằng tay (UC-4).
