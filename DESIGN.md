@@ -263,7 +263,7 @@ components:
 
 Every screen in `apps/mobile` follows this file. Since ADR 0009, `apps/web` follows `docs/design/web-ui-v3/` and `apps/web/src/app/theme.css`, and still follows the section "Words". The YAML front matter holds the tokens for `apps/mobile`, and it is the only source of mobile token values. The sections below explain how to use them. The file follows the DESIGN.md format of Google Labs (`version: alpha`). `AGENTS.md` and the skill `agent-workflow` hold the workflow.
 
-Plans and mockups: `docs/design/`. Decision on the mobile app: `docs/adr/0006-app-mobile-pwa.md`.
+Plans: `docs/design/`. Decision on the mobile app: `docs/adr/0006-app-mobile-pwa.md`.
 
 ## Overview
 
@@ -484,7 +484,7 @@ A day from 06:00 to 23:00 has 34 cells of 30 minutes. One row of 34 cells is too
    ```
    npx -p @google/design.md designmd lint DESIGN.md
    ```
-4. Generate the CSS custom properties from this file. Do not type them by hand. `npx -p @google/design.md designmd export --format dtcg DESIGN.md` gives the tokens as JSON. A script turns that JSON into `src/app/tokens.css` of each product (web plan, step 1).
+4. Generate the CSS custom properties from this file. Do not type them by hand. `npx -p @google/design.md designmd export --format dtcg DESIGN.md` gives the tokens as JSON. The mobile app keeps them in `apps/mobile/src/app/tokens.css`. Keep that file in step with this one.
 5. A screen is done when:
    - it follows the layout of its product and the scroll table;
    - it has no raw hex value, no emoji icon, and no all-caps label;
@@ -497,4 +497,4 @@ A day from 06:00 to 23:00 has 34 cells of 30 minutes. One row of 34 cells is too
 
 - No dark mode tokens.
 - Hover and pressed states are not defined yet. Until they are, darken `{colors.primary}` by 8% on hover.
-- The sport icons are drawn only in `docs/design/mockup.html`. Move them into `packages/shared/icons` in the web plan, step 1.
+- The sport icons live in `apps/mobile/src/components/SportIcon.tsx`.

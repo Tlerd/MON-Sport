@@ -7,6 +7,8 @@ lang: vi
 
 Status: đã duyệt, 2026-11-10. Chủ dự án duyệt kế hoạch và thứ tự 4 pha ("Duyệt, merge"). Pha 1 bắt đầu sau khi chuỗi PR F-028 merge.
 
+Trạng thái (03/12/2026): pha 1 đã xong (PR #316): `scripts/maintain.mjs`, `scripts/maintain-bands.json`, `scripts/check-log.mjs` và các test. Pha 2 (`chore/maintain-diagnose`), pha 3 và pha 4 còn mở. Các câu hỏi ở mục "Còn mở" đã vào `HUMAN_DECISIONS.md`: dòng 76 (`ANTHROPIC_API_KEY`), dòng 77 (Telegram) và dòng về tác vụ Task Scheduler `MONSPORT-Maintain`.
+
 Source: người dùng, 2026-11-10 ("Lập kế hoạch"), sau khi so repo với 6 giai đoạn của playbook. Tài liệu: [The AI-native SDLC playbook](https://claude.com/blog/the-ai-native-sdlc-playbook), mục "Stage 6 – Maintain" và "Recurring codebase scans".
 
 ## Mục tiêu
@@ -155,6 +157,8 @@ Pha 1 chỉ báo khi vượt ngưỡng. Nó chưa đủ để tính SLI hoặc S
 
 ## Còn mở
 
+Các câu hỏi dưới đây đã chuyển vào `HUMAN_DECISIONS.md` (dòng 76, dòng 77 và dòng Task Scheduler). Bảng giữ lại làm lịch sử.
+
 | Câu hỏi | Chủ | Chặn |
 |---|---|---|
 | Duyệt kế hoạch này và thứ tự 4 pha. Đã chốt ngày 2026-11-10: "Duyệt, merge" | Chủ dự án | Không |
@@ -162,4 +166,4 @@ Pha 1 chỉ báo khi vượt ngưỡng. Nó chưa đủ để tính SLI hoặc S
 | Thêm `ANTHROPIC_API_KEY` vào GitHub để chạy trên cloud | Chủ dự án | Không. Mặc định chạy trên máy dev |
 | Ngoài email của GitHub, có cần báo qua Telegram không | Chủ dự án | Không |
 
-Khi pha 1 bắt đầu, các câu hỏi này chuyển vào `HUMAN_DECISIONS.md`. Chúng không vào ngay bây giờ, vì các PR F-028 chưa merge cũng thêm dòng vào file đó.
+Pha 1 đã bắt đầu, và các câu hỏi này đã chuyển vào `HUMAN_DECISIONS.md`.

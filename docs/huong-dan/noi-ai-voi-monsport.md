@@ -57,6 +57,7 @@ Cách này không cần mã. Claude xin phép bạn, và bạn bấm "Cho phép"
 
 - Mỗi tài khoản chạy tối đa 60 lệnh mỗi phút, tính chung mọi mã. Trong đó có tối đa 10 lệnh ghi (BR-58).
 - Mã hết hạn sau 30 hoặc 90 ngày.
+- Mỗi tài khoản có tối đa 10 kết nối OAuth còn hiệu lực (BR-60). Access token sống 1 giờ. Refresh token xoay vòng mỗi lần dùng và hết hạn sau 30 ngày không dùng. Một kết nối sống tối đa 90 ngày.
 
 ## Thu hồi mã
 

@@ -5,7 +5,7 @@ lang: vi
 
 # Đưa MONSPORT lên Google Cloud
 
-Tài liệu này đưa bản trên `main` lên Google Cloud để chạy thử. Một dịch vụ Cloud Run chạy cả API và trang web. Cloud SQL chạy PostgreSQL 18. Secret Manager giữ chuỗi kết nối và khóa phiên. Lý do chọn cách này nằm ở `docs/adr/0003-google-cloud-run-cloud-sql.md`.
+Tài liệu này đưa bản trên `main` lên Google Cloud để chạy thử. Một dịch vụ Cloud Run chạy cả API và trang web. Cloud SQL chạy PostgreSQL 18. Secret Manager giữ chuỗi kết nối, khóa phiên, khóa VAPID của Web Push (mục 7b), khóa Google và khóa eSMS (mục 7c). Lý do chọn cách này nằm ở `docs/adr/0003-google-cloud-run-cloud-sql.md`.
 
 Chạy các lệnh trong PowerShell, tại `D:\MON-Sport`, trên nhánh `main`. Thay `<...>` bằng giá trị của bạn.
 
@@ -47,6 +47,12 @@ $Conn = gcloud sql instances describe monsport-db --format="value(connectionName
 ```
 
 Nếu `db-f1-micro` bị từ chối, thay `--tier=db-f1-micro` bằng `--cpu=1 --memory=3840MB`.
+
+Từ 18/10/2026, instance `monsport-db` có các bảo vệ sau:
+
+- 7 bản sao lưu hằng ngày, bắt đầu lúc 02:00 (giờ `Asia/Ho_Chi_Minh`).
+- Khôi phục về một thời điểm (PITR), giữ 7 ngày.
+- Chống xóa (deletion protection). Muốn xóa instance, tắt cờ này trước.
 
 Lần migrate đầu tạo extension `btree_gist`. Người dùng do `gcloud sql users create` tạo có quyền làm việc này.
 
@@ -143,11 +149,16 @@ Cloud Run cấu hình các biến môi trường:
 - `OTP_DAILY_CAP` (mặc định 200)
 - `ESMS_BRANDNAME`
 
+Các biến môi trường khác của API:
+- `PUBLIC_ORIGIN`: địa chỉ gốc công khai của dịch vụ, ví dụ `https://monsport-774323404592.asia-southeast1.run.app`. Máy chủ OAuth và MCP dùng nó để tạo địa chỉ metadata. Thiếu biến này thì các đường OAuth trả 404. `deploy.yml` đặt biến này ở mỗi lần deploy.
+- `OAUTH_CIMD_HOSTS`: danh sách host được phép làm `client_id` (CIMD) của OAuth, cách nhau bằng dấu phẩy. Mặc định `claude.ai`. Không có đăng ký client động.
+- `LOBBY_STREAM_MAX_PER_IP`: số luồng SSE của phòng chờ tối đa cho mỗi IP. Mặc định 4. `LOBBY_STREAM_MAX` giới hạn cả instance (mặc định 40, mục 7).
+
 Lưu ý: mỗi loại cookie dùng một khóa ký riêng. Các cookie phiên cũ không còn hợp lệ: users log in again after this deploy.
 
 ## 8. Thêm dữ liệu mẫu (tùy chọn)
 
-App chưa có màn hình đăng ký (UC-1) và quản lý đơn vị (UC-10). Để thử app, nạp dữ liệu mẫu: 6 tài khoản và 3 đơn vị.
+App đã có màn hình đăng ký (UC-1) và quản lý đơn vị (UC-10) từ F-003. Để thử app với dữ liệu có sẵn, nạp dữ liệu mẫu: tài khoản, đơn vị, trận và booking mẫu.
 
 Lệnh seed xóa hết dữ liệu trong các bảng. Chỉ chạy nó trước khi có dữ liệu thật.
 
@@ -175,6 +186,14 @@ Các số điện thoại mẫu nằm trong `apps/api/prisma/seed.ts`. Ai có UR
 ## 9. Tự deploy từ main
 
 Mỗi lần một pull request merge vào `main` và `ci` của commit đó đạt, job `.github/workflows/deploy.yml` deploy bản mới lên Cloud Run. Sau đó job gọi `/api/health`. GitHub không giữ key nào. Google Cloud tin nhánh `main` của repo qua Workload Identity Federation.
+
+Workflow có ba luật:
+
+- Chỉ commit mới nhất của `main` được deploy. Hai merge sát nhau thì commit cũ bị bỏ qua.
+- Deploy bị bỏ qua khi từ commit của revision đang chạy tới nay chỉ có file ngoài image đổi (`scripts/ci-changes.mjs` quyết định). Chạy tay luôn deploy.
+- Nếu `/api/health` lỗi sau deploy, workflow đưa traffic về revision trước.
+
+CI chạy trên `ubuntu-latest` từ 19/11/2026, vì repo public. Một pull request chỉ chạy `check` và `image` khi `scripts/ci-changes.mjs` báo file đổi có thể đổi kết quả của chúng. Mỗi lần push lên `main` chạy mọi job.
 
 Phần cài đặt đã làm ngày 17/10/2026:
 

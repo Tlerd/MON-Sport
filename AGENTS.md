@@ -59,8 +59,8 @@ An agent merges a ready pull request with `node scripts/merge.mjs <n>` only, in 
 - End each run with a short report: what is done, the pull requests merged, each one still open with the reason, the assumptions, the service URL, what is next.
 - When the intake or a brief leaves a decision open, choose what the intake supports best, or else the safer option. Write it under "Assumptions" with the reason. Record a decision that is costly to reverse in `docs/adr/`.
 - A finding of medium or higher still open after 2 review rounds, or autofix giving up: choose the safest fix, record the finding in the pull request and `PROGRESS.md`, post `<!-- review-accepted head=<sha> -->` on the pull request, and continue.
-- Each step of a brief gets its own branch `feat/<issue>-<step>-<slug>` (for example `feat/12-1-booking-schema`), its own pull request, and a Reviewer. A step that needs an unmerged step branches from that step's branch and uses it as the pull request base. Wait for the checks in the background. A change to money, concurrency, the schema, or personal data gets the strongest model, a Carbon Reviewer pass beside Neon, and the skill `rule-review`. Load the skill `agent-workflow` (`.agents/skills/agent-workflow/SKILL.md`) for the coder order, the review rounds, the coder fallback when quota runs out, and the deploy check.
-- A pull request that changes only `docs/**/*.md`, `PROGRESS.md`, `COMPLETED.md`, `HUMAN_DECISIONS.md`, or `README.md` skips the agy Reviewer: the session model reads the diff and posts the marker (`HUMAN_DECISIONS.md`, row 74). Every other file still gets a Reviewer.
+- Each step of a brief gets its own branch, pull request, and Reviewer (`agent-workflow`, "Steps"). A change to money, concurrency, the schema, or personal data gets the strongest model, a Carbon Reviewer pass beside Neon, and the skill `rule-review`. Load the skill `agent-workflow` (`.agents/skills/agent-workflow/SKILL.md`) for the coder order, the review rounds, the coder fallback when quota runs out, and the deploy check.
+- A pull request that changes only `docs/**/*.md`, `PROGRESS.md`, `COMPLETED.md`, `HUMAN_DECISIONS.md`, or `README.md` skips the agy Reviewer: the session model reads the diff and posts the marker (`HUMAN_DECISIONS.md`, row 74).
 - Before a pull request that changes a screen, run the skill `verify-flow` locally. After a deploy, check the deploy run and `/api/health`; the owner runs `verify-flow` on live (`HUMAN_DECISIONS.md`).
 - Spend time and tokens on the result: read the files a step needs, and run long commands in the background.
 
@@ -91,4 +91,6 @@ Git and the tests hold the state: read `git log --oneline -15` and run `pnpm che
 
 `PROGRESS.md` holds the next step. Rewrite it in place when the next step changes, in the same pull request, before the merge. When a feature is done, move its record to `COMPLETED.md`.
 
-`HUMAN_DECISIONS.md` holds each decision or step that only the user can do, with the default that agents follow. Add a row when work needs one. Move it to "Đã chốt" when the user answers, in the same pull request. Never delete a row.
+`HUMAN_DECISIONS.md` holds each decision or step that only the user can do, with the default that agents follow, and each answered decision that still holds. Its own rules say how to add, answer, and archive a row. Never delete a row.
+
+`docs/` is the record the owner checks the work against. A pull request that changes behavior, a rule, the workflow, the deploy, or a plan updates each document in `docs/` that describes it. Delete a document that a newer one replaces, and fix its links.

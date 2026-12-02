@@ -1,12 +1,14 @@
 # Kế hoạch V2 (web trước)
 
-Trạng thái: bản nháp của Planner ngày 10/11/2026. Chờ Opus 5.5 review và bạn duyệt. Intake V2 chưa có, nên kế hoạch này chưa là nguồn sự thật. Nguồn sự thật vẫn là [intake V1](../requirements/intake-monsport-v1.md) (ADR 0002).
+Trạng thái (03/12/2026): intake V2 đã có ở [intake-monsport-v2.md](../requirements/intake-monsport-v2.md), trạng thái `proposed`, chờ bạn duyệt (`HUMAN_DECISIONS.md`, dòng 54). Web W1 đến W5 đã merge (F-028 đến F-032, PR #244). W7 đã xong (F-036 đến F-038). Còn mở: W6 chờ bạn duyệt. Port sang app: W1 (F-035), W4 (F-039), W2 (F-040) và W3 (F-041) đã xong. W5 (điểm uy tín) chưa có trên app và chưa có brief.
+
+Kế hoạch ban đầu là bản nháp của Planner ngày 10/11/2026. Nguồn sự thật vẫn là [intake V1](../requirements/intake-monsport-v1.md) (ADR 0002) cho mọi thứ V2 không đổi.
 
 ## Nguyên tắc
 
 - Làm web trước. App mobile chỉ nhận một tính năng sau khi web của tính năng đó chạy ổn.
 - V1 chưa khép hẳn. F-004 bước 4, F-018, thử Web Push trên Android và thử nghiệm thật vẫn chờ bạn. V2 không được làm hỏng các phần này.
-- Trước brief đầu tiên của V2, Planner viết intake V2 (`docs/requirements/intake-monsport-v2.md`). Mỗi giả định ghi trong mục "Assumptions" của file đó.
+- Intake V2 (`docs/requirements/intake-monsport-v2.md`) đã viết. Mỗi giả định ghi trong mục "Assumptions" của file đó.
 - Chạm tới tiền, đồng thời, schema hoặc dữ liệu cá nhân thì dùng model mạnh nhất và skill `rule-review` (`AGENTS.md`).
 
 ## Phạm vi đề xuất
@@ -21,7 +23,7 @@ Mọi mục lấy từ bảng "Out of scope" của intake V1. Cột "Lý do cắ
 | W4 | Trình độ người chơi | "Chưa cần" | Có: một trường và bộ lọc | Thấp. Cần W1 để có ý nghĩa khi duyệt người vào trận |
 | W5 | Điểm uy tín | Cắt B2: 3 ngày | Có: sự kiện và điểm | Cần W1 (rời trận, vắng mặt). Cần luật tính điểm từ bạn |
 | W6 | Thanh toán trong app | "Bản đầu chỉ cần chạy được" | Có | Tiền và pháp lý. Cần ADR, nhà cung cấp và bạn duyệt |
-| W7 | MCP cho AI đặt sân | Không có trong intake V1 | Có: token và client OAuth | Xong: ADR 0008 đã duyệt, F-036 tới F-038 chạy trên live. Chủ sân nối claude.ai ngày 19/11/2026 |
+| W7 | MCP cho AI đặt sân | Không có trong intake V1 | Có: token và client OAuth | Xong: ADR 0008 đã duyệt, F-036 tới F-038 chạy trên live. Chủ dự án nối claude.ai ngày 19/11/2026 |
 
 Mục nhỏ của web, làm khi tiện (mặc định hiện chạy, `HUMAN_DECISIONS.md`):
 
@@ -53,18 +55,21 @@ Năm lỗi thấp của QA còn mở. Không chặn ra mắt. Chỉ sửa khi po
 
 Mục "Việc chỉ người dùng làm được" và các dòng 11, 45, 46 của `HUMAN_DECISIONS.md` giữ nguyên.
 
-## Cách chạy từ 10/11/2026
+## Cách chạy hiện nay
 
-Yêu cầu của bạn ngày 10/11/2026: chạy hết trên máy, đẩy lên CI sau, tránh chờ CI.
+Quy trình hiện hành nằm ở `AGENTS.md` và skill `agent-workflow`. Dòng 50, 73 và 81 của `HUMAN_DECISIONS.md` ghi các quyết định. Ngày 10/11/2026 kế hoạch này từng ghi một quy trình khác (Opus lên plan, chồng pull request chưa merge, CI trên runner `monsport-wsl`). Quy trình đó đã đổi.
 
-- **Vai trò.** Opus 5.5 lên plan và review. Agy code qua `node scripts/agy-run.mjs`. Agy hoặc Sonnet chạy test. Hết quota agy (exit 4) thì dùng subagent `backend` hoặc `frontend` (Sonnet), như `agent-workflow` quy định.
-- **Cổng cục bộ.** Mỗi bước phải pass `pnpm check` và `verify-flow` trên máy (`pnpm db:start`, `pnpm dev:api`, `pnpm dev:web`) trước khi tạo pull request.
-- **Pull request.** Tạo pull request cho từng bước và chưa merge. Các bước xếp chồng: nhánh bước N tách từ nhánh bước N−1, và pull request N trỏ vào nhánh N−1. Không chờ CI giữa các bước.
-- **Đẩy CI một lần.** Khi hết các bước của một tính năng, đẩy cả chồng lên. CI chạy một lượt trên runner `monsport-wsl`. Sửa lỗi CI rồi mới merge theo thứ tự bằng `node scripts/merge.mjs <n>`.
+- **Vai trò.** Claude Code lên plan và review lần cuối. Agy `gemini-4-neon-high` là Reviewer. Agy code, Hydrogen trước. Hết quota thì dùng model Claude theo `agent-workflow`.
+- **Cổng cục bộ.** Mỗi bước phải pass `pnpm check`. Bước đổi màn hình chạy thêm `verify-flow` trên máy trước khi tạo pull request.
+- **Pull request.** Mỗi bước có một nhánh `feat/<issue>-<step>-<slug>` và một pull request. Bước cần bước chưa merge thì tách từ nhánh của bước đó.
+- **Merge.** Agent merge pull request sẵn sàng bằng `node scripts/merge.mjs <n>`, theo thứ tự. Script từ chối khi check đỏ hoặc thiếu dấu review.
+- **CI.** CI chạy trên `ubuntu-latest` từ 19/11/2026. Runner `monsport-wsl` đã gỡ.
 - **Giữ nguyên các luật "Never".** Không đẩy lên `main`, không merge khi check đỏ, không làm yếu `pnpm check`.
 
 ## Bước tiếp theo
 
-1. Opus 5.5 review kế hoạch này. Bạn chọn lại thứ tự hoặc cắt mục nếu cần.
-2. Planner viết intake V2 bản nháp, trạng thái `proposed`.
-3. Planner viết brief F-028 cho W1 (issue và các bước theo `feature-brief`).
+Các bước 1 đến 3 cũ đã xong: kế hoạch được review, intake V2 đã viết (`proposed`), và brief F-028 đến F-032 đã có.
+
+1. Bạn duyệt intake V2 (`HUMAN_DECISIONS.md`, dòng 54). W6 chờ bước này.
+2. Viết brief port W5 (điểm uy tín, F-032) sang app.
+3. Giữ các mục nhỏ của web và các lỗi thấp của app mobile trong `PROGRESS.md`.

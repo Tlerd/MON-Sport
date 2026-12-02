@@ -7,6 +7,8 @@ lang: vi
 
 Status: ngừng dùng từ 2026-11-19. Repo chuyển sang public, nên mọi job chạy lại trên `ubuntu-latest` (miễn phí cho repo public). Workflow đổi trong PR `chore/runner-tu-host`. Lần chạy đầu pass cả bốn job. Runner dùng Docker Engine trong Ubuntu, không dùng Docker Desktop. Ubuntu không nhận PATH của Windows (`/etc/wsl.conf`). Bước 8 chưa kiểm chứng.
 
+Trạng thái (03/12/2026): ngừng dùng. CI chạy trên `ubuntu-latest`. Chủ dự án đã gỡ runner `monsport-wsl` và tắt tác vụ `WSL-KeepAlive`. File này chỉ còn là hướng dẫn dựng lại runner tự host nếu repo chuyển về private. Các mục "Việc agent làm sau khi runner Idle" và "Rủi ro" không áp dụng lúc này.
+
 Source: người dùng, 2026-11-06. Tài liệu GitHub: [Adding self-hosted runners](https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/adding-self-hosted-runners) và [chạy runner như service](https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/configuring-the-self-hosted-runner-application-as-a-service).
 
 ## Mục tiêu
