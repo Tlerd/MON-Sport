@@ -23,6 +23,10 @@ Specialist subagents read their skill in `.agents/skills/` first. `db-engineer` 
 
 When a change to a shared part (`packages/shared`, `packages/client`, a shared component or hook) needs edits at many call sites, read `references/swarm.md` before you pick the coder.
 
+## Multi-agent modes (agy)
+
+Before you use `/boost`, `/swarm`, `/teamwork`, or `/run-workflow`, read `references/multi-agent-modes.md`. It says which mode fits which task, and which mode never runs unattended.
+
 ## Fix ladder
 
 When `pnpm check` fails after the coder says the step is done, or a Reviewer round leaves a finding of medium or higher, read `references/fix-ladder.md`. It holds the rungs, the attempts, and when to stop.

@@ -30,3 +30,8 @@ reason = "fast-uri comes with the prisma CLI (ajv in @prisma/dev). It does not r
 id = "GHSA-g3hv-75wg-m249"
 effectiveUntil = 2027-02-19
 reason = "minimatch 9 comes with @swc/cli, a build tool. The fix is minimatch 11, a major version that @swc/cli does not take yet."
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+effectiveUntil = 2027-03-03
+reason = "minimatch 9 comes with @swc/cli, a build tool. The fix is minimatch 11, a major version that @swc/cli does not take yet."
