@@ -1,7 +1,8 @@
 // Runs Antigravity (`agy`) with model fallback: `node scripts/agy-run.mjs [--strong-only] <agy args>`.
 // Claude Code (Opus) plans and gives the last review before a merge; an agent merges with scripts/merge.mjs.
 // agy codes on MODELS (Hydrogen first, then the Claude models) and reviews on STRONG (Neon, then Opus).
-// The Gemini models share one quota, so a Gemini fallback after Hydrogen or Neon would fail the same way.// It runs each model at the effort in its name (`-medium` or `-high`). When a model is out of quota, the same run
+// The Gemini models share one quota, so a Gemini fallback after Hydrogen or Neon would fail the same way.
+// It runs each model at the effort in its name (`-medium` or `-high`). When a model is out of quota, the same run
 // starts again on the next model of the list. Any other result, pass or fail, ends the run.
 // `--strong-only` keeps a Reviewer run on STRONG: it fails rather than review on a weaker one.
 // AGY_MODELS and AGY_REVIEW_MODELS (comma-separated) replace MODELS and STRONG.
