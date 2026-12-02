@@ -30,6 +30,7 @@ Errors that happened before. When a new error looks the same, apply the fix firs
 - Cause: Postgres fsyncs every data file (about 8,900) before it accepts connections. Windows with Defender is slow at this. The old script waited 15 s, and each retry started another server, so the work restarted.
 - Fix: `scripts/db-local.mjs` starts the cluster with `fsync=off`, `synchronous_commit=off`, and `full_page_writes=off`. This skips that sync. A hard kill of the postmaster now recovers in about 5 s (measured on 2026-11-10). The script waits up to 120 s and starts the server with `Start-Process`, so `pnpm db:start | tail` returns.
 - The flags apply to the dev and test cluster only. After an OS crash its files may be corrupt. Delete `%LOCALAPPDATA%/monsport/pgdata`, run `pnpm db:start`, then migrate and seed again. Cloud SQL keeps its own safe settings.
+- Seen: 2026-12-03. `pg.log` printed `PANIC: could not locate a valid checkpoint record`, and the server shut down 2 s after each start. `pnpm db:start` then waited for a server that never came up. This is the corrupt-files case above: the cluster stopped uncleanly on 2026-11-21 with `fsync=off`. Fix: move `pgdata` aside, run `pnpm db:start` (it runs `initdb`, about 11 s), then let `pnpm check` migrate.
 - If the server still does not come up, read `%LOCALAPPDATA%/monsport/pg.log`. Do not run `pnpm db:start` again while the log shows recovery in progress.
 
 ## `pnpm check` prints `WARN secrets` or `FAIL secrets`
@@ -49,6 +50,7 @@ Errors that happened before. When a new error looks the same, apply the fix firs
 
 ## The runner `monsport-wsl` is offline and Ubuntu does not start
 
+- Status: does not apply now. CI runs on `ubuntu-latest` since 2026-11-19. The owner removed the runner `monsport-wsl` and disabled the task `WSL-KeepAlive`. Use this section only if a self-hosted runner returns (`docs/design/ke-hoach-runner-tu-host.md`).
 - Seen: 2026-11-11 and 2026-11-18. `wsl` prints `Wsl/Service/CreateInstance/E_FAIL`. CI jobs stay queued or stop.
 - Cause: drive D is full. `D:\WSL\Ubuntu\ext4.vhdx` grows with the Docker build cache and the volumes of CI postgres services.
 - Fix: do these in order.
@@ -64,5 +66,4 @@ Errors that happened before. When a new error looks the same, apply the fix firs
 
 - Seen: 2026-11-24, CI run 45394533720 on pull request #322. The failed test is `calls resyncPush when session loads and when switching users` in `apps/mobile/src/app/session.test.tsx`. The error was `expected "vi.fn()" to be called with arguments: [ 'u1' ]`. The rerun of the failed job passed. The test passes locally.
 - Likely cause: `SessionProvider` calls `resyncPush` in a `useEffect` that runs after the render that shows the user. The test checks the call right after `waitFor` sees the user id. A slow CI runner can make that check before the effect runs. The `u2` assertion has the same race.
-- Fix for now: rerun the failed job with `gh run rerun <id> --failed`. Do not skip or weaken the test. On a pull request with the label `agent-autofix`, the steward sees this flake as a red CI and spends an attempt on it. Rerun the job before the next steward run.
-- Fixed: both `resyncPush` assertions now wait inside `waitFor`. If the test fails again, look for another cause.
+- Fixed: pull request #327 makes both `resyncPush` assertions wait inside `waitFor`. If the test fails again, look for another cause. Do not skip or weaken the test.

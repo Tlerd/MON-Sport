@@ -28,9 +28,11 @@ Kết quả đúng khi các luật V1 giữ nguyên: không có hai booking trù
 | W1 | Hàng chờ và host duyệt người vào trận | UC-7 và UC-8 đổi. UC-15 mới |
 | W2 | Đặt cố định hằng tuần | UC-16 |
 | W3 | Tài khoản nhân viên của chủ sân | UC-17 |
-| W4 | Trình độ người chơi | UC-18 |
+| W4 | Trình độ người chơi | Không có use case riêng. Đổi UC-1 (đăng ký) và UC-8 (lọc phòng chờ) |
 | W5 | Điểm uy tín | UC-19 |
 | W7 | MCP cho AI đặt sân | UC-20 |
+
+Trạng thái ngày 03/12/2026: W1 đến W5 và W7 đã xong trên web (brief F-028 đến F-032, F-036 đến F-038). App mobile có W1 (F-035), W4 (F-039), W2 (F-040) và W3 (F-041). App chưa có W5.
 
 Thanh toán trong app (W6) chưa vào V2 cho tới khi bạn duyệt. Xem "Out of scope". MCP (W7) vào phạm vi ngày 16/11/2026, xem mục "W7: MCP cho AI đặt sân".
 
@@ -98,14 +100,14 @@ Người dùng đã đăng nhập, qua AI client của họ. AI hành động b�
 
 ### Cách hoạt động
 
-1. Người dùng nối AI client với MONSPORT. Cách nối hiện có là mã truy cập cá nhân (PAT, brief F-037). OAuth là bước 4 của kế hoạch.
+1. Người dùng nối AI client với MONSPORT. Có hai cách: mã truy cập cá nhân (PAT, brief F-037) và OAuth (brief F-038). Chủ sân nối claude.ai bằng OAuth ngày 19/11/2026.
 2. AI gọi công cụ: tìm đơn vị, xem giờ trống, gửi yêu cầu đặt sân, xem và hủy booking của người dùng, xem phòng chờ, mở trận, vào và rời trận (UC-20).
 3. Mỗi công cụ gọi cùng service với web và app. Công cụ không có luật riêng.
 4. Yêu cầu đặt sân qua AI ở trạng thái "Chờ xác nhận". Chủ sân vẫn xác nhận bằng tay (UC-4).
 
 ### Luật
 
-Mọi luật V1 và V2 giữ nguyên: BR-1, BR-6, BR-7, BR-9, BR-11, BR-12, BR-15, BR-20, BR-22. Luật mới: BR-58 giới hạn số lệnh công cụ của một người dùng. BR-59 giới hạn mã truy cập cá nhân. BR-59 là giả định của agent ngày 17/11/2026, chờ bạn sửa (`HUMAN_DECISIONS.md`, dòng 69; brief F-037).
+Mọi luật V1 và V2 giữ nguyên: BR-1, BR-6, BR-7, BR-9, BR-11, BR-12, BR-15, BR-20, BR-22. Luật mới: BR-58 giới hạn số lệnh công cụ của một người dùng. BR-59 giới hạn mã truy cập cá nhân. BR-59 là giả định của agent ngày 17/11/2026, chờ bạn sửa (`HUMAN_DECISIONS.md`, dòng 69; brief F-037). BR-60 giới hạn kết nối OAuth, là giả định của agent, chờ bạn sửa (dòng 71 và 72; brief F-038).
 
 ### Acceptance (mức intake)
 
@@ -114,7 +116,9 @@ Mọi luật V1 và V2 giữ nguyên: BR-1, BR-6, BR-7, BR-9, BR-11, BR-12, BR-1
 - Chủ sân, nhân viên và admin không có công cụ nào.
 - Công cụ không trả số điện thoại hay dữ liệu cá nhân của người dùng khác (BR-20).
 
-## W2 đến W5 (mô tả ngắn, chi tiết khi tới lượt)
+## W2 đến W5
+
+Các đợt này đã xong. Brief F-029 (W4), F-030 (W2), F-031 (W3) và F-032 (W5) ghi chi tiết và các quyết định đã chốt. Bảng dưới giữ hướng đi ban đầu.
 
 | Đợt | Hướng đi | Chốt trước brief |
 |---|---|---|
@@ -123,9 +127,23 @@ Mọi luật V1 và V2 giữ nguyên: BR-1, BR-6, BR-7, BR-9, BR-11, BR-12, BR-1
 | W4 | Người chơi chọn một trong ba mức khi đăng ký. Phòng chờ lọc trận theo mức | Số mức và tên mỗi mức |
 | W5 | Host chấm điểm người đã đá cùng. Điểm hiện trong yêu cầu vào trận | Luật tính điểm và vắng mặt |
 
+## Luật mới của W2 đến W5 và W7
+
+Nguồn đầy đủ là `business-rules.md`. Bảng này tóm tắt.
+
+| # | Luật |
+|---|---|
+| BR-53 | Trình độ của trận là trình độ của host. Phòng chờ lọc trận theo trình độ của host. Host chưa chọn trình độ chỉ hiện khi không lọc |
+| BR-54 | Đặt cố định tạo một booking cho mỗi tuần dưới một khóa `Court`. Buổi trùng giờ với booking active bị bỏ và báo lại. Các buổi khác vẫn được tạo. Giá mỗi buổi tính lúc đặt (BR-6) |
+| BR-55 | Nhân viên làm cho một đơn vị. Nhân viên xem và xác nhận yêu cầu, và nhập booking gọi điện. Nhân viên không hủy booking, không đánh dấu đã thu tiền, không xem doanh thu, không sửa giá. Nhân viên thấy số điện thoại khách của đơn vị đó (mở rộng BR-20) |
+| BR-56 | Host chấm mỗi người có suất trong trận, sau giờ bắt đầu và trong 7 ngày. Mỗi người một điểm mỗi trận: từ 1 đến 5 sao, hoặc Vắng mặt không có sao. Chấm lại thì sửa điểm cũ |
+| BR-57 | Điểm uy tín là trung bình số sao (một chữ số thập phân), số điểm có sao và số lần vắng. Chỉ host của trận Host duyệt thấy điểm uy tín của người xin |
+| BR-60 | Người dùng có tối đa 10 kết nối OAuth còn hiệu lực. Access token sống 1 giờ. Refresh token xoay vòng mỗi lần dùng và hết hạn sau 30 ngày không dùng. Một kết nối sống tối đa 90 ngày. Người dùng thu hồi được từng kết nối |
+
 ## Assumptions
 
 - Mọi luật V1 giữ nguyên. V2 chỉ thêm luật.
+- BR-53 đến BR-57 và BR-60 là giả định của agent, chờ bạn sửa. BR-60: 10 kết nối, access token 1 giờ, refresh 30 ngày không dùng, tối đa 90 ngày (`HUMAN_DECISIONS.md`, dòng 71 và 72).
 - Chế độ mặc định của trận là "Vào ngay". Host cũ và trận cũ không đổi hành vi.
 - Chế độ vào trận không đổi sau khi mở trận. Lý do: đổi chế độ lúc đang có người ở hàng chờ tạo thêm trạng thái.
 - Yêu cầu vào trận không giữ suất. Lý do: giữ suất cho yêu cầu chưa duyệt làm trận trông đầy khi chưa đầy.
@@ -148,7 +166,7 @@ Mọi luật V1 và V2 giữ nguyên: BR-1, BR-6, BR-7, BR-9, BR-11, BR-12, BR-1
 | Mục | Lý do |
 |---|---|
 | Thanh toán trong app (W6) | Cần ADR, nhà cung cấp và pháp lý. Bạn duyệt trước khi bắt đầu |
-| OAuth và định vị GPS của W7 | Bước 4 của kế hoạch MCP (OAuth) cần brief riêng và `rule-review`. GPS là bước 1b. PAT và `POST /api/mcp` (bước 3) đã làm theo brief F-037 |
+| Định vị GPS của W7 | Chưa làm, chưa có brief. OAuth đã xong (brief F-038) và PAT đã xong (brief F-037) |
 | Công cụ MCP cho chủ sân và admin | `HUMAN_DECISIONS.md`, dòng 27. Mặc định: không |
 | App native Android và iOS (qua store) | Như V1. App mobile là PWA |
-| App mobile cho W1 đến W5 | Làm sau khi web của từng đợt chạy ổn |
+| App mobile cho W5 (điểm uy tín) | Chưa có brief. App đã có W1 (F-035), W4 (F-039), W2 (F-040) và W3 (F-041) |

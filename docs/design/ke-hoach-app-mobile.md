@@ -1,8 +1,8 @@
 # Kế hoạch app mobile (`apps/mobile`)
 
-**Kế hoạch này chỉ có hiệu lực sau khi ADR 0006 được duyệt (Accepted) và intake đổi.** Intake hiện đưa app Android và iOS ra ngoài phạm vi, và yêu cầu web dùng tốt ở 390px (xem [ke-hoach-web.md](ke-hoach-web.md)).
+Trạng thái (03/12/2026): ADR 0006 đã Accepted ngày 23/10/2026. Các bước 1 đến 7 đã xong (brief F-019 đến F-027). Sau đó app nhận thêm tính năng V2: W1 (F-035), W4 (F-039), W2 (F-040) và W3 (F-041). App chưa có W5 (điểm uy tín, F-032), chưa có brief. Giao diện web nằm ở [web-responsive.md](web-responsive.md) và `docs/design/web-ui-v3/`.
 
-App mobile là một PWA riêng cho điện thoại, rộng từ 360px đến 430px. Quyết định nằm ở [ADR 0006](../adr/0006-app-mobile-pwa.md), đang chờ duyệt. Mọi màn theo [DESIGN.md](../../DESIGN.md). Mockup tương tác nằm ở [mockup.html](mockup.html): cuộn trong khung điện thoại để xem các thanh ẩn và hiện.
+App mobile là một PWA riêng cho điện thoại, rộng từ 360px đến 430px. Quyết định nằm ở [ADR 0006](../adr/0006-app-mobile-pwa.md) (Accepted). Mọi màn theo [DESIGN.md](../../DESIGN.md). Icon môn thể thao nằm ở `apps/mobile/src/components/SportIcon.tsx`.
 
 ## Cách dùng giống app Facebook
 
@@ -35,11 +35,13 @@ App mobile là một PWA riêng cho điện thoại, rộng từ 360px đến 43
 
 ## Thứ tự làm
 
+Các bước 1 đến 7 đã xong.
+
 1. **Duyệt ADR 0006 và sửa intake.**
 2. **Tạo `packages/client`.** Chuyển client API, Web Push và các hàm định dạng từ `apps/web` vào package này. Thêm quy tắc import vào `.dependency-cruiser.cjs`.
 3. **Khung app.** Gồm:
    - Vite, React, router.
-   - Manifest PWA và service worker ở phạm vi `/app/`.
+   - Manifest PWA ở phạm vi `/app/`. App không có service worker riêng (`apps/mobile/public` chỉ có manifest và icon). Web Push dùng `/sw.js` của web (`packages/client/src/push.ts`).
    - `TopBar`, `TabBar`, `useHideOnScroll` với test cho từng dòng của bảng cuộn trong `DESIGN.md`.
    - `Sheet`.
 4. **Đăng nhập và Đặt sân:** danh sách đơn vị, màn Đơn vị, sheet Gửi yêu cầu.

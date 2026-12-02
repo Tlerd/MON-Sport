@@ -56,5 +56,6 @@ pnpm dev:web
 ## Checks
 
 - [ ] `pnpm check` passes.
+- [ ] Each document in `docs/` that describes this change is updated (requirements, plan status, deploy, known issues, guides).
 - [ ] `PROGRESS.md` is rewritten, when the next step changed. `HUMAN_DECISIONS.md` is updated, when a decision needs the user or the user answered one.
 - [ ] Money, concurrency, or schema change: a fresh session reviewed it. Link:
