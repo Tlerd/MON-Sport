@@ -2,7 +2,7 @@
 
 Part of the skill `agent-workflow`. Paths such as `scripts/agy-run.mjs` are from the repo root.
 
-agy 1.5.20 has five ways to run more than one agent. Pick one by the shape of the task. The default is one coder and one Reviewer, by the sections "Roles" and "Reviewer rounds" of `SKILL.md`. Use a mode below only when its row fits.
+agy 1.5.20 and later has five ways to run more than one agent. Pick one by the shape of the task. The default is one coder and one Reviewer, by the sections "Roles" and "Reviewer rounds" of `SKILL.md`. Use a mode below only when its row fits.
 
 | Mode | How it works | Use it for | Do not use it for |
 |---|---|---|---|
@@ -14,9 +14,9 @@ agy 1.5.20 has five ways to run more than one agent. Pick one by the shape of th
 
 ## Rules
 
-- Run every mode through `node scripts/agy-run.mjs`, as `-p "/<mode> <task>"`.
-- Run `/boost` and `/run-workflow` with `--mode plan` and tell them to edit no file. They find and report. A coder makes the change.
-- `/boost` needs a paid plan. A run can take seconds or hours. Give it `--print-timeout 30m`.
+- A subagent is a tool call in the session (`invoke_subagent`), not a CLI run. Run `/boost` and `/run-workflow` as `node scripts/agy-run.mjs --mode plan -p "/<mode> <task>"`. Run `/swarm` with the command in `references/swarm.md` only.
+- Tell `/boost` and `/run-workflow` to edit no file. They find and report. A coder makes the change.
+- `/boost` needs a paid plan. A run can take seconds or hours. Give it `--print-timeout 30m`. For a step on money, concurrency, the schema, or personal data, add `--strong-only`, as for the plan of that step.
 - `/boost` output is a finding, not a review. It never replaces the Reviewer round or the `rule-review` skill.
 - `/run-workflow`: give the file list and the JSON fields in the task, and ask for model `flash` for a simple count or extraction. A failed item cancels the other items: run again for the missing files.
 - `/teamwork` blocks on its interview and stores state in `~/teamwork_projects/`. The brief, step, and pull request flow of `SKILL.md` already does its job. Do not start it.
