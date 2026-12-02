@@ -3,7 +3,7 @@
 export const LABEL = 'agent-autofix';
 export const MARKER = '<!-- agent-autofix';
 export const MAX_ATTEMPTS = 2;
-export const COMMAND_MODELS = ['hydrogen', 'argon', 'neon', 'carbon'];
+export const COMMAND_MODELS = ['hydrogen', 'neon', 'carbon'];
 
 export const FAILED = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR']);
 export const PASSED = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL']);

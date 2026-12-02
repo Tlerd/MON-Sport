@@ -1,7 +1,7 @@
 // Runs Antigravity (`agy`) with model fallback: `node scripts/agy-run.mjs [--strong-only] <agy args>`.
 // Claude Code (Opus) plans and gives the last review before a merge; an agent merges with scripts/merge.mjs.
-// agy codes on MODELS (Hydrogen first, then Argon) and reviews on STRONG (Neon, then Opus, then Argon).
-// It runs each model at the effort in its name (`-medium` or `-high`). When a model is out of quota, the same run
+// agy codes on MODELS (Hydrogen first, then the Claude models) and reviews on STRONG (Neon, then Opus).
+// The Gemini models share one quota, so a Gemini fallback after Hydrogen or Neon would fail the same way.// It runs each model at the effort in its name (`-medium` or `-high`). When a model is out of quota, the same run
 // starts again on the next model of the list. Any other result, pass or fail, ends the run.
 // `--strong-only` keeps a Reviewer run on STRONG: it fails rather than review on a weaker one.
 // AGY_MODELS and AGY_REVIEW_MODELS (comma-separated) replace MODELS and STRONG.
@@ -19,8 +19,8 @@ import { pathToFileURL } from 'node:url';
 const parseList = (raw) => raw.split(',').map((model) => model.trim()).filter(Boolean);
 
 export const DEFAULT_MODELS =
-  'gemini-4-hydrogen-high,gemini-4-argon-high,claude-sonnet-5-5-medium,claude-opus-5-5-high,claude-sonnet-5-5-high';
-export const DEFAULT_REVIEW_MODELS = 'gemini-4-neon-high,claude-opus-5-5-high,gemini-4-argon-high';
+  'gemini-4-hydrogen-high,claude-sonnet-5-5-medium,claude-opus-5-5-high,claude-sonnet-5-5-high';
+export const DEFAULT_REVIEW_MODELS = 'gemini-4-neon-high,claude-opus-5-5-high';
 
 export function resolveModels(env = process.env) {
   return {

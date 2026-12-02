@@ -14,7 +14,7 @@
 //   runs `pnpm check`, pushes without force, and posts changed files plus an undo command.
 //
 // Dry run (reads GitHub, changes nothing): node scripts/ci-autofix.mjs --dry-run
-// Settings: AUTOFIX_AGENT (default agy), AUTOFIX_MODEL (default gemini-4-argon-medium),
+// Settings: AUTOFIX_AGENT (default agy), AUTOFIX_MODEL (default gemini-4-hydrogen-medium),
 // AUTOFIX_AUTHORS (comma list, default the gh user), AUTOFIX_TIMEOUT_MINUTES (default 40).
 
 import { spawnSync } from 'node:child_process';
@@ -189,7 +189,7 @@ export function buildPrompt(pr, sha, task, extra) {
 
 function runAgent(pr, dir, promptText, model) {
   const agent = process.env.AUTOFIX_AGENT ?? 'agy';
-  const targetModel = model ?? process.env.AUTOFIX_MODEL ?? 'gemini-4-argon-medium';
+  const targetModel = model ?? process.env.AUTOFIX_MODEL ?? 'gemini-4-hydrogen-medium';
   const minutes = Number(process.env.AUTOFIX_TIMEOUT_MINUTES ?? 40);
   log(`#${pr.number}: ${agent} --model ${targetModel} starts in ${dir}`);
   rmSync(emptyConfigDir(dir), { recursive: true, force: true }); // an earlier attempt may have written config here

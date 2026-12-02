@@ -100,7 +100,8 @@ test('AC-3: parseCommand recognizes stop variants and nextTask returns stop with
 });
 
 test('AC-4: parseCommand and pendingCommand handle run instructions, non-commands, unauthorized authors, handled markers, and ordering', () => {
-  expect(COMMAND_MODELS).toEqual(['hydrogen', 'argon', 'neon', 'carbon']);
+  expect(COMMAND_MODELS).toEqual(['hydrogen', 'neon', 'carbon']);
+  expect(parseCommand('argon: x')).toBeNull();
   expect(parseCommand('hydrogen: fix the typo in X')).toEqual({
     kind: 'run',
     text: 'fix the typo in X',
@@ -116,10 +117,10 @@ test('AC-4: parseCommand and pendingCommand handle run instructions, non-command
     text: 'review this',
     model: 'gemini-4-neon-high',
   });
-  expect(parseCommand('gemini-4-argon-medium: x')).toEqual({
+  expect(parseCommand('gemini-4-hydrogen-medium: x')).toEqual({
     kind: 'run',
     text: 'x',
-    model: 'gemini-4-argon-medium',
+    model: 'gemini-4-hydrogen-medium',
   });
   expect(parseCommand('@agy fix x')).toBeNull();
   expect(parseCommand('please carbon: x')).toBeNull();
@@ -135,7 +136,7 @@ test('AC-4: parseCommand and pendingCommand handle run instructions, non-command
   const handledStop = comment('c-stop-done', 'carbon: stop', { createdAt: '2026-01-01T00:00:30Z' });
   const markerRun = comment('m1', `${MARKER} cmd=c-done -->\nDone.`);
   const markerStop = comment('m2', `${MARKER}:stop cmd=c-stop-done -->\nStopped.`);
-  const newerRun = comment('c-new', 'argon: second task', { createdAt: '2026-01-01T00:03:00Z' });
+  const newerRun = comment('c-new', 'neon: second task', { createdAt: '2026-01-01T00:03:00Z' });
   const olderRun = comment('c-old', 'hydrogen: first task', { createdAt: '2026-01-01T00:02:00Z' });
 
   const comments = [intruder, handledRun, handledStop, markerRun, markerStop, newerRun, olderRun];
@@ -272,12 +273,12 @@ test('AC-3: pendingCommand ignores commands at or before the latest trusted stop
   const m3 = comment('m3', `${MARKER}:stop cmd=c3 -->`, { createdAt: '2026-01-01T00:05:00Z' });
   expect(pendingCommand([c2, c3, m3], AUTHORS)).toBeNull();
 
-  const c4 = comment('c4', 'argon: after stop', { createdAt: '2026-01-01T00:06:00Z' });
+  const c4 = comment('c4', 'neon: after stop', { createdAt: '2026-01-01T00:06:00Z' });
   expect(pendingCommand([c1, c2, m2, c3, m3, c4], AUTHORS)).toEqual({
     id: 'c4',
     kind: 'run',
     text: 'after stop',
-    model: 'gemini-4-argon-high',
+    model: 'gemini-4-neon-high',
   });
 
   const untrustedStop = comment('u-stop', `${MARKER}:stop cmd=c2 -->`, {

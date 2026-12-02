@@ -17,13 +17,18 @@ import {
 } from '../scripts/agy-run.mjs';
 
 describe('agy-run: an agy model that runs out of quota hands over to the next one', () => {
-  it('the first model is Hydrogen, before Argon, and every model carries its effort', () => {
+  it('the first model is Hydrogen, then the Claude pool, and every model carries its effort', () => {
     const { models } = resolveModels({});
     expect(models.length).toBeGreaterThan(1);
     expect(models[0]).toBe('gemini-4-hydrogen-high');
-    expect(models).toContain('gemini-4-argon-high');
-    expect(models.indexOf('gemini-4-hydrogen-high')).toBeLessThan(models.indexOf('gemini-4-argon-high'));
+    expect(models[1]).toMatch(/^claude-/);
     for (const model of models) expect(model).toMatch(/-(medium|high)$/);
+  });
+
+  it('no default list holds Argon, which the Google AI Pro plan does not offer (2026-12-03)', () => {
+    const { models, strong } = resolveModels({});
+    expect([...models, ...strong].some((model) => model.includes('argon'))).toBe(false);
+    expect(strong).toEqual(['gemini-4-neon-high', 'claude-opus-5-5-high']);
   });
 
   it('drops the model and effort of the caller, and sets the effort of the model', () => {
@@ -115,12 +120,12 @@ describe('agy-run: an agy model that runs out of quota hands over to the next on
     expect(DEFAULT_REVIEW_MODELS).toContain('gemini-4-neon-high');
     expect(
       resolveModels({
-        AGY_MODELS: 'gemini-4-argon-high, gemini-4-hydrogen-high',
-        AGY_REVIEW_MODELS: 'claude-opus-5-5-high, gemini-4-argon-high',
+        AGY_MODELS: 'gemini-4-carbon-high, gemini-4-hydrogen-high',
+        AGY_REVIEW_MODELS: 'claude-opus-5-5-high, gemini-4-carbon-high',
       }),
     ).toEqual({
-      models: ['gemini-4-argon-high', 'gemini-4-hydrogen-high'],
-      strong: ['claude-opus-5-5-high', 'gemini-4-argon-high'],
+      models: ['gemini-4-carbon-high', 'gemini-4-hydrogen-high'],
+      strong: ['claude-opus-5-5-high', 'gemini-4-carbon-high'],
     });
   });
 
@@ -146,8 +151,8 @@ describe('agy-run: an agy model that runs out of quota hands over to the next on
     const lists = activeLists(resolveModels({}), 'weekly usage 95%');
     expect(lists.models.length).toBeGreaterThan(0);
     expect(lists.models.every((model) => !/^claude-/.test(model))).toBe(true);
-    expect(lists.models).toEqual(['gemini-4-hydrogen-high', 'gemini-4-argon-high']);
-    expect(lists.strong).toEqual(['gemini-4-neon-high', 'gemini-4-argon-high']);
+    expect(lists.models).toEqual(['gemini-4-hydrogen-high']);
+    expect(lists.strong).toEqual(['gemini-4-neon-high']);
     expect(activeLists(resolveModels({}), null), 'below the line every model stays').toEqual(resolveModels({}));
   });
 
@@ -161,7 +166,7 @@ describe('agy-run: an agy model that runs out of quota hands over to the next on
       },
       activeLists(resolveModels({}), 'weekly usage 99%'),
     );
-    expect(tried).toEqual(['gemini-4-neon-high', 'gemini-4-argon-high']);
+    expect(tried).toEqual(['gemini-4-neon-high']);
     expect(result.status).toBe(OUT_OF_QUOTA);
   });
 
