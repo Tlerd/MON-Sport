@@ -14,7 +14,7 @@ Rate a finding high or medium when the change can cause one of these:
 - A date or a time uses the time zone of the machine. The database stores UTC. Opening hours and slots use `Asia/Ho_Chi_Minh` through `packages/shared/src/booking-time.ts` (BR-27).
 - Auth fails: a missing role check, a session that stays valid after an admin unlock (BR-32), or a broken login limit (BR-30) or password rule (BR-31).
 - The pull request changes a path that its brief or its description does not list.
-- A brief or a business rule decides a rule from law, tax, money, personal data, or a security control, with no cited source from a department (`agent-workflow`, section "Domain departments"). Rate it medium.
+- A brief or a business rule decides a rule from law, tax, money, personal data, or a security control, with no cited source from a department (`agent-workflow`, section "Domain departments"), or with a search redirect link as its source. Rate it medium. Rate it high when the pull request ships a part that a department marked `BLOCK_SHIP` and `HUMAN_DECISIONS.md` holds no answer from the owner.
 - A change to `.gitleaks.toml` hides a real secret. `harness/gitleaks-config.test.mjs` checks the form: one exact value, a reason, named rules. You check the value: find where it occurs, and confirm that it is public test data (a published sample or a fake), not a credential that works anywhere. Rate an allowed real secret high.
 - The change adds a code comment, an `any`, a cast that hides a type, an empty catch, a catch that only rethrows, or a copy of a helper that the section "Code" of `AGENTS.md` names.
 

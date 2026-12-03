@@ -21,14 +21,15 @@ Specialist subagents read their skill in `.agents/skills/` first. `db-engineer` 
 
 ## Domain departments
 
-When a brief or plan decides a rule from law, tax, money, personal data, or a security control, the Planner first asks the matching user-level department: `dept-legal`, `dept-tax-accounting`, or `dept-security-privacy` (a Claude Code subagent, or an agy skill of the same name). The source, the install script, and the saved answers (`memos/`) are in `D:\AI-Departments` (`README.md`).
+When a brief or plan decides a rule from law, tax, money, personal data, or a security control, the Planner first asks the matching user-level department: `dept-legal`, `dept-tax-accounting`, or `dept-security-privacy`. Use the Claude Code subagent. The agy skill of the same name is the fallback. The source, the scripts, and the saved answers (`memos/`) are in `D:\AI-Departments` (`README.md`).
 
-- Read `memos/` first. Ask again only when no memo fits or its `recheck_after` date has passed.
-- Send a fact sheet from the intake (legal form of the operator, users' country, data location, money flow, personal data, public features) and at most 5 questions. A department reads no repo file and never edits.
-- Run `node D:\AI-Departments\verify-quotes.mjs <answer>`. Drop a requirement whose quote is `NOT FOUND`.
-- Put each YES or NO verdict, with its article and URL, in the brief's "Research" table and the `Source` column of the business rule. Only DEPENDS and UNSETTLED points go to "Assumptions", with the department's safe default.
-- `BLOCK_SHIP` stops the step: add a row to `HUMAN_DECISIONS.md` and go on with other work. Each "Human sign-off" point also gets a row.
-- When no department is installed (CI, a cloud agent), write "no department source" in the row. The Reviewer rates that medium (`REVIEW.md`).
+1. Run `node D:\AI-Departments\install.mjs --check` and `node D:\AI-Departments\stale.mjs`. Reuse a memo only when its question and every `facts_*` line match, and it is not due.
+2. Otherwise send a fact sheet from the intake (legal form of the operator, users' country, data location, money flow, personal data, public features) and at most 5 questions. A department reads no repo file and never edits.
+3. Save the answer to a file and run `node D:\AI-Departments\verify-quotes.mjs <file>`. Drop each requirement marked `NOT FOUND`, `DEAD URL`, `REDIRECT`, `BLOCKED`, or `NO CITATION`. A requirement marked `UNREADABLE` counts as UNSETTLED until you open the page.
+4. Write one memo for each checked question in `D:\AI-Departments\memos\` (`memos/README.md`), and commit it in that repo.
+5. Put each YES or NO verdict, with its article, quote, and URL, in the brief's "Research" table and the `Source` column of the business rule. DEPENDS and UNSETTLED points go to "Assumptions", with the department's safe default.
+6. `BLOCK_SHIP` stops the blocked part: add a row to `HUMAN_DECISIONS.md`, and build the other parts. `SHIP_WITH_DEFAULT`, whatever the verdict, and each "Human sign-off" point also get a row, with the safe default as the agents' default.
+7. When the subagent is out of quota, run it again with `model: sonnet`. When no department can run (CI, a cloud agent, no quota), write "no department source" in the row and add "re-ask <department>: <question>" to `PROGRESS.md`. The Reviewer rates a missing source medium (`REVIEW.md`).
 
 ## Swarm step (agy Hydrogen)
 
