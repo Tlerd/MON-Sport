@@ -2,6 +2,7 @@ import { PRIVACY_NOTICE } from '@monsport/shared';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthPanel } from './AuthPanel.tsx';
+import { RegisterForm } from './RegisterForm.tsx';
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
@@ -150,5 +151,35 @@ describe('AuthPanel', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tạo tài khoản' }));
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Đăng nhập' }));
+  });
+
+  it('AC-10: consent area shows Chính sách bảo mật and Quy chế hoạt động links outside the checkbox label without toggling it', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ google: false }),
+      }),
+    );
+    render(<RegisterForm onLogin={() => undefined} />);
+
+    const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
+    const label = checkbox.closest('label');
+    expect(label).toBeTruthy();
+    expect(checkbox.checked).toBe(false);
+
+    for (const [title, path] of [
+      ['Chính sách bảo mật', '/chinh-sach-bao-mat'],
+      ['Quy chế hoạt động', '/quy-che'],
+    ] as const) {
+      const link = screen.getByRole('link', { name: title });
+      expect(link.getAttribute('href')).toBe(path);
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(label!.contains(link)).toBe(false);
+      fireEvent.click(link);
+      expect(checkbox.checked).toBe(false);
+    }
   });
 });

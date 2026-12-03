@@ -293,6 +293,10 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - HomePage.tsx: HomePageProps, HomePage
 - useHomeData.ts: useHomeData
 
+## apps/web/src/features/legal/
+- LegalFooter.tsx: LegalFooter
+- LegalPage.tsx: LegalPageProps, LegalPage
+
 ## apps/web/src/features/matches/
 - JoinedMatches.tsx: JoinedMatches
 - Lobby.tsx: LobbyProps, Lobby

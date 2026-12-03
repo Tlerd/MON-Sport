@@ -1,8 +1,10 @@
+import { LEGAL_DOCS } from '@monsport/shared';
 import type { ReactNode } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { ComingSoonPage } from '../components/ComingSoon.tsx';
 import { AdminPanel } from '../features/admin/AdminPanel.tsx';
 import { FinancialDashboard } from '../features/finance/FinancialDashboard.tsx';
+import { LegalPage } from '../features/legal/LegalPage.tsx';
 import {
   AuthPage,
   BookPage,
@@ -138,6 +140,18 @@ export const routes: RouteObject[] = [
       {
         path: '/ket-noi-ai/cho-phep',
         element: <ConsentPage />,
+      },
+      {
+        path: LEGAL_DOCS.QUY_CHE.path,
+        element: <LegalPage doc={LEGAL_DOCS.QUY_CHE} />,
+      },
+      {
+        path: LEGAL_DOCS.BAO_MAT.path,
+        element: <LegalPage doc={LEGAL_DOCS.BAO_MAT} />,
+      },
+      {
+        path: LEGAL_DOCS.LIEN_HE.path,
+        element: <LegalPage doc={LEGAL_DOCS.LIEN_HE} />,
       },
       {
         path: '/dang-nhap',

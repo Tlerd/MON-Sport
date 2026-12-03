@@ -1061,4 +1061,21 @@ form textarea:focus { outline: 2px solid var(--ink); border-color: var(--ink); }
 @media (max-width: 719px) {
   .mc-b .meta { white-space: normal; overflow: visible; text-overflow: clip; }
   .mc-b .meta span { overflow-wrap: anywhere; }
+  .site-foot { padding: 14px; }
+  .site-foot a { min-height: 44px; }
 }
+
+.shell { min-height: 100vh; display: flex; flex-direction: column; }
+.shell > .player-main, .shell > .dash { flex: 1; }
+.site-foot { border-top: 1px solid var(--line); background: var(--surface); padding: 16px 24px; }
+.site-foot nav { max-width: 1220px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; font-size: 13px; color: var(--ink2); }
+.site-foot a { display: inline-flex; align-items: center; min-height: 32px; }
+.site-foot a:hover, .site-foot a.active { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.legal-page .tag { margin-bottom: 10px; }
+.legal-doc { display: grid; gap: 20px; }
+.legal-section { display: grid; gap: 8px; }
+.legal-section + .legal-section { padding-top: 18px; border-top: 1px solid var(--line2); }
+.legal-section h2 { font-size: 17px; font-weight: 700; color: var(--ink); }
+.legal-section p { color: var(--ink2); line-height: 1.65; overflow-wrap: anywhere; }
+.consent-block { display: grid; gap: 6px; }
+.consent-links { font-size: 12.5px; color: var(--ink2); line-height: 1.45; }

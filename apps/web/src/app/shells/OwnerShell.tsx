@@ -3,6 +3,7 @@ import { Calendar, Inbox, LayoutDashboard, Store, TrendingUp } from 'lucide-reac
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { Avatar } from '../../components/Avatar.tsx';
+import { LegalFooter } from '../../features/legal/LegalFooter.tsx';
 import { useSession } from '../session.tsx';
 import { navClass, TopBar } from './TopBar.tsx';
 import { useDrawerFocus } from './useDrawerFocus.ts';
@@ -37,7 +38,7 @@ export function OwnerShell() {
   }, [drawerOpen]);
 
   return (
-    <div data-role={user?.role}>
+    <div className="shell" data-role={user?.role}>
       <TopBar
         homeTo={user?.role === 'STAFF' ? '/chu-san/lich' : '/chu-san/tong-quan'}
         hasSidebar
@@ -100,6 +101,7 @@ export function OwnerShell() {
           <Outlet />
         </main>
       </div>
+      <LegalFooter />
     </div>
   );
 }
