@@ -25,7 +25,7 @@ This file holds what git and the tests cannot show. Rewrite it in place when the
 
 ## Next step for agents
 
-0. F-043 steps 1 to 3 merged (web pages live). Step 4 (app pages) waits until the web pages run stable live (`docs/design/ke-hoach-v2.md`, web first). Next: brief F-044 (versioned consent evidence) per `docs/phap-ly/kiem-tra-ra-mat.md`.
+0. F-043 steps 1 to 3 merged (web pages live). Step 4 (app pages) waits until the web pages run stable live (`docs/design/ke-hoach-v2.md`, web first). Next: F-044 step 1 (consent version API), per `docs/briefs/F-044-bang-chung-dong-y-theo-phien-ban.md`.
 
 1. App port of W2 to W5 is done: F-039, F-040, F-041, and F-042 (reputation). Next app work comes from the open lows below or from the owner.
 2. Open lows: deferred mobile lows F-022 D-8, F-023 D-1 (waits for question 2), F-025 D-8, F-026 D-6 to D-8; dedicated `MatchPlayer.requestedAt` schema slice for the PR #315 round-2 cross-week `ACTIVE` (week 1) -> `LEFT` (week 2) -> `PENDING` (week 2) active-user edge case; F-042 lows of PR #341: reset `rateMatchId` in `MyScreen.tsx` when the user changes, and add `RatingSheet.test.tsx` cases for a preloaded no-show, a failed GET, and "Lưu" disabled at start.
