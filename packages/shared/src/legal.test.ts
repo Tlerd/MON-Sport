@@ -154,7 +154,7 @@ describe('legal documents, brief F-043', () => {
     for (const phrase of [
       'Chủ sân và nhân viên đơn vị thấy tên và số điện thoại của khách đặt sân',
       'ngay khi bạn gửi yêu cầu xin vào trận, host thấy tên, số điện thoại và điểm uy tín của bạn',
-      'người ghép trận khác chỉ thấy tên của bạn, không thấy số điện thoại',
+      'người dùng đã đăng nhập xem chi tiết trận thấy tên của bạn, không thấy số điện thoại',
       'Admin của MONSPORT thấy tên, số điện thoại và vai trò',
     ]) {
       expect(access).toContain(phrase);

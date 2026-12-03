@@ -22,7 +22,7 @@ export const BAO_MAT: LegalDoc = {
       heading: 'Mục đích và phạm vi thu thập',
       paragraphs: [
         'Mục này công bố theo Điều 5 Nghị định 248/2026/NĐ-CP và Điều 9 Luật 91/2025/QH15.',
-        'MONSPORT chỉ thu thập dữ liệu cá nhân cơ bản gồm tên, số điện thoại, vai trò, trình độ (khi đăng ký trên web), lịch sử đặt sân, lịch sử trận và điểm đánh giá sau trận của bạn; không thu thập dữ liệu nhạy cảm như số giấy tờ tùy thân, thẻ thanh toán hay vị trí GPS.',
+        'MONSPORT chỉ thu thập dữ liệu cá nhân cơ bản gồm tên, số điện thoại, vai trò, trình độ, lịch sử đặt sân, lịch sử trận và điểm đánh giá sau trận của bạn; không thu thập dữ liệu nhạy cảm như số giấy tờ tùy thân, thẻ thanh toán hay vị trí GPS.',
         'Khi chủ sân hoặc nhân viên đơn vị nhập booking đặt qua điện thoại, hệ thống lưu tên và số điện thoại khách đặt do họ nhập mà không qua bước khách tự đồng ý trên ứng dụng.',
         'Hệ thống lưu thời điểm đồng ý khi người chơi tự đăng ký hoặc khi chủ sân đánh dấu đã có sự đồng ý lúc tạo tài khoản nhân viên; tài khoản chủ sân do admin tạo không có bản ghi đồng ý.',
         'Mật khẩu chỉ lưu dưới dạng bản băm argon2; mã OTP, mã truy cập MCP và token OAuth chỉ lưu bản băm; bản băm số điện thoại và địa chỉ IP được lưu tạm để giới hạn tần suất đăng nhập và xin mã OTP.',
@@ -61,7 +61,7 @@ export const BAO_MAT: LegalDoc = {
         'Chủ sân cũng thấy tên và số điện thoại của nhân viên thuộc đơn vị mình.',
         'Mọi người, kể cả người chưa đăng nhập, thấy tên và trình độ của host trong phòng chờ.',
         'Với trận "Host duyệt", ngay khi bạn gửi yêu cầu xin vào trận, host thấy tên, số điện thoại và điểm uy tín của bạn trong danh sách yêu cầu, kể cả khi yêu cầu bị từ chối.',
-        'Khi bạn tham gia trận, host thấy tên và số điện thoại của bạn; người ghép trận khác chỉ thấy tên của bạn, không thấy số điện thoại.',
+        'Khi bạn tham gia trận, host thấy tên và số điện thoại của bạn; người dùng đã đăng nhập xem chi tiết trận thấy tên của bạn, không thấy số điện thoại.',
         'Host chấm điểm người chơi sau trận, và chỉ host của trận đó xem được danh sách điểm chấm của trận.',
         'Admin của MONSPORT thấy tên, số điện thoại và vai trò của các tài khoản để quản lý tài khoản và đơn vị.',
         'Nhà cung cấp kỹ thuật gồm Google Cloud, Google, dịch vụ Web Push, nhà cung cấp SMS và AI client do bạn kết nối qua MCP.',

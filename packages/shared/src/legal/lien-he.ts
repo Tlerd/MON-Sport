@@ -25,7 +25,7 @@ export const LIEN_HE: LegalDoc = {
         'Bước 1: Người dùng gửi mô tả sự việc, mã booking và thông tin liên quan qua đầu mối liên hệ khi kênh mở.',
         'Bước 2: MONSPORT xác nhận đã nhận và gửi phản hồi đầu trong 2 ngày làm việc.',
         'Bước 3: MONSPORT kiểm tra dữ liệu hệ thống, trao đổi với chủ sân hoặc bên liên quan và thương lượng.',
-        'Công cụ hỗ trợ gồm đối chiếu dữ liệu booking, lịch sử trận và nhật ký thao tác trên hệ thống, liên hệ các bên liên quan qua thông tin đăng ký, và khóa tài khoản vi phạm khi cần.',
+        'Công cụ hỗ trợ gồm đối chiếu dữ liệu booking và lịch sử trận, liên hệ các bên liên quan qua thông tin đăng ký, và khóa tài khoản vi phạm khi cần.',
         'Bước 4: MONSPORT thông báo kết quả giải quyết cho người dùng theo đúng thời hạn từng loại vấn đề.',
       ] as const,
     },
