@@ -296,7 +296,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - JoinedMatches.tsx: JoinedMatches
 - Lobby.tsx: LobbyProps, Lobby
 - LobbyFilters.tsx: LobbyFilters
-- MatchDetailPanel.tsx: formatReputation, MatchDetailPanel
+- MatchDetailPanel.tsx: MatchDetailPanel
 - useLobbyMatches.ts: useLobbyMatches
 - useMatchActions.ts: useMatchActions
 - useMatchDetail.ts: LiveMatchDetailState, useMatchDetail
@@ -356,6 +356,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - owner-revenue.ts: PeriodHeadingView, shiftPeriodDate, periodHeading, unpaidInPeriod, percent, periodRange
 - owner-schedule.ts: ownerStartableMinutes, ownerDurationsAt, bookingsOfDay, formatRecurringNotice
 - push.ts: PushPermissionError, pushSupported, getPublicKey, urlBase64ToUint8Array, isPushOn, enablePush, …
+- rating.ts: formatReputation, canRateBooking
 
 ## packages/client/
 - vitest.config.ts
