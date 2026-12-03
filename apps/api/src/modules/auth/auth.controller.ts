@@ -93,10 +93,13 @@ export class AuthController {
   @Roles('OWNER', 'USER', 'STAFF')
   async consent(@Body() body: unknown, @Req() req: AuthedRequest): Promise<SessionUser> {
     if (!ConsentInput.safeParse(body).success) throw new BadRequestException(Messages.consent);
-    const user = await this.prisma.user.update({
-      where: { id: req.user.id },
+    const active = { id: req.user.id, lockedAt: null, deletedAt: null };
+    await this.prisma.user.updateMany({
+      where: { ...active, OR: [{ consentVersion: null }, { consentVersion: { not: LEGAL_DOCS_VERSION } }] },
       data: { consentAt: this.clock.now(), consentVersion: LEGAL_DOCS_VERSION },
     });
+    const user = await this.prisma.user.findUnique({ where: active });
+    if (!user) throw new UnauthorizedException('Bạn cần đăng nhập');
     return toSessionUser(user);
   }
 

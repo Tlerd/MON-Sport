@@ -1999,4 +1999,26 @@ describe('brief F-044', () => {
     expect(stored.consentAt).toEqual(now);
     expect(stored.consentVersion).toBe(LEGAL_DOCS_VERSION);
   });
+
+  it('AC-4: Google verify returns consentRequired false for a user who agreed to LEGAL_DOCS_VERSION', async () => {
+    const chi = await db.user.create({
+      data: { name: 'Chi', phone: '0901234568', googleSub: 'g-chi', consentAt: now, consentVersion: LEGAL_DOCS_VERSION },
+    });
+    const verifyCookie = issueSignedJson(GOOGLE_VERIFY_COOKIE, {
+      typ: 'google_verify',
+      userId: chi.id,
+      sub: 'g-chi',
+      exp: now.getTime() + 10 * 60_000,
+    });
+    await otpService.issue('0901234568', 'google_verify');
+    const [, code] = vi.mocked(fakeOtpSender.send).mock.calls[0];
+
+    const res = await http()
+      .post('/api/auth/google/verify')
+      .set('Cookie', `google_verify=${verifyCookie}`)
+      .send({ code })
+      .expect(200);
+
+    expect(res.body).toEqual({ id: chi.id, name: 'Chi', role: 'USER', consentRequired: false });
+  });
 });

@@ -91,6 +91,17 @@ describe('brief F-044: consent with a document version', () => {
     }
   });
 
+  it('AC-5: a repeat call for the current version keeps the first consentAt', async () => {
+    now = LATER;
+    await consent('An', { consent: true }).expect(200);
+    now = new Date('2026-12-03T11:00:00+07:00');
+    const res = await consent('An', { consent: true }).expect(200);
+    expect(res.body.consentRequired).toBe(false);
+    const stored = await db.user.findUniqueOrThrow({ where: { id: ids.An } });
+    expect(stored.consentAt).toEqual(LATER);
+    expect(stored.consentVersion).toBe(LEGAL_DOCS_VERSION);
+  });
+
   it('AC-6: a body without consent true gets 400 with Messages.consent and leaves the database unchanged', async () => {
     now = LATER;
     for (const body of [undefined, {}, { consent: false }, { consent: 'true' }]) {
