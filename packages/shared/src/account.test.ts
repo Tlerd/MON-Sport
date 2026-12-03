@@ -16,6 +16,7 @@ import {
   VenueInput,
   VenueUpdate,
 } from './account.ts';
+import { OPERATOR_INFO } from './legal/operator.ts';
 
 const lan = { name: '  Lan ', phone: '0901112233', password: 'san-cau-long-2026', consent: true };
 const venue = { ownerId: '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', name: 'Cầu lông C', address: '12 Lê Lợi', phone: '0912345680', opensAt: 360, closesAt: 1380 };
@@ -197,7 +198,28 @@ describe('staff contract, brief F-031', () => {
   });
 });
 
+describe('privacy notice, brief F-043', () => {
+  it('AC-14 (F-043): PRIVACY_NOTICE keeps 5 paragraphs and names the data controller from OPERATOR_INFO', () => {
+    expect(PRIVACY_NOTICE.split('\n')).toHaveLength(5);
+    expect(PRIVACY_NOTICE).toContain(`Bên kiểm soát dữ liệu: ${OPERATOR_INFO.name}.`);
+  });
+
+  it('AC-14 (F-043): PRIVACY_NOTICE drops the delete-account and contact-admin promises', () => {
+    expect(PRIVACY_NOTICE).not.toContain('Khi bạn xóa tài khoản');
+    expect(PRIVACY_NOTICE).not.toContain('Hãy liên hệ admin của MONSPORT');
+  });
+
+  it('AC-14 (F-043): last paragraph points to the contact page by name with the 2 working day mark', () => {
+    const last = PRIVACY_NOTICE.split('\n').at(-1) ?? '';
+    expect(last).toContain('Liên hệ và khiếu nại');
+    expect(last).toContain('2 ngày làm việc');
+    expect(last).not.toContain('/lien-he');
+    expect(last).toContain('chưa mở');
+  });
+});
+
 describe('player rating privacy, brief F-032', () => {
+
   it('AC-7: PRIVACY_NOTICE states host rates players and host sees reputation in approval matches', () => {
     expect(PRIVACY_NOTICE).toContain('Host chấm điểm người chơi sau trận.');
     expect(PRIVACY_NOTICE).toContain('Host của trận "Host duyệt" thấy điểm uy tín của người xin.');

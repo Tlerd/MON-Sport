@@ -96,13 +96,14 @@ Không có route API mới. Không đổi schema.
 
 ## Steps
 
-One pull request for each row. Each pull request passes the check command on its own. `PRIVACY_NOTICE` đổi ở bước 3, khi cả web và app đã có trang "Liên hệ và khiếu nại".
+One pull request for each row. Each pull request passes the check command on its own. `PRIVACY_NOTICE` đổi ở bước 3, khi web đã có trang "Liên hệ và khiếu nại". App nhận ba trang ở bước 4, sau khi web chạy ổn.
 
 | # | Branch | Paths | Tests |
 |---|---|---|---|
 | 1 | `feat/f043-1-legal-content` | `packages/shared/src/legal/`, `packages/shared/src/legal.test.ts`, `packages/shared/src/index.ts`, `docs/briefs/F-043-trang-phap-ly-cong-khai.md`, `HUMAN_DECISIONS.md` (thêm 3 câu hỏi mở theo số tiếp theo), `PROGRESS.md`, `@map.md` | AC-1 đến AC-7 |
 | 2 | `feat/f043-2-web-legal-pages` | `apps/web/src/features/legal/`, `apps/web/src/app/router.tsx`, `apps/web/src/app/shells/PlayerShell.tsx`, `apps/web/src/app/shells/OwnerShell.tsx`, `apps/web/src/app/styles.css`, `apps/web/src/features/auth/RegisterForm.tsx`, `apps/web/src/features/auth/GoogleComplete.tsx`, các test cạnh chúng, `PROGRESS.md`, `@map.md` | AC-8 đến AC-10 |
-| 3 | `feat/f043-3-mobile-legal-pages` | `apps/mobile/src/features/legal/`, `apps/mobile/src/app/router.tsx`, `apps/mobile/src/app/App.tsx`, `apps/mobile/src/features/venues/VenueListScreen.tsx`, `apps/mobile/src/features/auth/ToiScreen.tsx`, `apps/mobile/src/features/auth/RegisterSheet.tsx`, `packages/shared/src/account.ts`, `packages/shared/src/account.test.ts`, các test cạnh chúng, `PROGRESS.md`, `COMPLETED.md`, `docs/phap-ly/kiem-tra-ra-mat.md`, `@map.md` | AC-11 đến AC-14 |
+| 3 | `feat/f043-3-privacy-notice` | `packages/shared/src/account.ts`, `packages/shared/src/account.test.ts`, `apps/web/src/features/auth/` (chỉ test nếu chữ thông báo đổi), `docs/briefs/F-043-trang-phap-ly-cong-khai.md`, `PROGRESS.md`, `COMPLETED.md`, `docs/phap-ly/kiem-tra-ra-mat.md`, `@map.md` | AC-14 |
+| 4 | `feat/f043-4-mobile-legal-pages`. Chờ web ổn: bước này chỉ bắt đầu khi trang web của bước 2 đã chạy ổn trên live (`docs/design/ke-hoach-v2.md`, "Làm web trước") | `apps/mobile/src/features/legal/`, `apps/mobile/src/app/router.tsx`, `apps/mobile/src/app/App.tsx`, `apps/mobile/src/features/venues/VenueListScreen.tsx`, `apps/mobile/src/features/auth/ToiScreen.tsx`, `apps/mobile/src/features/auth/RegisterSheet.tsx`, các test cạnh chúng, `PROGRESS.md`, `COMPLETED.md`, `@map.md` | AC-11 đến AC-13 |
 
 ## Edit boundaries
 
