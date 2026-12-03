@@ -2,8 +2,6 @@ import type { INestApplication } from '@nestjs/common';
 import type { Express, NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 
-const GOOGLE_FONTS_CSS = 'https://fonts.googleapis.com';
-const GOOGLE_FONTS_FILES = 'https://fonts.gstatic.com';
 const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
 
 const contentSecurityPolicy = {
@@ -12,14 +10,14 @@ const contentSecurityPolicy = {
     'default-src': ["'self'"],
     'base-uri': ["'self'"],
     'connect-src': ["'self'"],
-    'font-src': ["'self'", 'data:', GOOGLE_FONTS_FILES],
+    'font-src': ["'self'", 'data:'],
     'frame-ancestors': ["'self'"],
     'img-src': ["'self'", 'data:'],
     'manifest-src': ["'self'"],
     'object-src': ["'none'"],
     'script-src': ["'self'"],
     'script-src-attr': ["'none'"],
-    'style-src': ["'self'", "'unsafe-inline'", GOOGLE_FONTS_CSS],
+    'style-src': ["'self'", "'unsafe-inline'"],
     'worker-src': ["'self'"],
   },
 };
