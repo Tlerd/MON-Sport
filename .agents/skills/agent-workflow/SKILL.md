@@ -19,6 +19,10 @@ Claude Code runs a subagent on the `model` in its `.claude/agents/` file, unless
 
 Specialist subagents read their skill in `.agents/skills/` first. `db-engineer` (`db-migration-safety`) reviews a schema or migration change. `security-auditor` (`security-scan`) reviews a change to auth, tokens, logs, or personal data. Run them beside the Reviewer round of such a step; their findings join that round, and they never replace the Reviewer. `sre` (`sre-ops`) triages a `maintain` issue or an incident (section "Maintain").
 
+## Domain departments
+
+When a brief or plan decides a rule from law, tax, money, or personal data, the Planner first asks the matching user-level department: `dept-legal`, `dept-tax-accounting`, or `dept-security-privacy` (a Claude Code subagent, or an agy skill of the same name). A department never edits the repo. Copy its verdict, article, and URL into the brief's "Assumptions" row, and put each "Human sign-off" point in `HUMAN_DECISIONS.md`. The source and install script are in `D:\AI-Departments` (`README.md`). When the department is not installed, write "no department source" in the row.
+
 ## Swarm step (agy Hydrogen)
 
 When a change to a shared part (`packages/shared`, `packages/client`, a shared component or hook) needs edits at many call sites, read `references/swarm.md` before you pick the coder.
