@@ -225,6 +225,8 @@ describe('setupApp: security headers on every response', () => {
     expect(csp).toContain("frame-ancestors 'self'");
     expect(csp).not.toContain('https://fonts.googleapis.com');
     expect(csp).not.toContain('https://fonts.gstatic.com');
+    expect(csp).toContain("font-src 'self'");
+    expect(csp).toContain("style-src 'self'");
   });
 
   it('SH-3: the CSP has no form-action and no upgrade-insecure-requests, so OAuth redirects and local http runs work', async () => {
