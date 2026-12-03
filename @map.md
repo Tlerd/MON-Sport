@@ -262,6 +262,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/web/src/features/auth/
 - AuthCard.tsx: AuthCard
 - AuthPanel.tsx: AuthPanel
+- ConsentRequired.tsx: ConsentRequired
 - GoogleAccountActions.tsx: GoogleAccountActions
 - GoogleButton.tsx: GoogleButton
 - GoogleComplete.tsx: GoogleComplete

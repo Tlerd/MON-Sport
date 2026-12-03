@@ -1081,3 +1081,9 @@ form textarea:focus { outline: 2px solid var(--ink); border-color: var(--ink); }
 .legal-section p { color: var(--ink2); line-height: 1.65; overflow-wrap: anywhere; }
 .consent-block { display: grid; gap: 6px; }
 .consent-links { font-size: 12.5px; color: var(--ink2); line-height: 1.45; }
+.consent-gate { max-width: 100%; overflow-wrap: anywhere; }
+.consent-gate-title { font-size: 20px; line-height: 1.25; }
+.consent-gate .privacy { font-size: 14px; display: grid; gap: 8px; }
+.consent-gate .consent input { width: 20px; height: 20px; flex: none; }
+.consent-gate-actions { display: grid; gap: 10px; }
+.consent-gate .btn { min-height: 44px; white-space: normal; }
