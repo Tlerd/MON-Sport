@@ -1,4 +1,4 @@
-import { dayHeading, formatVnd, hhmm } from '@monsport/client';
+import { canRateBooking, dayHeading, formatVnd, hhmm } from '@monsport/client';
 import { minuteOfDayVN, userCancelDecision, vnDateString, type MyBookingView } from '@monsport/shared';
 import { StatusBadge } from '../../components/StatusBadge.tsx';
 
@@ -7,9 +7,21 @@ export interface BookingCardProps {
   now: Date;
   onCancel: (booking: MyBookingView) => void;
   onOpenMatch?: (booking: MyBookingView) => void;
+  onRate?: (booking: MyBookingView) => void;
 }
 
-export function BookingCard({ booking, now, onCancel, onOpenMatch }: BookingCardProps) {
+const outlineActionBtnStyle = {
+  minHeight: '44px',
+  padding: '0 var(--space-base)',
+  border: '1px solid var(--color-line)',
+  borderRadius: 'var(--radius-sm)',
+  backgroundColor: 'transparent',
+  color: 'var(--color-primary)',
+  font: 'var(--font-body-strong)',
+  cursor: 'pointer',
+} as const;
+
+export function BookingCard({ booking, now, onCancel, onOpenMatch, onRate }: BookingCardProps) {
   const startDate = new Date(booking.startAt);
   const endDate = new Date(booking.endAt);
   const dateHeading = dayHeading(vnDateString(startDate));
@@ -26,6 +38,7 @@ export function BookingCard({ booking, now, onCancel, onOpenMatch }: BookingCard
     startDate.getTime() > now.getTime();
 
   const decision = userCancelDecision({ status: booking.status, startAt: startDate }, now);
+  const canRate = canRateBooking(booking, now) && onRate !== undefined;
 
   const deadline =
     booking.status === 'PENDING' && booking.confirmDeadline !== null
@@ -89,7 +102,7 @@ export function BookingCard({ booking, now, onCancel, onOpenMatch }: BookingCard
         </div>
       )}
 
-      {(canOpenMatch || (decision === 'ALLOW' && !hasOpenMatch) || decision === 'CALL_OWNER') && (
+      {(canOpenMatch || (decision === 'ALLOW' && !hasOpenMatch) || decision === 'CALL_OWNER' || canRate) && (
         <div
           style={{
             display: 'flex',
@@ -103,18 +116,19 @@ export function BookingCard({ booking, now, onCancel, onOpenMatch }: BookingCard
             <button
               type="button"
               onClick={() => onOpenMatch?.(booking)}
-              style={{
-                minHeight: '44px',
-                padding: '0 var(--space-base)',
-                border: '1px solid var(--color-line)',
-                borderRadius: 'var(--radius-sm)',
-                backgroundColor: 'transparent',
-                color: 'var(--color-primary)',
-                font: 'var(--font-body-strong)',
-                cursor: 'pointer',
-              }}
+              style={outlineActionBtnStyle}
             >
               Mở trận
+            </button>
+          )}
+
+          {canRate && (
+            <button
+              type="button"
+              onClick={() => onRate?.(booking)}
+              style={outlineActionBtnStyle}
+            >
+              Chấm điểm
             </button>
           )}
 

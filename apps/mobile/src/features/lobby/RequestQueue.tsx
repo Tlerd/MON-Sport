@@ -1,3 +1,4 @@
+import { formatReputation } from '@monsport/client';
 import type { MatchRequestView } from '@monsport/shared';
 
 export interface RequestQueueProps {
@@ -78,6 +79,9 @@ export function RequestQueue({ matchId, queue, busyIds, onDecide }: RequestQueue
                   {r.phone}
                 </a>
               </div>
+              <span className="queue-reputation" style={{ font: 'var(--font-meta)', color: 'var(--color-ink)' }}>
+                {formatReputation(r.reputation)}
+              </span>
               <div style={{ display: 'flex', gap: 'var(--space-sm)', minWidth: 0 }}>
                 <button
                   type="button"
