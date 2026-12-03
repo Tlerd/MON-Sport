@@ -198,7 +198,7 @@ describe('staff contract, brief F-031', () => {
   });
 });
 
-describe('player rating privacy, brief F-032', () => {
+describe('privacy notice, brief F-043', () => {
   it('AC-14 (F-043): PRIVACY_NOTICE keeps 5 paragraphs and names the data controller from OPERATOR_INFO', () => {
     expect(PRIVACY_NOTICE.split('\n')).toHaveLength(5);
     expect(PRIVACY_NOTICE).toContain(`Bên kiểm soát dữ liệu: ${OPERATOR_INFO.name}.`);
@@ -214,7 +214,11 @@ describe('player rating privacy, brief F-032', () => {
     expect(last).toContain('Liên hệ và khiếu nại');
     expect(last).toContain('2 ngày làm việc');
     expect(last).not.toContain('/lien-he');
+    expect(last).toContain('chưa mở');
   });
+});
+
+describe('player rating privacy, brief F-032', () => {
 
   it('AC-7: PRIVACY_NOTICE states host rates players and host sees reputation in approval matches', () => {
     expect(PRIVACY_NOTICE).toContain('Host chấm điểm người chơi sau trận.');
