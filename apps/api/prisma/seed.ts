@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
+import { LEGAL_DOCS_VERSION } from '@monsport/shared';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -204,7 +205,10 @@ export async function seedDatabase(url: string, password: string, now: Date = ne
     await db.query('BEGIN');
     await db.query('TRUNCATE "MatchPlayer", "Match", "Booking", "Court", "Venue", "User" CASCADE');
     for (const u of data.users)
-      await db.query('INSERT INTO "User" (id, name, phone, "passwordHash", role, "skillLevel") VALUES ($1, $2, $3, $4, $5, $6)', [u.id, u.name, u.phone, passwordHash, u.role, u.skillLevel]);
+      await db.query(
+        'INSERT INTO "User" (id, name, phone, "passwordHash", role, "skillLevel", "consentAt", "consentVersion") VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+        [u.id, u.name, u.phone, passwordHash, u.role, u.skillLevel, u.role === 'ADMIN' ? null : now, u.role === 'ADMIN' ? null : LEGAL_DOCS_VERSION],
+      );
     for (const v of data.venues) {
       await db.query(
         'INSERT INTO "Venue" (id, "ownerId", name, address, phone, "opensAt", "closesAt") VALUES ($1, $2, $3, $4, $5, 360, 1380)',

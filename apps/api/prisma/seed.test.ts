@@ -1,3 +1,4 @@
+import { LEGAL_DOCS_VERSION } from '@monsport/shared';
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { TEST_DATABASE_URL } from '../test/database-url.js';
@@ -81,6 +82,18 @@ describe('demo seed', () => {
     await expect(seedDatabase(TEST_DATABASE_URL, 'test-password')).resolves.toBeDefined();
     const second = await query<{ n: string }>('SELECT count(*) AS n FROM "Match"');
     expect(second).toEqual(first);
+  });
+
+  it('F-044: seed accounts other than the admin agreed to LEGAL_DOCS_VERSION', async () => {
+    await seedDatabase(TEST_DATABASE_URL, 'test-password');
+    const rows = await query<{ role: string; consentVersion: string | null; consentAt: Date | null }>('SELECT role, "consentVersion", "consentAt" FROM "User"');
+    for (const r of rows) {
+      if (r.role === 'ADMIN') expect(r.consentVersion).toBeNull();
+      else {
+        expect(r.consentVersion).toBe(LEGAL_DOCS_VERSION);
+        expect(r.consentAt).not.toBeNull();
+      }
+    }
   });
 
   it('AC-2: the seed refuses a database that is not on localhost', async () => {

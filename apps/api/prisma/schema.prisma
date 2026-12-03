@@ -86,7 +86,7 @@ model User {
   phoneVerifiedAt DateTime? @db.Timestamptz(3)
   lockedAt        DateTime? @db.Timestamptz(3)
   deletedAt       DateTime? @db.Timestamptz(3)
-  /// When the user agreed to the privacy notice at sign-up. Null for accounts that an admin or the seed created.
+  /// When the user last agreed to the privacy notice (sign-up or POST /api/auth/consent). Null for accounts that an admin or an owner created. The seed sets it for every account but the admin.
   consentAt       DateTime? @db.Timestamptz(3)
   /// Brief F-044: LEGAL_DOCS_VERSION of the documents the user agreed to at consentAt. Null: agreed to no versioned document.
   consentVersion  String?   @db.VarChar(20)
