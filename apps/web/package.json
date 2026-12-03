@@ -8,6 +8,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.0",
+    "@fontsource/big-shoulders-display": "^5.3.0",
     "@monsport/client": "workspace:*",
     "@monsport/shared": "workspace:*",
     "lucide-react": "1.61.0",

@@ -217,14 +217,14 @@ describe('setupApp: security headers on every response', () => {
     expect((await api()).headers['x-powered-by']).toBeUndefined();
   });
 
-  it('SH-2: the page has a Content-Security-Policy that allows only its own scripts and the Google fonts', async () => {
+  it('SH-2: the page has a Content-Security-Policy that allows only its own scripts and no third-party font host', async () => {
     const csp = (await page()).headers['content-security-policy'] ?? '';
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("script-src 'self'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'self'");
-    expect(csp).toContain('https://fonts.googleapis.com');
-    expect(csp).toContain('https://fonts.gstatic.com');
+    expect(csp).not.toContain('https://fonts.googleapis.com');
+    expect(csp).not.toContain('https://fonts.gstatic.com');
   });
 
   it('SH-3: the CSP has no form-action and no upgrade-insecure-requests, so OAuth redirects and local http runs work', async () => {

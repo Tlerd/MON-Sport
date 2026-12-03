@@ -38,7 +38,7 @@ Ký hiệu: **Đạt**, **Một phần**, **Chưa đạt**, **KAD** (không áp 
 | C6 | Không thu dữ liệu thừa | Đạt | Chỉ lưu tên, số điện thoại, vai trò, trình độ, mã Google và email (intake V1, mục "Data"). `User.lastLoginAt` chỉ làm khi người dùng đồng ý (`HUMAN_DECISIONS.md`, dòng 10a). Không có GPS, ảnh giấy tờ hoặc dữ liệu thanh toán |
 | C7 | Mã hóa dữ liệu người dùng | Đạt | Bản live chuyển HTTP sang HTTPS và gửi `strict-transport-security: max-age=31536000` (kiểm bằng `curl -I` ngày 03/12/2026). Mật khẩu băm argon2 (`apps/api/src/modules/auth/passwords.ts:2`). OTP, mã truy cập MCP và mã OAuth chỉ lưu bản băm (`otp.service.ts:23`, `access-tokens.service.ts:40`, `oauth-helpers.ts:39`). Cloud SQL mã hóa dữ liệu nghỉ theo mặc định của Google; agent chưa kiểm cấu hình. Yêu cầu ở [5] Điều 12 khoản 4 |
 | C8 | Xóa tài khoản | Chưa đạt | Không có chức năng xóa tài khoản cho người dùng. Không có API admin để xóa. Admin chỉ khóa được (`apps/api/src/modules/admin/accounts.controller.ts:47`). `PRIVACY_NOTICE` bảo "liên hệ admin" nhưng không cho kênh liên hệ. Cũng thiếu cách rút lại đồng ý, hạn chế xử lý, sửa tên và số điện thoại ([4] Điều 4, Điều 10, Điều 13, Điều 14). Khi làm chức năng xóa, kiểm xung đột với nghĩa vụ giữ dữ liệu: nhật ký 12 tháng [9], dữ liệu hợp đồng 3 năm ([3] Điều 18) |
-| C9 | Banner cookie khi theo dõi | KAD | App chỉ đặt cookie phiên `httpOnly` cho đăng nhập (`apps/api/src/modules/auth/auth-helpers.ts:17`). Không có công cụ phân tích hoặc quảng cáo. Lưu ý: font tải từ `fonts.googleapis.com` (`apps/web/index.html:12`), nên Google nhận địa chỉ IP người xem. App còn ba cookie tạm của luồng Google (`google-auth.controller.ts:50`). Nếu MONSPORT bị xếp là mạng xã hội, phải cho người dùng từ chối cookie và chọn "không theo dõi" ([4] Điều 29 khoản 3, 4) |
+| C9 | Banner cookie khi theo dõi | KAD | App chỉ đặt cookie phiên `httpOnly` cho đăng nhập (`apps/api/src/modules/auth/auth-helpers.ts:17`). Không có công cụ phân tích hoặc quảng cáo. Font đã tự host bằng gói `@fontsource` (03/12/2026), nên Google không còn nhận địa chỉ IP người xem khi tải font. App còn ba cookie tạm của luồng Google (`google-auth.controller.ts:50`). Nếu MONSPORT bị xếp là mạng xã hội, phải cho người dùng từ chối cookie và chọn "không theo dõi" ([4] Điều 29 khoản 3, 4) |
 | C10 | Tên app không trùng nhãn hiệu đã đăng ký | Một phần | Tìm web ngày 03/12/2026 không thấy doanh nghiệp Việt Nam dùng tên MONSPORT. Có thương hiệu nước ngoài "MonSport Equipment" và "Elis Monsport". Agent không tra được cơ sở dữ liệu của Cục Sở hữu trí tuệ (trang báo lỗi máy chủ) |
 | C11 | Không chép thiết kế hay nội dung đối thủ | Một phần | Web theo mẫu tĩnh "Ra Sân" do chủ dự án đưa (`docs/adr/0009-giao-dien-web-theo-mau-ra-san.md`). Repo không ghi nguồn gốc và quyền dùng của mẫu này. Web không dùng dữ liệu giả của mẫu |
 | C12 | Giấy phép font, ảnh, icon | Đạt | Font Be Vietnam Pro và Big Shoulders Display của Google Fonts dùng giấy phép SIL Open Font License. Icon `lucide-react` dùng ISC. Icon app trong `apps/web/public` và `apps/mobile/public` không có ghi chú nguồn; agent giả định dự án tự làm |
@@ -93,7 +93,7 @@ Tiêu chí "lập công ty" của phần Việt Nam trùng C19, nên bảng ch�
 5. **Thiếu chức năng xóa tài khoản và kênh thực hiện quyền dữ liệu; đồng ý của nhân viên bị ghi sai; thông báo hứa điều chưa có** (C3, C8, C17, V2). Vi phạm [4] Điều 4, Điều 9, Điều 14 và [5] Điều 6.
 6. **Câu hỏi mạng xã hội chưa có kết luận** (V6). Hỏi luật sư trước khi thêm trò chuyện hoặc bình luận.
 7. **Chưa đăng ký nhãn hiệu, chưa rõ nguồn mẫu "Ra Sân"** (C10, C11, V7).
-8. **Font tải từ Google** (C9). Rủi ro thấp. Tự lưu font trên máy chủ thì hết.
+8. **Font tải từ Google** (C9). Đã sửa: font tự host từ 03/12/2026.
 
 ## Việc agent làm được trong code
 
@@ -107,7 +107,7 @@ Mỗi dòng là tên brief đề xuất. Agent viết brief theo `docs/briefs/` 
 6. **F-048: OTP bắt buộc khi đăng ký bằng số điện thoại.** Áp dụng cả tài khoản chủ sân và nhân viên. Code OTP đã có từ F-004. Cần nhà cung cấp SMS (dòng 11).
 7. **F-049: Người dùng đánh giá đơn vị sau booking.** Theo [8] Điều 39 khoản 3 điểm d.
 8. **F-050: Khóa tài khoản có thời hạn và gỡ trận vi phạm.** Theo [9] Điều 16.
-9. **chore: Tự lưu font trên máy chủ.** Bỏ `fonts.googleapis.com` khỏi `index.html` và CSP.
+9. **chore: Tự lưu font trên máy chủ.** Đã xong (03/12/2026).
 
 ## Việc chỉ chủ dự án làm được
 
