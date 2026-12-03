@@ -1061,8 +1061,6 @@ form textarea:focus { outline: 2px solid var(--ink); border-color: var(--ink); }
 @media (max-width: 719px) {
   .mc-b .meta { white-space: normal; overflow: visible; text-overflow: clip; }
   .mc-b .meta span { overflow-wrap: anywhere; }
-  .site-foot { padding: 14px; }
-  .site-foot a { min-height: 44px; }
 }
 
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
@@ -1071,6 +1069,10 @@ form textarea:focus { outline: 2px solid var(--ink); border-color: var(--ink); }
 .site-foot nav { max-width: 1220px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; font-size: 13px; color: var(--ink2); }
 .site-foot a { display: inline-flex; align-items: center; min-height: 32px; }
 .site-foot a:hover, .site-foot a.active { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 719px) {
+  .site-foot { padding: 14px; }
+  .site-foot a { min-height: 44px; }
+}
 .legal-page .tag { margin-bottom: 10px; }
 .legal-doc { display: grid; gap: 20px; }
 .legal-section { display: grid; gap: 8px; }
