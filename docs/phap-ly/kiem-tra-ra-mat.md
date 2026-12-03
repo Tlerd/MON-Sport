@@ -99,14 +99,14 @@ Tiêu chí "lập công ty" của phần Việt Nam trùng C19, nên bảng ch�
 
 Mỗi dòng là tên brief đề xuất. Agent viết brief theo `docs/briefs/` và làm theo thứ tự này. Các brief đổi dữ liệu cá nhân dùng model mạnh nhất và skill `rule-review` (`AGENTS.md`, "Autonomy").
 
-1. **F-042: Trang điều khoản, quy chế và chính sách bảo mật công khai.** Thêm trang công khai theo [3] Điều 4 đến 7, 15, 16. Thêm liên kết ở chân trang và ở ô đồng ý. Văn bản pháp lý cuối cùng chờ luật sư (dòng 4).
-2. **F-043: Lưu bằng chứng đồng ý theo phiên bản.** Lưu mã phiên bản thông báo cùng `consentAt`. Bỏ `consentAt` khi chủ sân tạo nhân viên. Nhân viên đồng ý ở lần đăng nhập đầu.
-3. **F-044: Người dùng tự xóa tài khoản và tải dữ liệu của mình.** Làm đúng quy tắc xóa của intake V1, mục "Data".
-4. **F-045: Kênh phản ánh và khiếu nại trong app.** Có một form trực tuyến, thời hạn phản hồi, và trang admin xử lý ([3] Điều 7).
-5. **F-046: Nhật ký đăng nhập và nhật ký nội dung 12 tháng.** Ghi tài khoản, giờ đăng nhập, đăng xuất, IP, cổng nguồn, và thao tác đăng trận ([9] Điều 16). Ghi thêm vào chính sách bảo mật.
-6. **F-047: OTP bắt buộc khi đăng ký bằng số điện thoại.** Áp dụng cả tài khoản chủ sân và nhân viên. Code OTP đã có từ F-004. Cần nhà cung cấp SMS (dòng 11).
-7. **F-048: Người dùng đánh giá đơn vị sau booking.** Theo [8] Điều 39 khoản 3 điểm d.
-8. **F-049: Khóa tài khoản có thời hạn và gỡ trận vi phạm.** Theo [9] Điều 16.
+1. **F-043: Trang điều khoản, quy chế và chính sách bảo mật công khai.** Thêm trang công khai theo [3] Điều 4 đến 7, 15, 16. Thêm liên kết ở chân trang và ở ô đồng ý. Văn bản pháp lý cuối cùng chờ luật sư (dòng 4).
+2. **F-044: Lưu bằng chứng đồng ý theo phiên bản.** Lưu mã phiên bản thông báo cùng `consentAt`. Bỏ `consentAt` khi chủ sân tạo nhân viên. Nhân viên đồng ý ở lần đăng nhập đầu.
+3. **F-045: Người dùng tự xóa tài khoản và tải dữ liệu của mình.** Làm đúng quy tắc xóa của intake V1, mục "Data".
+4. **F-046: Kênh phản ánh và khiếu nại trong app.** Có một form trực tuyến, thời hạn phản hồi, và trang admin xử lý ([3] Điều 7).
+5. **F-047: Nhật ký đăng nhập và nhật ký nội dung 12 tháng.** Ghi tài khoản, giờ đăng nhập, đăng xuất, IP, cổng nguồn, và thao tác đăng trận ([9] Điều 16). Ghi thêm vào chính sách bảo mật.
+6. **F-048: OTP bắt buộc khi đăng ký bằng số điện thoại.** Áp dụng cả tài khoản chủ sân và nhân viên. Code OTP đã có từ F-004. Cần nhà cung cấp SMS (dòng 11).
+7. **F-049: Người dùng đánh giá đơn vị sau booking.** Theo [8] Điều 39 khoản 3 điểm d.
+8. **F-050: Khóa tài khoản có thời hạn và gỡ trận vi phạm.** Theo [9] Điều 16.
 9. **chore: Tự lưu font trên máy chủ.** Bỏ `fonts.googleapis.com` khỏi `index.html` và CSP.
 
 ## Việc chỉ chủ dự án làm được
