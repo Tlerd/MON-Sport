@@ -21,7 +21,14 @@ Specialist subagents read their skill in `.agents/skills/` first. `db-engineer` 
 
 ## Domain departments
 
-When a brief or plan decides a rule from law, tax, money, or personal data, the Planner first asks the matching user-level department: `dept-legal`, `dept-tax-accounting`, or `dept-security-privacy` (a Claude Code subagent, or an agy skill of the same name). A department never edits the repo. Copy its verdict, article, and URL into the brief's "Assumptions" row, and put each "Human sign-off" point in `HUMAN_DECISIONS.md`. The source and install script are in `D:\AI-Departments` (`README.md`). When the department is not installed, write "no department source" in the row.
+When a brief or plan decides a rule from law, tax, money, personal data, or a security control, the Planner first asks the matching user-level department: `dept-legal`, `dept-tax-accounting`, or `dept-security-privacy` (a Claude Code subagent, or an agy skill of the same name). The source, the install script, and the saved answers (`memos/`) are in `D:\AI-Departments` (`README.md`).
+
+- Read `memos/` first. Ask again only when no memo fits or its `recheck_after` date has passed.
+- Send a fact sheet from the intake (legal form of the operator, users' country, data location, money flow, personal data, public features) and at most 5 questions. A department reads no repo file and never edits.
+- Run `node D:\AI-Departments\verify-quotes.mjs <answer>`. Drop a requirement whose quote is `NOT FOUND`.
+- Put each YES or NO verdict, with its article and URL, in the brief's "Research" table and the `Source` column of the business rule. Only DEPENDS and UNSETTLED points go to "Assumptions", with the department's safe default.
+- `BLOCK_SHIP` stops the step: add a row to `HUMAN_DECISIONS.md` and go on with other work. Each "Human sign-off" point also gets a row.
+- When no department is installed (CI, a cloud agent), write "no department source" in the row. The Reviewer rates that medium (`REVIEW.md`).
 
 ## Swarm step (agy Hydrogen)
 
