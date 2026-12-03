@@ -26,15 +26,17 @@ import { AdminShell, OwnerShell, PlayerShell } from './shells/index.ts';
 
 export function RoleGuard({
   allowed,
+  publicPage = false,
   children,
 }: {
   allowed: ('GUEST' | 'USER' | 'OWNER' | 'ADMIN' | 'STAFF')[];
+  publicPage?: boolean;
   children: ReactNode;
 }) {
   const { user, setUser, logout } = useSession();
   if (user === undefined) return null;
 
-  if (user?.consentRequired && !allowed.includes('GUEST')) {
+  if (user?.consentRequired && !publicPage) {
     return <ConsentRequired onAccepted={setUser} onLogout={() => void logout()} />;
   }
 
@@ -89,7 +91,7 @@ export const routes: RouteObject[] = [
       {
         path: '/',
         element: (
-          <RoleGuard allowed={['GUEST', 'USER']}>
+          <RoleGuard allowed={['GUEST', 'USER']} publicPage>
             <HomePage />
           </RoleGuard>
         ),
@@ -144,7 +146,11 @@ export const routes: RouteObject[] = [
       },
       {
         path: '/ket-noi-ai/cho-phep',
-        element: <ConsentPage />,
+        element: (
+          <RoleGuard allowed={['GUEST', 'USER', 'OWNER', 'STAFF', 'ADMIN']}>
+            <ConsentPage />
+          </RoleGuard>
+        ),
       },
       {
         path: LEGAL_DOCS.QUY_CHE.path,
@@ -161,7 +167,7 @@ export const routes: RouteObject[] = [
       {
         path: '/dang-nhap',
         element: (
-          <RoleGuard allowed={['GUEST']}>
+          <RoleGuard allowed={['GUEST']} publicPage>
             <AuthPage />
           </RoleGuard>
         ),

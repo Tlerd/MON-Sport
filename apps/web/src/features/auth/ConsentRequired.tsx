@@ -1,11 +1,16 @@
 import { LEGAL_DOCS, PRIVACY_NOTICE, type SessionUser } from '@monsport/shared';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@monsport/client';
 import { useAction } from '../../hooks/useAction.ts';
 
 export function ConsentRequired({ onAccepted, onLogout }: { onAccepted: (user: SessionUser) => void; onLogout: () => void }) {
   const [consent, setConsent] = useState(false);
   const { run, busy, error } = useAction();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, []);
 
   async function accept() {
     if (!consent) return;
@@ -16,7 +21,7 @@ export function ConsentRequired({ onAccepted, onLogout }: { onAccepted: (user: S
   return (
     <div className="auth-page">
       <section className="card pad auth-card consent-gate">
-        <h1 className="consent-gate-title">Thông báo bảo vệ dữ liệu cá nhân</h1>
+        <h1 ref={titleRef} tabIndex={-1} className="consent-gate-title">Thông báo bảo vệ dữ liệu cá nhân</h1>
         <div id="gate-notice" className="privacy">
           {PRIVACY_NOTICE.split('\n').map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
         </div>
