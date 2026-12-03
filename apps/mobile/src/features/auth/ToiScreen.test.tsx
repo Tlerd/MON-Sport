@@ -23,7 +23,7 @@ describe('Tab Tôi and Login Sheet', () => {
   });
 
   it('D-7: guest logs in with 0901234567 and correct password; sheet closes, calls GET /api/auth/me, and shows user', async () => {
-    let currentUser: { id: string; name: string; role: 'ADMIN' | 'OWNER' | 'USER' } | null = null;
+    let currentUser: { id: string; name: string; role: 'ADMIN' | 'OWNER' | 'USER'; consentRequired: boolean } | null = null;
 
     vi.mocked(clientModule.api).mockImplementation(async (path: string, init?: any) => {
       if (path === '/api/auth/me') {
@@ -33,7 +33,7 @@ describe('Tab Tôi and Login Sheet', () => {
       if (path === '/api/auth/login') {
         const body = init?.json as { phone: string; password: string };
         if (body.phone === '0901234567' && body.password === 'matkhau123') {
-          currentUser = { id: 'u1', name: 'Nguyễn Văn A', role: 'USER' };
+          currentUser = { id: 'u1', name: 'Nguyễn Văn A', role: 'USER', consentRequired: false };
           return { ok: true };
         }
         throw new ApiError(401, 'Sai số điện thoại hoặc mật khẩu');
@@ -191,7 +191,7 @@ describe('Tab Tôi and Login Sheet', () => {
   });
 });
 
-type TestUser = { id: string; name: string; role: 'ADMIN' | 'OWNER' | 'USER' };
+type TestUser = { id: string; name: string; role: 'ADMIN' | 'OWNER' | 'USER'; consentRequired: boolean };
 
 function mockSession(initial: TestUser | null) {
   let current = initial;
@@ -233,7 +233,7 @@ describe('Tab Tôi: profile and sheet switching', () => {
   });
 
   it('AC-6: USER Lan sees name, role "Người chơi" and "Đăng xuất", no "Đăng nhập"', async () => {
-    mockSession({ id: 'u1', name: 'Lan', role: 'USER' });
+    mockSession({ id: 'u1', name: 'Lan', role: 'USER', consentRequired: false });
     renderToi();
     expect(await screen.findByText('Lan')).toBeDefined();
     expect(screen.getByText('Người chơi')).toBeDefined();
@@ -251,14 +251,14 @@ describe('Tab Tôi: profile and sheet switching', () => {
   });
 
   it('AC-7: OWNER Bình sees role "Chủ sân"', async () => {
-    mockSession({ id: 'u2', name: 'Bình', role: 'OWNER' });
+    mockSession({ id: 'u2', name: 'Bình', role: 'OWNER', consentRequired: false });
     renderToi();
     expect(await screen.findByText('Bình')).toBeDefined();
     expect(screen.getByText('Chủ sân')).toBeDefined();
   });
 
   it('AC-8: logout calls POST /api/auth/logout then shows guest buttons', async () => {
-    mockSession({ id: 'u1', name: 'Lan', role: 'USER' });
+    mockSession({ id: 'u1', name: 'Lan', role: 'USER', consentRequired: false });
     renderToi();
     fireEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
     await waitFor(() => {
@@ -287,7 +287,7 @@ describe('Tab Tôi: profile and sheet switching', () => {
   });
 
   it('D-8: a long name without spaces wraps instead of overflowing', async () => {
-    mockSession({ id: 'u1', name: 'A'.repeat(80), role: 'USER' });
+    mockSession({ id: 'u1', name: 'A'.repeat(80), role: 'USER', consentRequired: false });
     renderToi();
     const name = await screen.findByTestId('user-name');
     expect(name.style.overflowWrap).toBe('anywhere');

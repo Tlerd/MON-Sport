@@ -25,9 +25,9 @@ vi.mock('@monsport/client', async () => {
 
 type User = sessionModule.SessionContextType['user'];
 
-const USER: User = { id: 'u1', name: 'An', role: 'USER' };
-const OWNER: User = { id: 'o1', name: 'Bình', role: 'OWNER' };
-const ADMIN: User = { id: 'a1', name: 'Admin', role: 'ADMIN' };
+const USER: User = { id: 'u1', name: 'An', role: 'USER', consentRequired: false };
+const OWNER: User = { id: 'o1', name: 'Bình', role: 'OWNER', consentRequired: false };
+const ADMIN: User = { id: 'a1', name: 'Admin', role: 'ADMIN', consentRequired: false };
 
 const NOW_ISO = '2026-11-06T15:10:00+07:00';
 const TODAY = '2026-11-06';

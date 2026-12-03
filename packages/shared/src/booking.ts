@@ -27,6 +27,7 @@ export const SessionUser = z.object({
   id: z.uuid(),
   name: z.string(),
   role: Role,
+  consentRequired: z.boolean(),
 });
 export type SessionUser = z.infer<typeof SessionUser>;
 

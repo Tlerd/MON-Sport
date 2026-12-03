@@ -54,6 +54,7 @@ export class AccountsService {
     password: string;
     role: Role;
     consentAt?: Date;
+    consentVersion?: string;
     createdAt: Date;
     skillLevel?: SkillLevel | null;
   }): Promise<User> {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ConsentInput,
   CourtInput,
   CourtUpdate,
   CreateOwnerRequest,
@@ -227,3 +228,14 @@ describe('player rating privacy, brief F-032', () => {
 });
 
 
+
+describe('brief F-044', () => {
+  it('AC-6: ConsentInput accepts only consent true and names Messages.consent otherwise', () => {
+    expect(ConsentInput.parse({ consent: true })).toEqual({ consent: true });
+    for (const body of [{}, { consent: false }, { consent: 'true' }]) {
+      const result = ConsentInput.safeParse(body);
+      expect(result.success).toBe(false);
+      if (!result.success) expect(errorMessage(result.error)).toBe(Messages.consent);
+    }
+  });
+});

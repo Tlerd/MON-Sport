@@ -5,6 +5,7 @@ import type { Request } from 'express';
 import { Clock } from '../database/clock.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { cookieValue, readSession, SESSION_COOKIE } from './session.js';
+import { toSessionUser } from './session-user.js';
 
 export type AuthedRequest = Request & { user: SessionUser & { staffVenueId?: string | null } };
 
@@ -25,7 +26,7 @@ export class SessionGuard implements CanActivate {
     const user = session ? await this.prisma.user.findUnique({ where: { id: session.userId } }) : null;
     const revoked = !!user?.sessionsValidFrom && session!.issuedAt < user.sessionsValidFrom;
     if (!user || user.lockedAt || user.deletedAt || revoked) throw new UnauthorizedException('Bạn cần đăng nhập');
-    req.user = { id: user.id, name: user.name, role: user.role, staffVenueId: user.staffVenueId };
+    req.user = { ...toSessionUser(user), staffVenueId: user.staffVenueId };
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, [context.getHandler(), context.getClass()]);
     if (roles && !roles.includes(user.role)) throw new ForbiddenException('Bạn không có quyền làm việc này');
     return true;

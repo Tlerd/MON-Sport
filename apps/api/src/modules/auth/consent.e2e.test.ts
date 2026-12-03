@@ -1,0 +1,116 @@
+import 'reflect-metadata';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { hash } from '@node-rs/argon2';
+import { LEGAL_DOCS_VERSION, Messages, SessionUser } from '@monsport/shared';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { AppModule } from '../../app.module.js';
+import { setupApp } from '../../setup-app.js';
+import { Clock } from '../database/clock.js';
+import { PrismaService } from '../database/prisma.service.js';
+import { issueSession } from './session.js';
+
+const SIGN_UP_AT = new Date('2026-12-03T09:00:00+07:00');
+const LATER = new Date('2026-12-03T10:30:00+07:00');
+let now = SIGN_UP_AT;
+const clock = { now: () => now };
+const PASSWORD = 'san-cau-long-2026';
+const OLD_VERSION = '2026-10-17';
+
+let app: INestApplication;
+let db: PrismaService;
+const ids: Record<string, string> = {};
+const http = () => request(app.getHttpServer());
+const cookie = (who: string) => `session=${issueSession(ids[who], now)}`;
+const me = (who: string) => http().get('/api/auth/me').set('Cookie', cookie(who));
+const consent = (who: string, body?: object) => http().post('/api/auth/consent').set('Cookie', cookie(who)).send(body);
+
+beforeAll(async () => {
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  app = setupApp(moduleRef.createNestApplication());
+  await app.init();
+  db = app.get(PrismaService);
+});
+
+afterAll(async () => {
+  await app?.close();
+});
+
+beforeEach(async () => {
+  now = SIGN_UP_AT;
+  await db.$executeRawUnsafe('TRUNCATE "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
+  const passwordHash = await hash(PASSWORD);
+  const accounts = [
+    { name: 'admin', phone: '0900000000', role: 'ADMIN' as const, consentAt: null, consentVersion: null },
+    { name: 'Bình', phone: '0912345678', role: 'OWNER' as const, consentAt: null, consentVersion: null },
+    { name: 'An', phone: '0901234567', role: 'USER' as const, consentAt: SIGN_UP_AT, consentVersion: OLD_VERSION },
+    { name: 'Chi', phone: '0901234568', role: 'USER' as const, consentAt: SIGN_UP_AT, consentVersion: LEGAL_DOCS_VERSION },
+    { name: 'Hà', phone: '0901234569', role: 'STAFF' as const, consentAt: null, consentVersion: null },
+  ];
+  for (const account of accounts) ids[account.name] = (await db.user.create({ data: { ...account, passwordHash } })).id;
+});
+
+describe('brief F-044: consent with a document version', () => {
+  it('AC-1: a phone sign-up stores consentAt as the creation time and consentVersion as LEGAL_DOCS_VERSION', async () => {
+    const res = await http()
+      .post('/api/auth/register')
+      .send({ name: 'Lan', phone: '0901112233', password: PASSWORD, consent: true })
+      .expect(201);
+    expect(res.body).toEqual({ id: expect.any(String), name: 'Lan', role: 'USER', consentRequired: false });
+    const stored = await db.user.findUniqueOrThrow({ where: { phone: '0901112233' } });
+    expect(stored.consentAt).toEqual(SIGN_UP_AT);
+    expect(stored.consentVersion).toBe(LEGAL_DOCS_VERSION);
+  });
+
+  it('AC-4: GET /api/auth/me gives consentRequired true for an old or null version, false for the current version and for an admin', async () => {
+    const expected = { An: true, Bình: true, Hà: true, Chi: false, admin: false };
+    for (const [who, required] of Object.entries(expected)) {
+      const res = await me(who).expect(200);
+      expect(SessionUser.parse(res.body)).toEqual(res.body);
+      expect({ who, consentRequired: res.body.consentRequired }).toEqual({ who, consentRequired: required });
+    }
+  });
+
+  it('AC-4: POST /api/auth/login returns consentRequired from the stored version', async () => {
+    const an = await http().post('/api/auth/login').send({ phone: '0901234567', password: PASSWORD }).expect(200);
+    expect(an.body).toEqual({ id: ids.An, name: 'An', role: 'USER', consentRequired: true });
+    const chi = await http().post('/api/auth/login').send({ phone: '0901234568', password: PASSWORD }).expect(200);
+    expect(chi.body.consentRequired).toBe(false);
+  });
+
+  it('AC-5: POST /api/auth/consent stores the call time and LEGAL_DOCS_VERSION, and returns consentRequired false', async () => {
+    now = LATER;
+    for (const who of ['An', 'Bình', 'Hà']) {
+      const res = await consent(who, { consent: true }).expect(200);
+      expect(res.body).toEqual({ id: ids[who], name: who, role: expect.any(String), consentRequired: false });
+      const stored = await db.user.findUniqueOrThrow({ where: { id: ids[who] } });
+      expect(stored.consentAt).toEqual(LATER);
+      expect(stored.consentVersion).toBe(LEGAL_DOCS_VERSION);
+      expect((await me(who).expect(200)).body.consentRequired).toBe(false);
+    }
+  });
+
+  it('AC-6: a body without consent true gets 400 with Messages.consent and leaves the database unchanged', async () => {
+    now = LATER;
+    for (const body of [undefined, {}, { consent: false }, { consent: 'true' }]) {
+      const res = await consent('An', body).expect(400);
+      expect(res.body.message).toBe(Messages.consent);
+    }
+    const stored = await db.user.findUniqueOrThrow({ where: { id: ids.An } });
+    expect(stored.consentAt).toEqual(SIGN_UP_AT);
+    expect(stored.consentVersion).toBe(OLD_VERSION);
+  });
+
+  it('AC-7: a call without a session gets 401', async () => {
+    await http().post('/api/auth/consent').send({ consent: true }).expect(401);
+  });
+
+  it('AC-8: an admin gets 403 and the database stays unchanged', async () => {
+    now = LATER;
+    await consent('admin', { consent: true }).expect(403);
+    const stored = await db.user.findUniqueOrThrow({ where: { id: ids.admin } });
+    expect(stored.consentAt).toBeNull();
+    expect(stored.consentVersion).toBeNull();
+  });
+});

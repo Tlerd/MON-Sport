@@ -135,8 +135,9 @@ Nguồn: `intake-monsport-v1.md` (mục Data), `business-rules.md`, `use-cases.m
 | SkillLevel | Mức trình độ của người chơi (brief F-029) | enum | — | `BEGINNER` Mới chơi · `INTERMEDIATE` Trung bình · `ADVANCED` Khá |
 | Sport | Môn chơi | enum | — | `FOOTBALL` bóng đá · `BADMINTON` cầu lông |
 | timestamptz(3) | Thời điểm | timestamp with time zone, mili giây | — | Lưu UTC. Hiển thị theo `Asia/Ho_Chi_Minh` (BR-27) |
-| User | Một tài khoản | id + name + phone + (passwordHash) + role + (googleSub) + (email) + (phoneVerifiedAt) + (lockedAt) + (deletedAt) + (consentAt) + (skillLevel) + (sessionsValidFrom) + (staffVenueId) + createdAt | — | — |
-| User.consentAt | Lúc người dùng đồng ý với thông báo bảo vệ dữ liệu cá nhân khi đăng ký | timestamptz(3) | — | Có khi người dùng tự đăng ký. Null với tài khoản do admin hoặc seed tạo (brief F-003) |
+| User | Một tài khoản | id + name + phone + (passwordHash) + role + (googleSub) + (email) + (phoneVerifiedAt) + (lockedAt) + (deletedAt) + (consentAt) + (consentVersion) + (skillLevel) + (sessionsValidFrom) + (staffVenueId) + createdAt | — | — |
+| User.consentAt | Lúc người dùng đồng ý với thông báo bảo vệ dữ liệu cá nhân, khi đăng ký hoặc qua `POST /api/auth/consent` | timestamptz(3) | — | Có khi người dùng tự đăng ký hoặc đồng ý lại. Null với tài khoản do admin, chủ sân hoặc seed tạo (brief F-003, F-044) |
+| User.consentVersion | Mã phiên bản văn bản (`LEGAL_DOCS_VERSION`) mà người dùng đồng ý lúc `consentAt` | varchar(20) | ≤ 20 | Null khi chưa đồng ý bản nào có mã. Khác `LEGAL_DOCS_VERSION` thì `SessionUser.consentRequired` là true, trừ admin (brief F-044) |
 | User.deletedAt | Lúc người dùng xóa tài khoản | timestamptz(3) | — | Khi có, `name` và `phone` đã được thay (BR-26) |
 | User.email | Email lấy từ Google khi `email_verified` = true | varchar(254) | ≤ 254 | Null được. Chỉ dùng để hiển thị (brief F-004) |
 | User.googleSub | Mã định danh người dùng từ Google (sub) | varchar(255) | ≤ 255 | Duy nhất, null được. Nhận diện tài khoản Google (brief F-004) |

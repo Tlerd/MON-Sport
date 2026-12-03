@@ -39,6 +39,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - google-auth.service.ts: GoogleCallbackCookie, GoogleCallbackResult, GoogleAuthService
 - google.config.ts: GOOGLE_CONFIG, GOOGLE_OIDC_CONFIGURATION, GoogleConfig, assertGoogleConfig, isGoogleEnabled, GoogleEnabledGuard
 - passwords.ts: Passwords
+- session-user.ts: toSessionUser
 - session.guard.ts: AuthedRequest, Roles, SessionGuard
 - session.ts: SESSION_COOKIE, SESSION_MS, GOOGLE_FLOW_COOKIE, GOOGLE_PENDING_COOKIE, GOOGLE_VERIFY_COOKIE, GOOGLE_FLOW_MS, …
 - throttle.service.ts: LIMITS, OtpCountResult, ipBucket, ThrottleService

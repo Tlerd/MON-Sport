@@ -105,7 +105,7 @@ describe('VenueScreen', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-29T10:00:00+07:00'));
     vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-      user: { id: 'u1', name: 'An', role: 'USER' },
+      user: { id: 'u1', name: 'An', role: 'USER', consentRequired: false },
       setUser: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
@@ -348,9 +348,9 @@ describe('VenueScreen', () => {
   });
 
   it('AC-14: guest clicks Gửi yêu cầu, logs in with 0901234567, login sheet closes and booking sheet opens with 18:00 kept', async () => {
-    let currentUser: { id: string; name: string; role: 'USER' } | null = null;
+    let currentUser: { id: string; name: string; role: 'USER'; consentRequired: boolean } | null = null;
     const refresh = vi.fn(async () => {
-      currentUser = { id: 'u1', name: 'An', role: 'USER' };
+      currentUser = { id: 'u1', name: 'An', role: 'USER', consentRequired: false };
     });
     vi.spyOn(sessionModule, 'useSession').mockImplementation(() => ({
       user: currentUser,
@@ -547,7 +547,7 @@ describe('VenueScreen', () => {
 
   it('fix-1 owner who taps "Gửi yêu cầu" opens no booking sheet', async () => {
     vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-      user: { id: 'o1', name: 'Bình', role: 'OWNER' },
+      user: { id: 'o1', name: 'Bình', role: 'OWNER', consentRequired: false },
       setUser: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
@@ -570,7 +570,7 @@ describe('VenueScreen', () => {
   it('fix-3 after a 401 the login sheet opens and the slot stays selected', async () => {
     const setUser = vi.fn();
     vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-      user: { id: 'u1', name: 'An', role: 'USER' },
+      user: { id: 'u1', name: 'An', role: 'USER', consentRequired: false },
       setUser,
       login: vi.fn(),
       logout: vi.fn(),
@@ -660,14 +660,14 @@ describe('VenueScreen', () => {
 
   it('fix-A: as a guest pick a slot and tap "Gửi yêu cầu", log in through the login sheet with a mocked owner session, and expect no dialog titled "Gửi yêu cầu" and the route /chu-san/yeu-cau', async () => {
     vi.spyOn(sessionModule, 'useSession').mockRestore();
-    let currentUser: { id: string; name: string; role: 'USER' | 'OWNER' } | null = null;
+    let currentUser: { id: string; name: string; role: 'USER' | 'OWNER'; consentRequired: boolean } | null = null;
     vi.mocked(clientModule.api).mockImplementation((async (path: string) => {
       if (path === '/api/auth/me') {
         if (!currentUser) throw new ApiError(401, 'Chưa đăng nhập');
         return currentUser;
       }
       if (path === '/api/auth/login') {
-        currentUser = { id: 'o1', name: 'Bình', role: 'OWNER' };
+        currentUser = { id: 'o1', name: 'Bình', role: 'OWNER', consentRequired: false };
         return { ok: true };
       }
       if (path === '/api/venues') return [VENUE];
@@ -700,7 +700,7 @@ describe('VenueScreen', () => {
   it('fix-B: after a 401 on send, the login sheet opens and shows that text', async () => {
     const setUser = vi.fn();
     vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-      user: { id: 'u1', name: 'An', role: 'USER' },
+      user: { id: 'u1', name: 'An', role: 'USER', consentRequired: false },
       setUser,
       login: vi.fn(),
       logout: vi.fn(),

@@ -73,7 +73,7 @@ describe('MyScreen', () => {
   });
 
   it('AC-1: a guest sees "Đăng nhập để xem lịch của bạn" and the button; the button opens the login sheet; after a mocked login the list loads and the route stays /lich-cua-toi', async () => {
-    let currentUser: { id: string; name: string; role: 'ADMIN' | 'OWNER' | 'USER' } | null = null;
+    let currentUser: { id: string; name: string; role: 'ADMIN' | 'OWNER' | 'USER'; consentRequired: boolean } | null = null;
 
     vi.mocked(clientModule.api).mockImplementation(async (path: string) => {
       if (path === '/api/auth/me') {
@@ -81,7 +81,7 @@ describe('MyScreen', () => {
         return currentUser;
       }
       if (path === '/api/auth/login') {
-        currentUser = { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER' };
+        currentUser = { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER', consentRequired: false };
         return { ok: true };
       }
       if (path === '/api/bookings/mine') {
@@ -176,7 +176,7 @@ describe('MyScreen', () => {
     const now = new Date('2026-11-02T10:00:00+07:00');
     renderScreen(
       ['/lich-cua-toi'],
-      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER' },
+      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER', consentRequired: false },
       now,
     );
 
@@ -253,7 +253,7 @@ describe('MyScreen', () => {
 
     renderScreen(
       ['/lich-cua-toi'],
-      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER' },
+      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER', consentRequired: false },
       now,
     );
 
@@ -298,7 +298,7 @@ describe('MyScreen', () => {
 
     renderScreen(
       ['/lich-cua-toi'],
-      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER' },
+      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER', consentRequired: false },
       now,
     );
 
@@ -309,7 +309,7 @@ describe('MyScreen', () => {
     vi.mocked(clientModule.api).mockImplementation(async () => []);
     renderScreen(
       ['/lich-cua-toi'],
-      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER' },
+      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER', consentRequired: false },
     );
 
     // 1. Sắp tới
@@ -333,7 +333,7 @@ describe('MyScreen', () => {
   it('AC-11: an OWNER on /lich-cua-toi ends on /chu-san/yeu-cau', async () => {
     renderScreen(
       ['/lich-cua-toi'],
-      { id: '00000000-0000-4000-8000-000000000099', name: 'Chủ sân Bình', role: 'OWNER' },
+      { id: '00000000-0000-4000-8000-000000000099', name: 'Chủ sân Bình', role: 'OWNER', consentRequired: false },
     );
 
     await waitFor(() => {
@@ -346,7 +346,7 @@ describe('MyScreen', () => {
     vi.mocked(clientModule.api).mockImplementation(async () => []);
     renderScreen(
       ['/lich-cua-toi'],
-      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER' },
+      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER', consentRequired: false },
     );
 
     expect(await screen.findByText('Chưa có booking sắp tới')).toBeDefined();
@@ -375,7 +375,7 @@ describe('MyScreen', () => {
     vi.mocked(clientModule.api).mockRejectedValueOnce(new TypeError('Failed to fetch'));
     renderScreen(
       ['/lich-cua-toi'],
-      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER' },
+      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER', consentRequired: false },
     );
 
     expect(await screen.findByText('Không tải được')).toBeDefined();
@@ -415,7 +415,7 @@ describe('MyScreen', () => {
 
     renderScreen(
       ['/lich-cua-toi'],
-      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER' },
+      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER', consentRequired: false },
       now,
     );
 
@@ -535,7 +535,7 @@ describe('MyScreen', () => {
     const now = new Date('2026-11-02T10:00:00+07:00');
     renderScreen(
       ['/lich-cua-toi'],
-      { id: userId, name: 'User 1', role: 'USER' },
+      { id: userId, name: 'User 1', role: 'USER', consentRequired: false },
       now,
     );
 
@@ -590,7 +590,7 @@ describe('MyScreen', () => {
 
     renderScreen(
       ['/lich-cua-toi'],
-      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER' },
+      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER', consentRequired: false },
     );
 
     await screen.findByRole('navigation', { name: 'Lịch của tôi' });
@@ -626,7 +626,7 @@ describe('MyScreen', () => {
     const now = new Date('2026-11-02T10:00:00+07:00');
     renderScreen(
       ['/lich-cua-toi'],
-      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER' },
+      { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER', consentRequired: false },
       now,
     );
 
@@ -684,10 +684,10 @@ describe('MyScreen', () => {
       match: null,
     };
 
-    let currentUser: { id: string; name: string; role: 'USER' } = {
+    let currentUser: { id: string; name: string; role: 'USER'; consentRequired: boolean } = {
       id: 'user-a',
       name: 'User A',
-      role: 'USER',
+      role: 'USER', consentRequired: false,
     };
 
     vi.mocked(clientModule.api).mockImplementation(async (path: string) => {
@@ -724,7 +724,7 @@ describe('MyScreen', () => {
     expect(screen.getByText('Đang tải')).toBeDefined();
 
     // User changes to User B while User A's request is still pending
-    currentUser = { id: 'user-b', name: 'User B', role: 'USER' };
+    currentUser = { id: 'user-b', name: 'User B', role: 'USER', consentRequired: false };
     rerender(
       <MemoryRouter initialEntries={['/lich-cua-toi']}>
         <Routes>
@@ -746,7 +746,7 @@ describe('MyScreen', () => {
   });
 });
 
-const CANCEL_USER = { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER' as const };
+const CANCEL_USER = { id: '00000000-0000-4000-8000-000000000001', name: 'User 1', role: 'USER' as const, consentRequired: false };
 const CANCEL_NOW = new Date('2026-11-02T10:00:00+07:00');
 
 function makeBooking(overrides: Partial<MyBookingView> & { id: string }): MyBookingView {
@@ -988,7 +988,7 @@ describe('MyScreen cancel', () => {
       if (path === '/api/bookings/mine') return pending;
       return [];
     });
-    let current: sessionModule.SessionContextType['user'] = { id: 'user-a', name: 'A', role: 'USER' };
+    let current: sessionModule.SessionContextType['user'] = { id: 'user-a', name: 'A', role: 'USER', consentRequired: false };
     vi.spyOn(sessionModule, 'useSession').mockImplementation(() => ({
       user: current,
       setUser: vi.fn(),

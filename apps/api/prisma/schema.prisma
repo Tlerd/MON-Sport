@@ -88,6 +88,8 @@ model User {
   deletedAt       DateTime? @db.Timestamptz(3)
   /// When the user agreed to the privacy notice at sign-up. Null for accounts that an admin or the seed created.
   consentAt       DateTime? @db.Timestamptz(3)
+  /// Brief F-044: LEGAL_DOCS_VERSION of the documents the user agreed to at consentAt. Null: agreed to no versioned document.
+  consentVersion  String?   @db.VarChar(20)
   /// Brief F-029: chosen at web sign-up. Null for app, Google, admin, and seed accounts.
   skillLevel      SkillLevel?
   /// The session guard refuses a cookie issued before this time. The admin unlock sets it. Null: no limit.

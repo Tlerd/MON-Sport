@@ -40,7 +40,7 @@ beforeEach(async () => {
 describe('POST /api/auth/register', () => {
   it('AC-1: a new phone number gets a USER account, a session, and the consent time', async () => {
     const res = await register(lan).expect(201);
-    expect(res.body).toEqual({ id: expect.any(String), name: 'Lan', role: 'USER' });
+    expect(res.body).toEqual({ id: expect.any(String), name: 'Lan', role: 'USER', consentRequired: false });
     expect(res.headers['set-cookie']?.[0]).toMatch(/^session=.+HttpOnly/);
     const me = await http().get('/api/auth/me').set('Cookie', res.headers['set-cookie']![0].split(';')[0]).expect(200);
     expect(me.body.name).toBe('Lan');

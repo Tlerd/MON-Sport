@@ -17,9 +17,9 @@ vi.mock('@monsport/client', async () => {
 
 type User = sessionModule.SessionContextType['user'];
 
-const USER: User = { id: 'u1', name: 'An', role: 'USER' };
-const OWNER: User = { id: 'o1', name: 'Bình', role: 'OWNER' };
-const ADMIN: User = { id: 'a1', name: 'Admin', role: 'ADMIN' };
+const USER: User = { id: 'u1', name: 'An', role: 'USER', consentRequired: false };
+const OWNER: User = { id: 'o1', name: 'Bình', role: 'OWNER', consentRequired: false };
+const ADMIN: User = { id: 'a1', name: 'Admin', role: 'ADMIN', consentRequired: false };
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const NOW = '2026-11-06T15:30:00+07:00';
@@ -611,7 +611,7 @@ describe('RequestsScreen', () => {
     const { rerender } = renderScreen(OWNER);
     await screen.findByText('Nguyễn Văn A');
 
-    const OWNER2: User = { id: 'o2', name: 'Cường', role: 'OWNER' };
+    const OWNER2: User = { id: 'o2', name: 'Cường', role: 'OWNER', consentRequired: false };
     vi.mocked(sessionModule.useSession).mockReturnValue({
       user: OWNER2,
       setUser: vi.fn(),

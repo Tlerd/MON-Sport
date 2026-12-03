@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
-import { errorMessage, GoogleCompleteRequest, GoogleLinkStartRequest, GoogleOtpRequest, type GooglePendingView, GoogleVerifyRequest, type OtpResponse, type SessionUser } from '@monsport/shared';
+import { errorMessage, GoogleCompleteRequest, LEGAL_DOCS_VERSION, GoogleLinkStartRequest, GoogleOtpRequest, type GooglePendingView, GoogleVerifyRequest, type OtpResponse, type SessionUser } from '@monsport/shared';
 import * as client from 'openid-client';
 import type { User } from '../../generated/prisma/client.js';
 import { Clock } from '../database/clock.js';
@@ -15,6 +15,7 @@ import {
   type GoogleVerifyPayload, issueSignedJson, readSession, readSignedJson, SESSION_COOKIE,
 } from './session.js';
 import { ThrottleService } from './throttle.service.js';
+import { toSessionUser } from './session-user.js';
 
 export interface GoogleCallbackCookie {
   name: string;
@@ -247,6 +248,7 @@ export class GoogleAuthService {
             email: pending.email,
             role: 'USER',
             consentAt: now,
+            consentVersion: LEGAL_DOCS_VERSION,
             phoneVerifiedAt: now,
             createdAt: now,
           },
@@ -256,7 +258,7 @@ export class GoogleAuthService {
       if (isUniqueViolation(error)) throw new ConflictException(PHONE_TAKEN);
       throw error;
     }
-    return { user: { id: user.id, name: user.name, role: user.role } };
+    return { user: toSessionUser(user) };
   }
 
   async verify(body: unknown, cookieHeader: string | undefined): Promise<{ user: SessionUser }> {
@@ -279,7 +281,7 @@ export class GoogleAuthService {
       if (rows.length === 0) throw new ForbiddenException(ACCOUNT_LOCKED);
       return rows[0];
     });
-    return { user: { id: updatedUser.id, name: updatedUser.name, role: updatedUser.role } };
+    return { user: toSessionUser(updatedUser) };
   }
 
   async unlink(userId: string): Promise<void> {
