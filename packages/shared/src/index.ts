@@ -14,4 +14,5 @@ export * from './rating.ts';
 export * from './mcp.ts';
 export * from './access-token.ts';
 export * from './oauth.ts';
+export * from './legal/index.ts';
 

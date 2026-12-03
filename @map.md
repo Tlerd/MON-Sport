@@ -381,5 +381,12 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - push.ts: PUSH_HOST_ALLOWLIST, isAllowedPushEndpoint, PushSubscribeRequest, PushUnsubscribeRequest, PushPublicKeyResponse, PushPayload
 - rating.ts: RATE_WINDOW_DAYS, RATE_TOO_EARLY, RATE_TOO_LATE, RATE_CANCELLED, RATE_NOT_PLAYER, RatePlayerRequest, …
 
+## packages/shared/src/legal/
+- bao-mat.ts: BAO_MAT
+- index.ts: LEGAL_DOCS_VERSION, LEGAL_DOCS_EFFECTIVE, LEGAL_DOCS
+- lien-he.ts: LIEN_HE
+- operator.ts: OperatorInfo, OPERATOR_INFO, LegalSection, LegalDoc
+- quy-che.ts: QUY_CHE
+
 ## packages/shared/
 - vitest.config.ts
