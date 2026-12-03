@@ -16,13 +16,13 @@ const joinedCalls = () => api().mock.calls.filter(([p]) => p === '/api/matches/j
 const USER_1: SessionUser = {
   id: '00000000-0000-4000-8000-0000000000a1',
   name: 'An',
-  role: 'USER',
+  role: 'USER', consentRequired: false,
 };
 
 const USER_2: SessionUser = {
   id: '00000000-0000-4000-8000-0000000000a2',
   name: 'Bình',
-  role: 'USER',
+  role: 'USER', consentRequired: false,
 };
 
 describe('useLobbyMatches', () => {

@@ -100,7 +100,7 @@ describe('HomePage (F-033)', () => {
   const user: SessionUser = {
     id: '0199a1b2-0000-7000-8000-000000000099',
     name: 'Nguyễn Thị Lan',
-    role: 'USER',
+    role: 'USER', consentRequired: false,
   };
 
   const myBookings: MyBookingView[] = [

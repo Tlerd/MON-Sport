@@ -18,7 +18,7 @@ function Probe() {
   return (
     <div>
       <span data-testid="user">{user ? user.id : 'none'}</span>
-      <button type="button" onClick={() => login({ id: 'u2', name: 'Bình', role: 'USER' })}>
+      <button type="button" onClick={() => login({ id: 'u2', name: 'Bình', role: 'USER', consentRequired: false })}>
         switch
       </button>
       <button type="button" onClick={() => void logout()}>

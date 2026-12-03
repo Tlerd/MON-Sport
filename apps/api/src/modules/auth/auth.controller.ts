@@ -13,8 +13,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ConsentInput,
   errorMessage,
+  LEGAL_DOCS_VERSION,
   LoginRequest,
+  Messages,
   type ProvidersResponse,
   RegisterRequest,
   type SessionUser,
@@ -27,7 +30,8 @@ import { NO_USER_HASH, refuseWhenThrottled, startSession } from './auth-helpers.
 import { GOOGLE_CONFIG, type GoogleConfig } from './google.config.js';
 import { Passwords } from './passwords.js';
 import { SESSION_COOKIE } from './session.js';
-import { type AuthedRequest, SessionGuard } from './session.guard.js';
+import { type AuthedRequest, Roles, SessionGuard } from './session.guard.js';
+import { toSessionUser } from './session-user.js';
 import { ThrottleService } from './throttle.service.js';
 
 @Controller('auth')
@@ -49,9 +53,9 @@ export class AuthController {
     refuseWhenThrottled(res, await this.throttle.consumeRegister(req.ip));
     const now = this.clock.now();
     const { consent: _consent, ...account } = input.data;
-    const user = await this.accounts.create({ ...account, role: 'USER', consentAt: now, createdAt: now });
+    const user = await this.accounts.create({ ...account, role: 'USER', consentAt: now, consentVersion: LEGAL_DOCS_VERSION, createdAt: now });
     startSession(res, user.id, this.clock.now());
-    return { id: user.id, name: user.name, role: user.role };
+    return toSessionUser(user);
   }
 
   @Post('login')
@@ -67,7 +71,7 @@ export class AuthController {
     await this.throttle.loginSucceeded(input.data.phone);
     if (user.lockedAt) throw new ForbiddenException('Tài khoản đã bị khóa. Liên hệ admin của MONSPORT');
     startSession(res, user.id, this.clock.now());
-    return { id: user.id, name: user.name, role: user.role };
+    return toSessionUser(user);
   }
 
   @Post('logout')
@@ -79,7 +83,24 @@ export class AuthController {
   @Get('me')
   @UseGuards(SessionGuard)
   me(@Req() req: AuthedRequest): SessionUser {
-    return { id: req.user.id, name: req.user.name, role: req.user.role };
+    const { id, name, role, consentRequired } = req.user;
+    return { id, name, role, consentRequired };
+  }
+
+  @Post('consent')
+  @HttpCode(200)
+  @UseGuards(SessionGuard)
+  @Roles('OWNER', 'USER', 'STAFF')
+  async consent(@Body() body: unknown, @Req() req: AuthedRequest): Promise<SessionUser> {
+    if (!ConsentInput.safeParse(body).success) throw new BadRequestException(Messages.consent);
+    const active = { id: req.user.id, lockedAt: null, deletedAt: null };
+    await this.prisma.user.updateMany({
+      where: { ...active, OR: [{ consentVersion: null }, { consentVersion: { not: LEGAL_DOCS_VERSION } }] },
+      data: { consentAt: this.clock.now(), consentVersion: LEGAL_DOCS_VERSION },
+    });
+    const user = await this.prisma.user.findUnique({ where: active });
+    if (!user) throw new UnauthorizedException('Bạn cần đăng nhập');
+    return toSessionUser(user);
   }
 
   @Get('providers')

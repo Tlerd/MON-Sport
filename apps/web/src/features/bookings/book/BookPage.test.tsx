@@ -35,6 +35,7 @@ describe('BookPage (F-017)', () => {
     id: '0199a1b2-0000-7000-8000-000000000002',
     name: 'An',
     role: 'USER' as const,
+    consentRequired: false,
   };
 
   let currentUser: typeof user | null = user;

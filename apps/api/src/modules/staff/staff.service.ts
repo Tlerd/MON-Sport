@@ -51,7 +51,6 @@ export class StaffService {
             passwordHash,
             role: 'STAFF',
             staffVenueId: venueId,
-            consentAt: now,
             createdAt: now,
           },
         });

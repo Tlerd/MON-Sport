@@ -106,7 +106,7 @@ describe('Lobby (F-011 and F-012)', () => {
   });
 
   it('AC-5: the detail panel shows the hero, the facts row, the players progress bar, and the player grid', async () => {
-    const chiUser: SessionUser = { id: '0199a1b2-0000-7000-8000-000000000102', name: 'Chi', role: 'USER' };
+    const chiUser: SessionUser = { id: '0199a1b2-0000-7000-8000-000000000102', name: 'Chi', role: 'USER', consentRequired: false };
     const detail: MatchDetailView = {
       ...m1,
       joinedCount: 2,
@@ -149,8 +149,8 @@ describe('Lobby (F-011 and F-012)', () => {
   });
 
   it('AC-11: match detail view, join/leave cycle, 409 alert, host tel links without leave button, and guest login prompt', async () => {
-    const chiUser: SessionUser = { id: '0199a1b2-0000-7000-8000-000000000102', name: 'Chi', role: 'USER' };
-    const anHost: SessionUser = { id: m1.hostId, name: 'An', role: 'USER' };
+    const chiUser: SessionUser = { id: '0199a1b2-0000-7000-8000-000000000102', name: 'Chi', role: 'USER', consentRequired: false };
+    const anHost: SessionUser = { id: m1.hostId, name: 'An', role: 'USER', consentRequired: false };
 
     const matchT = { ...m1, joinedCount: 2, capacity: 4 };
     const detailTNone: MatchDetailView = {
@@ -376,7 +376,7 @@ describe('Lobby (F-011 and F-012)', () => {
   });
 
   it('AC-12: shows "Host duyệt" badge on APPROVAL match, lets player request and cancel request, and shows rejected state without join button', async () => {
-    const lanUser: SessionUser = { id: '0199a1b2-0000-7000-8000-000000000105', name: 'Lan', role: 'USER' };
+    const lanUser: SessionUser = { id: '0199a1b2-0000-7000-8000-000000000105', name: 'Lan', role: 'USER', consentRequired: false };
     const mInstant = { ...m1, joinMode: 'INSTANT' as const };
     const mApproval = {
       ...m2,
@@ -500,7 +500,7 @@ describe('Lobby (F-011 and F-012)', () => {
   });
 
   it('AC-13: host sees pending queue, reloads on SSE match event, approves and rejects requests, and shows 409 alert on full match', async () => {
-    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER' };
+    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER', consentRequired: false };
     const lanId = '0199a1b2-0000-7000-8000-000000000105';
     const minhId = '0199a1b2-0000-7000-8000-000000000106';
 
@@ -626,7 +626,7 @@ describe('Lobby (F-011 and F-012)', () => {
       return { promise, resolve };
     }
 
-    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER' };
+    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER', consentRequired: false };
     const lanId = '0199a1b2-0000-7000-8000-000000000105';
     const minhId = '0199a1b2-0000-7000-8000-000000000106';
 
@@ -736,7 +736,7 @@ describe('Lobby (F-011 and F-012)', () => {
     }
     vi.stubGlobal('EventSource', MockEventSource);
 
-    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER' };
+    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER', consentRequired: false };
     const lanId = '0199a1b2-0000-7000-8000-000000000105';
     const mApproval = { ...m1, joinMode: 'APPROVAL' as const, capacity: 4, joinedCount: 1 };
 
@@ -835,7 +835,7 @@ describe('Lobby (F-011 and F-012)', () => {
       return { promise, resolve };
     }
 
-    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER' };
+    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER', consentRequired: false };
     const lanId = '0199a1b2-0000-7000-8000-000000000105';
     const minhId = '0199a1b2-0000-7000-8000-000000000106';
     const mApproval = { ...m1, joinMode: 'APPROVAL' as const, capacity: 4, joinedCount: 1 };
@@ -987,7 +987,7 @@ describe('Lobby (F-011 and F-012)', () => {
   });
 
   it('AC-9: in host queue, each requester shows reputation: "4,5 ★ (12) · 1 lần vắng", omits no-show count when 0, shows "Chưa có đánh giá" when unrated, and "Chưa có sao · 2 lần vắng" when only no-shows exist', async () => {
-    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER' };
+    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER', consentRequired: false };
     const mApproval = { ...m1, joinMode: 'APPROVAL' as const, capacity: 6, joinedCount: 1 };
     const detailView: MatchDetailView = {
       ...mApproval,
@@ -1082,7 +1082,7 @@ describe('Lobby (F-011 and F-012)', () => {
   });
 
   it('AC-6: opens detail for match B when loaded at /phong-cho?tran=<id of B>', async () => {
-    const viewerUser: SessionUser = { id: '0199a1b2-0000-7000-8000-000000000199', name: 'Bình', role: 'USER' };
+    const viewerUser: SessionUser = { id: '0199a1b2-0000-7000-8000-000000000199', name: 'Bình', role: 'USER', consentRequired: false };
     const detailB: MatchDetailView = {
       ...m2,
       viewerRole: 'NONE',
@@ -1121,7 +1121,7 @@ describe('Lobby (F-011 and F-012)', () => {
   });
 
   it('reloads the request queue after a failed request decision while keeping the error alert', async () => {
-    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER' };
+    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER', consentRequired: false };
     const lanId = '0199a1b2-0000-7000-8000-000000000105';
     const mApproval = { ...m1, joinMode: 'APPROVAL' as const, capacity: 4, joinedCount: 1 };
     const detail: MatchDetailView = {
@@ -1164,7 +1164,7 @@ describe('Lobby (F-011 and F-012)', () => {
   });
 
   it('keeps request row buttons disabled across closing and reopening a match while decision is in flight', async () => {
-    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER' };
+    const hostUser: SessionUser = { id: m1.hostId, name: 'An', role: 'USER', consentRequired: false };
     const lanId = '0199a1b2-0000-7000-8000-000000000105';
     const mApproval = { ...m1, joinMode: 'APPROVAL' as const, capacity: 4, joinedCount: 1 };
     const detail: MatchDetailView = {

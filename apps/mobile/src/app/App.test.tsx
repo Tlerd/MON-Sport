@@ -69,7 +69,7 @@ describe('App Shell', () => {
     }) as typeof clientModule.api);
 
     vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-      user: { id: 'o1', name: 'Bình', role: 'OWNER' },
+      user: { id: 'o1', name: 'Bình', role: 'OWNER', consentRequired: false },
       setUser: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
@@ -120,7 +120,7 @@ describe('App Shell', () => {
 
   it('AC-13: admin logged in sees "Dùng web để quản trị", link to /admin, and no tab bar', () => {
     vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-      user: { id: 'a1', name: 'Admin', role: 'ADMIN' },
+      user: { id: 'a1', name: 'Admin', role: 'ADMIN', consentRequired: false },
       setUser: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
@@ -143,7 +143,7 @@ describe('App Shell', () => {
   it('Q4: admin sees a secondary "Đăng xuất" button, 44px high, that calls logout', () => {
     const logout = vi.fn();
     vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-      user: { id: 'a1', name: 'Admin', role: 'ADMIN' },
+      user: { id: 'a1', name: 'Admin', role: 'ADMIN', consentRequired: false },
       setUser: vi.fn(),
       login: vi.fn(),
       logout,
@@ -165,7 +165,7 @@ describe('App Shell', () => {
 
   it('AC-1: STAFF logged in sees "Dùng web cho nhân viên", link to /chu-san/yeu-cau, and no tab bar', () => {
     vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-      user: { id: 's1', name: 'Nhân viên', role: 'STAFF' },
+      user: { id: 's1', name: 'Nhân viên', role: 'STAFF', consentRequired: false },
       setUser: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
@@ -189,7 +189,7 @@ describe('App Shell', () => {
   it('AC-2: STAFF sees a secondary "Đăng xuất" button, 44px high, that calls logout', () => {
     const logout = vi.fn();
     vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-      user: { id: 's1', name: 'Nhân viên', role: 'STAFF' },
+      user: { id: 's1', name: 'Nhân viên', role: 'STAFF', consentRequired: false },
       setUser: vi.fn(),
       login: vi.fn(),
       logout,
@@ -210,7 +210,7 @@ describe('App Shell', () => {
   });
 
   it('AC-14: render SessionProvider + App at /toi, log in as an OWNER through the sheet, assert the owner tab labels appear', async () => {
-    let currentUser: { id: string; name: string; role: 'ADMIN' | 'OWNER' | 'USER' } | null = null;
+    let currentUser: { id: string; name: string; role: 'ADMIN' | 'OWNER' | 'USER'; consentRequired: boolean } | null = null;
 
     vi.mocked(clientModule.api).mockImplementation(async (path: string, init?: any) => {
       if (path === '/api/auth/me') {
@@ -220,7 +220,7 @@ describe('App Shell', () => {
       if (path === '/api/auth/login') {
         const body = init?.json as { phone: string; password: string };
         if (body.phone === '0901234567' && body.password === 'matkhau123') {
-          currentUser = { id: 'o1', name: 'Bình', role: 'OWNER' };
+          currentUser = { id: 'o1', name: 'Bình', role: 'OWNER', consentRequired: false };
           return { ok: true };
         }
         throw new ApiError(401, 'Sai số điện thoại hoặc mật khẩu');
@@ -296,7 +296,7 @@ describe('App Shell', () => {
       items: [mk(1, null), mk(2, null), mk(3, '2026-11-03T02:00:00.000Z')],
     });
     vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-      user: { id: 'u1', name: 'An', role: 'USER' },
+      user: { id: 'u1', name: 'An', role: 'USER', consentRequired: false },
       setUser: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
@@ -325,7 +325,7 @@ describe('App Shell', () => {
   describe('AC-9 shell unread count', () => {
     const asUser = (role: 'USER' | 'OWNER' | 'ADMIN' | 'STAFF' | null) =>
       vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-        user: role ? { id: 'u1', name: 'An', role } : null,
+        user: role ? { id: 'u1', name: 'An', role, consentRequired: false } : null,
         setUser: vi.fn(),
         login: vi.fn(),
         logout: vi.fn(),
@@ -489,7 +489,7 @@ describe('App Shell', () => {
     const PENDING = '/api/owner/bookings?status=PENDING';
     const asOwner = () =>
       vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-        user: { id: 'o1', name: 'Bình', role: 'OWNER' },
+        user: { id: 'o1', name: 'Bình', role: 'OWNER', consentRequired: false },
         setUser: vi.fn(),
         login: vi.fn(),
         logout: vi.fn(),
@@ -707,7 +707,7 @@ describe('App Shell', () => {
   it('fix-1 owner on / ends on /chu-san/yeu-cau', async () => {
     vi.mocked(clientModule.api).mockResolvedValue([]);
     vi.spyOn(sessionModule, 'useSession').mockReturnValue({
-      user: { id: 'o1', name: 'Bình', role: 'OWNER' },
+      user: { id: 'o1', name: 'Bình', role: 'OWNER', consentRequired: false },
       setUser: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),

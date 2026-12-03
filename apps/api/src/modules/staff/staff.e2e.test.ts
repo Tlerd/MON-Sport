@@ -84,7 +84,7 @@ beforeEach(async () => {
 });
 
 describe('Staff module (F-031)', () => {
-  it('AC-2: creates STAFF user with staffVenueId, consentAt, hashed password, returns 201 StaffView, and returns 409 when phone taken', async () => {
+  it('AC-2: creates STAFF user with staffVenueId, hashed password, returns 201 StaffView, and returns 409 when phone taken', async () => {
     const res = await as('Bình')
       .post(`/api/owner/venues/${ids.venueBình}/staff`, {
         name: 'Nhân viên A',
@@ -103,7 +103,6 @@ describe('Staff module (F-031)', () => {
     const dbUser = await db.user.findUniqueOrThrow({ where: { phone: '0988888881' } });
     expect(dbUser.role).toBe('STAFF');
     expect(dbUser.staffVenueId).toBe(ids.venueBình);
-    expect(dbUser.consentAt).toEqual(NOW);
     expect(dbUser.passwordHash).not.toBe('secure-password-1');
 
     const conflict = await as('Bình')
@@ -401,5 +400,22 @@ describe('Staff module (F-031)', () => {
       await lockTx.catch(() => {});
       await createReq?.catch(() => {});
     }
+  });
+});
+
+describe('brief F-044', () => {
+  it('AC-3: an owner creates a staff account with consentAt and consentVersion null', async () => {
+    await as('Bình')
+      .post(`/api/owner/venues/${ids.venueBình}/staff`, {
+        name: 'Nhân viên B',
+        phone: '0988888882',
+        password: 'secure-password-2',
+        consent: true,
+      })
+      .expect(201);
+
+    const stored = await db.user.findUniqueOrThrow({ where: { phone: '0988888882' } });
+    expect(stored.consentAt).toBeNull();
+    expect(stored.consentVersion).toBeNull();
   });
 });

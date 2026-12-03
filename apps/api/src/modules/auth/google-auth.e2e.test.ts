@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { Logger, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
-import { vnDateString } from '@monsport/shared';
+import { LEGAL_DOCS_VERSION, vnDateString } from '@monsport/shared';
 import * as jose from 'jose';
 import * as client from 'openid-client';
 import request from 'supertest';
@@ -229,7 +229,7 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
       .send({ name: 'Lan', phone: '0901112233', code: sentCode, consent: true })
       .expect(201);
 
-    expect(compRes.body).toEqual({ id: expect.any(String), name: 'Lan', role: 'USER' });
+    expect(compRes.body).toEqual({ id: expect.any(String), name: 'Lan', role: 'USER', consentRequired: false });
     const sessionCookie = getCookie(compRes, SESSION_COOKIE);
     expect(sessionCookie).toBeDefined();
 
@@ -1603,7 +1603,7 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
       .send({ code })
       .expect(200);
 
-    expect(verifyRes.body).toEqual({ id: an.id, name: 'An', role: 'USER' });
+    expect(verifyRes.body).toEqual({ id: an.id, name: 'An', role: 'USER', consentRequired: true });
     const sessionCookie = getCookie(verifyRes, SESSION_COOKIE);
     expect(sessionCookie).toBeDefined();
 
@@ -1973,5 +1973,52 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
       .set('Cookie', `google_pending=${p31}`)
       .send({ name: 'Probe', phone: '0903000099', code: '000000', consent: true })
       .expect(429);
+  });
+});
+
+describe('brief F-044', () => {
+  it('AC-2: a Google sign-up stores consentAt as the creation time and consentVersion as LEGAL_DOCS_VERSION', async () => {
+    const pending = issueSignedJson(GOOGLE_PENDING_COOKIE, {
+      typ: 'google_pending',
+      sub: 'g-044',
+      email: 'lan@example.com',
+      name: 'Lan',
+      exp: now.getTime() + 30 * 60_000,
+    });
+    await otpService.issue('0901112233', 'google_signup');
+    const [, code] = vi.mocked(fakeOtpSender.send).mock.calls[0];
+
+    const res = await http()
+      .post('/api/auth/google/complete')
+      .set('Cookie', `google_pending=${pending}`)
+      .send({ name: 'Lan', phone: '0901112233', code, consent: true })
+      .expect(201);
+
+    expect(res.body).toEqual({ id: expect.any(String), name: 'Lan', role: 'USER', consentRequired: false });
+    const stored = await db.user.findUniqueOrThrow({ where: { phone: '0901112233' } });
+    expect(stored.consentAt).toEqual(now);
+    expect(stored.consentVersion).toBe(LEGAL_DOCS_VERSION);
+  });
+
+  it('AC-4: Google verify returns consentRequired false for a user who agreed to LEGAL_DOCS_VERSION', async () => {
+    const chi = await db.user.create({
+      data: { name: 'Chi', phone: '0901234568', googleSub: 'g-chi', consentAt: now, consentVersion: LEGAL_DOCS_VERSION },
+    });
+    const verifyCookie = issueSignedJson(GOOGLE_VERIFY_COOKIE, {
+      typ: 'google_verify',
+      userId: chi.id,
+      sub: 'g-chi',
+      exp: now.getTime() + 10 * 60_000,
+    });
+    await otpService.issue('0901234568', 'google_verify');
+    const [, code] = vi.mocked(fakeOtpSender.send).mock.calls[0];
+
+    const res = await http()
+      .post('/api/auth/google/verify')
+      .set('Cookie', `google_verify=${verifyCookie}`)
+      .send({ code })
+      .expect(200);
+
+    expect(res.body).toEqual({ id: chi.id, name: 'Chi', role: 'USER', consentRequired: false });
   });
 });

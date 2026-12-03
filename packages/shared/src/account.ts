@@ -59,6 +59,9 @@ export const RegisterRequest = z
   .superRefine(notWeak);
 export type RegisterRequest = z.infer<typeof RegisterRequest>;
 
+export const ConsentInput = z.object({ consent: z.literal(true, { error: Messages.consent }) });
+export type ConsentInput = z.infer<typeof ConsentInput>;
+
 export const CreateOwnerRequest = z.object({ name: Name, phone: Phone, password: Password }).superRefine(notWeak);
 export type CreateOwnerRequest = z.infer<typeof CreateOwnerRequest>;
 
