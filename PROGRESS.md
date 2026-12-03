@@ -20,6 +20,7 @@ This file holds what git and the tests cannot show. Rewrite it in place when the
 
 - F-004 step 4 (live): the Google sign-in code and the eSMS adapter (`apps/api/src/modules/otp/otp-sender.ts`) are built. Choose the SMS provider, register a brandname, do the Google console steps of the brief, then send the client ID. Then brief F-018 (Zalo, OTP over ZNS). Web Push (F-014) is not done until an Android phone passes.
 - V2: the intake `docs/requirements/intake-monsport-v2.md` stays `proposed` until the owner accepts it (`HUMAN_DECISIONS.md` row 54). W6 (payment) does not start before that. Defaults that wait for the owner: rows 54 to 61, and 69 to 72.
+- Legal launch audit (`docs/phap-ly/kiem-tra-ra-mat.md`, 2026-12-03): 5 of 26 applicable criteria met. The real trial waits for `HUMAN_DECISIONS.md` rows 82 to 88 (legal entity, Bộ Công Thương registration, data location, lawyer). Agents can write briefs F-043 to F-050 from that report, F-043 first.
 - `verify-flow` on live: the owner runs it with the accounts in `D:/runenv/verify.env`; an agent never signs in to the live service with a password. Last live runs: web V2 on 2026-11-14 (`952c5f7`, 24 PASS), F-033 on 2026-11-14 (`60100fa`; `/` at 390px fixed in PR #251), `web-responsive` on `58d05c2` (15 PASS). The admin routes need `VERIFY_ADMIN_PHONE` and `VERIFY_ADMIN_PASSWORD`.
 
 ## Next step for agents
