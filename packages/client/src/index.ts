@@ -12,3 +12,4 @@ export * from './owner-requests.ts';
 export * from './owner-revenue.ts';
 export * from './owner-schedule.ts';
 export * from './push.ts';
+export * from './rating.ts';

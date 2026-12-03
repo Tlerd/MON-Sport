@@ -1,6 +1,6 @@
-import { CALL_OWNER_MESSAGE, type JoinMode, type MatchStatus, type MatchView, type MyBookingView, RATE_WINDOW_DAYS, userCancelDecision } from '@monsport/shared';
+import { CALL_OWNER_MESSAGE, type JoinMode, type MatchStatus, type MatchView, type MyBookingView, userCancelDecision } from '@monsport/shared';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
-import { errorMessage, api, formatDay, formatSlot, formatTime, formatVnd } from '@monsport/client';
+import { api, canRateBooking, errorMessage, formatDay, formatSlot, formatTime, formatVnd } from '@monsport/client';
 import { EmptyState } from '../../components/EmptyState.tsx';
 import { StatusBadge } from '../../components/StatusBadge.tsx';
 import { CancelAsk, useCancelFlow } from './cancel.tsx';
@@ -141,13 +141,7 @@ export function MyBookings({ refresh = 0, onMatchChanged }: { refresh?: number; 
               b.status === 'REJECTED';
             const activeMatch = b.match && (b.match.status === 'OPEN' || b.match.status === 'FULL') ? b.match : null;
             const canOpenMatch = !b.match && (b.status === 'PENDING' || b.status === 'CONFIRMED') && startAt.getTime() > now.getTime();
-            const rateWindowMs = RATE_WINDOW_DAYS * 24 * 60 * 60 * 1000;
-            const canRate =
-              Boolean(b.match) &&
-              b.status === 'CONFIRMED' &&
-              b.match!.status !== 'CANCELLED' &&
-              now.getTime() >= startAt.getTime() &&
-              now.getTime() <= startAt.getTime() + rateWindowMs;
+            const canRate = canRateBooking(b, now);
             const label = `${b.venueName} · ${b.courtName}, ${formatSlot(b.startAt, b.endAt)}`;
             return (
               <li key={b.id} className={`card ticket si-item ${isMuted ? 'is-muted' : ''}`.trim()} data-status={b.status}>

@@ -3,10 +3,9 @@ import {
   type MatchDetailView,
   type MatchRequestView,
   type MatchView,
-  type PlayerReputation,
   type SessionUser,
 } from '@monsport/shared';
-import { formatDay, formatTime, formatVnd } from '@monsport/client';
+import { formatDay, formatReputation, formatTime, formatVnd } from '@monsport/client';
 import { ArrowLeft } from 'lucide-react';
 import { Avatar } from '../../components/Avatar.tsx';
 import { CourtArt } from '../../components/CourtArt.tsx';
@@ -14,20 +13,6 @@ import { EmptyState } from '../../components/EmptyState.tsx';
 import { BOOKING_BADGE, SPORT_LABEL } from '../../components/MatchCard.tsx';
 import { SportIcon } from '../../components/SportIcon.tsx';
 import { StatusBadge } from '../../components/StatusBadge.tsx';
-
-export function formatReputation(rep?: PlayerReputation | null): string {
-  if (!rep) return 'Chưa có đánh giá';
-  const { ratingAvg, ratingCount, noShowCount } = rep;
-  if (ratingAvg !== null && ratingCount > 0) {
-    const avgStr = ratingAvg.toLocaleString('vi-VN');
-    const starPart = `${avgStr} ★ (${ratingCount})`;
-    return noShowCount > 0 ? `${starPart} · ${noShowCount} lần vắng` : starPart;
-  }
-  if (noShowCount > 0) {
-    return `Chưa có sao · ${noShowCount} lần vắng`;
-  }
-  return 'Chưa có đánh giá';
-}
 
 interface MatchDetailPanelProps {
   selectedMatch: MatchView | null;
