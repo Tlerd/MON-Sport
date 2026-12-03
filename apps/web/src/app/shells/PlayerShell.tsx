@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Avatar } from '../../components/Avatar.tsx';
 import { useToast } from '../../components/Toast.tsx';
+import { LegalFooter } from '../../features/legal/LegalFooter.tsx';
 import { useSession } from '../session.tsx';
 import { navClass, ROLE_LABEL, TopBar } from './TopBar.tsx';
 import { useDrawerFocus } from './useDrawerFocus.ts';
@@ -49,7 +50,7 @@ export function PlayerShell() {
   }, [drawerOpen]);
 
   return (
-    <div>
+    <div className="shell">
       <TopBar
         homeTo="/"
         hasSidebar
@@ -205,6 +206,7 @@ export function PlayerShell() {
       <main className="player-main">
         <Outlet />
       </main>
+      <LegalFooter />
     </div>
   );
 }

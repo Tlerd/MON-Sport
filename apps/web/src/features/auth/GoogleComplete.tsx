@@ -1,4 +1,4 @@
-import { PRIVACY_NOTICE, type GooglePendingView, type SessionUser } from '@monsport/shared';
+import { LEGAL_DOCS, PRIVACY_NOTICE, type GooglePendingView, type SessionUser } from '@monsport/shared';
 import { type FormEvent, useEffect, useState } from 'react';
 import { ApiError, errorMessage, api } from '@monsport/client';
 import { AuthCard } from './AuthCard.tsx';
@@ -165,15 +165,28 @@ export function GoogleComplete({ onLogin }: { onLogin: (user: SessionUser) => vo
             <p key={paragraph}>{paragraph}</p>
           ))}
         </div>
-        <label className="consent">
-          <input
-            type="checkbox"
-            aria-describedby="privacy-notice"
-            checked={consent}
-            onChange={(e) => setConsent(e.target.checked)}
-          />
-          <span>Tôi đã đọc và đồng ý với thông báo bảo vệ dữ liệu cá nhân ở trên.</span>
-        </label>
+        <div className="consent-block">
+          <label className="consent">
+            <input
+              type="checkbox"
+              aria-describedby="privacy-notice"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+            />
+            <span>Tôi đã đọc và đồng ý với thông báo bảo vệ dữ liệu cá nhân ở trên.</span>
+          </label>
+          <p className="consent-links">
+            Xem{' '}
+            <a href={LEGAL_DOCS.BAO_MAT.path} target="_blank" rel="noopener noreferrer" className="link">
+              {LEGAL_DOCS.BAO_MAT.title}
+            </a>
+            {' và '}
+            <a href={LEGAL_DOCS.QUY_CHE.path} target="_blank" rel="noopener noreferrer" className="link">
+              {LEGAL_DOCS.QUY_CHE.title}
+            </a>
+            .
+          </p>
+        </div>
 
         <div>
           <button

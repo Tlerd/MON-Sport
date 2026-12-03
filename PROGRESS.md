@@ -25,7 +25,7 @@ This file holds what git and the tests cannot show. Rewrite it in place when the
 
 ## Next step for agents
 
-0. F-043 step 1 merged (PR #346). Next: F-043 step 2 (web pages), then step 3 (app pages), per the brief.
+0. F-043 step 2 merged. Next: F-043 step 3 (app pages), per the brief.
 
 1. App port of W2 to W5 is done: F-039, F-040, F-041, and F-042 (reputation). Next app work comes from the open lows below or from the owner.
 2. Open lows: deferred mobile lows F-022 D-8, F-023 D-1 (waits for question 2), F-025 D-8, F-026 D-6 to D-8; dedicated `MatchPlayer.requestedAt` schema slice for the PR #315 round-2 cross-week `ACTIVE` (week 1) -> `LEFT` (week 2) -> `PENDING` (week 2) active-user edge case; F-042 lows of PR #341: reset `rateMatchId` in `MyScreen.tsx` when the user changes, and add `RatingSheet.test.tsx` cases for a preloaded no-show, a failed GET, and "Lưu" disabled at start.

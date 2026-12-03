@@ -492,4 +492,35 @@ describe('Google Auth Web Screens (F-004)', () => {
     expect((await screen.findByRole('status')).textContent).toBe('Đã gỡ liên kết Google');
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('AC-10: GoogleComplete consent area shows Chính sách bảo mật and Quy chế hoạt động links outside the checkbox label without toggling it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ name: 'Lan', email: 'lan@example.com' }),
+      }),
+    );
+    render(<GoogleComplete onLogin={vi.fn()} />);
+    expect(await screen.findByText('lan@example.com')).toBeTruthy();
+
+    const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
+    const label = checkbox.closest('label');
+    expect(label).toBeTruthy();
+    expect(checkbox.checked).toBe(false);
+
+    for (const [title, path] of [
+      ['Chính sách bảo mật', '/chinh-sach-bao-mat'],
+      ['Quy chế hoạt động', '/quy-che'],
+    ] as const) {
+      const link = screen.getByRole('link', { name: title });
+      expect(link.getAttribute('href')).toBe(path);
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(label!.contains(link)).toBe(false);
+      fireEvent.click(link);
+      expect(checkbox.checked).toBe(false);
+    }
+  });
 });

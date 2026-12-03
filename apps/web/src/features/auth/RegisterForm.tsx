@@ -1,4 +1,4 @@
-import { PRIVACY_NOTICE, SKILL_LEVEL_LABELS, SKILL_LEVEL_REQUIRED_MESSAGE, type SessionUser, type SkillLevel } from '@monsport/shared';
+import { LEGAL_DOCS, PRIVACY_NOTICE, SKILL_LEVEL_LABELS, SKILL_LEVEL_REQUIRED_MESSAGE, type SessionUser, type SkillLevel } from '@monsport/shared';
 import { type FormEvent, useRef, useState } from 'react';
 import { api } from '@monsport/client';
 import { GoogleButton } from './GoogleButton.tsx';
@@ -80,10 +80,23 @@ export function RegisterForm({ onLogin }: { onLogin: (user: SessionUser) => void
         <div id="privacy-notice" className="privacy" role="region" aria-label="Thông báo bảo vệ dữ liệu cá nhân" tabIndex={0}>
           {PRIVACY_NOTICE.split('\n').map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
         </div>
-        <label className="consent">
-          <input type="checkbox" aria-describedby="privacy-notice" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          <span>Tôi đã đọc và đồng ý với thông báo bảo vệ dữ liệu cá nhân ở trên.</span>
-        </label>
+        <div className="consent-block">
+          <label className="consent">
+            <input type="checkbox" aria-describedby="privacy-notice" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <span>Tôi đã đọc và đồng ý với thông báo bảo vệ dữ liệu cá nhân ở trên.</span>
+          </label>
+          <p className="consent-links">
+            Xem{' '}
+            <a href={LEGAL_DOCS.BAO_MAT.path} target="_blank" rel="noopener noreferrer" className="link">
+              {LEGAL_DOCS.BAO_MAT.title}
+            </a>
+            {' và '}
+            <a href={LEGAL_DOCS.QUY_CHE.path} target="_blank" rel="noopener noreferrer" className="link">
+              {LEGAL_DOCS.QUY_CHE.title}
+            </a>
+            .
+          </p>
+        </div>
         {error && (
           <p id={hasSkillError ? 'skill-level-error' : undefined} className="error bad" role="alert">
             {error}
