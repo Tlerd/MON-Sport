@@ -53,7 +53,7 @@ Cột "Chặn" ghi việc dừng lại vì câu hỏi. "Không" nghĩa là việ
 | 88 | Mẫu web "Ra Sân" (ADR 0009) lấy từ đâu? Bạn có quyền dùng bố cục và hình của nó không? | Giữ giao diện hiện tại | Không | `docs/phap-ly/kiem-tra-ra-mat.md` |
 | 89 | Đóng đăng ký công khai tới khi có pháp nhân và đăng ký Bộ Công Thương? Nguồn: Luật 122/2025 Đ14 K2, NĐ 248/2026 Đ25 K1 | Giữ mở, vì bản live chỉ có dữ liệu demo | Không | F-043 |
 | 90 | Đầu mối liên hệ và thời hạn giải quyết khiếu nại | Kênh chưa mở. Khi mở: 2 ngày làm việc phản hồi đầu, 7 ngày làm việc thương lượng | Không | F-043 |
-| 91 | Người dùng dưới 16 tuổi: hỏi tuổi và xin đồng ý của người đại diện khi đăng ký? Mặc định an toàn: có. Nguồn: Luật 91/2025 Đ24 K1. Tuổi 16 cần đối chiếu Luật Trẻ em | Chưa làm, văn bản nói app chưa xác minh tuổi | Thử nghiệm thật | F-043 |
+| 91 | Người dùng dưới 16 tuổi: hỏi tuổi và xin đồng ý của người đại diện khi đăng ký? Mặc định an toàn: có. Nguồn: Luật 91/2025 Điều 24. Tuổi 16 cần đối chiếu Luật Trẻ em | Chưa làm, văn bản nói app chưa xác minh tuổi | Thử nghiệm thật | F-043 |
 
 Các câu hỏi chi tiết giao diện có mặc định đã làm xong (dòng 10, 12 đến 25, 28 đến 44, 47, 48, 51 đến 53) nằm ở `docs/quyet-dinh-luu-tru.md`. Bạn vẫn trả lời được bất kỳ lúc nào.
 

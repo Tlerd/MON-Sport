@@ -25,7 +25,7 @@ This file holds what git and the tests cannot show. Rewrite it in place when the
 
 ## Next step for agents
 
-0. In progress (2026-12-03, usage limit): PR #344 (self-host fonts) got round-1 fixes in worktree `D:/MON-fonts` (commit pushed in the background; check it landed), then needs Reviewer round 2 and `node scripts/merge.mjs 344`. F-043 step 1 (`feat/f043-1-legal-content`): agy wrote `packages/shared/src/legal/` from the accepted brief `docs/briefs/F-043-trang-phap-ly-cong-khai.md` (uncommitted); run `pnpm map` and `pnpm check`, then Neon + Carbon Reviewer and `rule-review`, PR with "## Allowed paths", merge. Then steps 2 and 3. Remove `D:/MON-fonts` with `git worktree remove` after #344 merges.
+0. F-043 step 1 merged (PR #346). Next: F-043 step 2 (web pages), then step 3 (app pages), per the brief.
 
 1. App port of W2 to W5 is done: F-039, F-040, F-041, and F-042 (reputation). Next app work comes from the open lows below or from the owner.
 2. Open lows: deferred mobile lows F-022 D-8, F-023 D-1 (waits for question 2), F-025 D-8, F-026 D-6 to D-8; dedicated `MatchPlayer.requestedAt` schema slice for the PR #315 round-2 cross-week `ACTIVE` (week 1) -> `LEFT` (week 2) -> `PENDING` (week 2) active-user edge case; F-042 lows of PR #341: reset `rateMatchId` in `MyScreen.tsx` when the user changes, and add `RatingSheet.test.tsx` cases for a preloaded no-show, a failed GET, and "Lưu" disabled at start.
