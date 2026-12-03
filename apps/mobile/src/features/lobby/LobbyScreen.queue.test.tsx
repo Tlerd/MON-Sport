@@ -111,6 +111,19 @@ describe('LobbyScreen: host queue (F-035 step 2)', () => {
     expect(within(dialog).getAllByRole('button', { name: 'Từ chối' })).toHaveLength(2);
   });
 
+  it('AC-4: the host sheet shows each requester reputation via formatReputation', async () => {
+    const lanWithRep: MatchRequestView = {
+      ...lan,
+      reputation: { ratingAvg: 4.5, ratingCount: 12, noShowCount: 1 },
+    };
+    mockApi({ [detailPath]: () => detailOf(), [reqPath]: () => [lanWithRep, minh] });
+    const { container } = renderScreen();
+    const dialog = await openSheet(container);
+
+    expect(await within(dialog).findByText('4,5 ★ (12) · 1 lần vắng')).toBeDefined();
+    expect(within(dialog).getByText('Chưa có đánh giá')).toBeDefined();
+  });
+
   it('AC-6: a non-host never calls /requests and sees no phone (BR-20)', async () => {
     mockApi({
       [detailPath]: () => detailOf({ viewerRole: 'NONE', players: [{ userId: LAN, name: 'Lan' } as never] }),

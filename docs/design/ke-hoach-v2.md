@@ -1,6 +1,6 @@
 # Kế hoạch V2 (web trước)
 
-Trạng thái (03/12/2026): intake V2 đã có ở [intake-monsport-v2.md](../requirements/intake-monsport-v2.md), trạng thái `proposed`, chờ bạn duyệt (`HUMAN_DECISIONS.md`, dòng 54). Web W1 đến W5 đã merge (F-028 đến F-032, PR #244). W7 đã xong (F-036 đến F-038). Còn mở: W6 chờ bạn duyệt. Port sang app: W1 (F-035), W4 (F-039), W2 (F-040) và W3 (F-041) đã xong. W5 (điểm uy tín) chưa có trên app và chưa có brief.
+Trạng thái (03/12/2026): intake V2 đã có ở [intake-monsport-v2.md](../requirements/intake-monsport-v2.md), trạng thái `proposed`, chờ bạn duyệt (`HUMAN_DECISIONS.md`, dòng 54). Web W1 đến W5 đã merge (F-028 đến F-032, PR #244). W7 đã xong (F-036 đến F-038). Còn mở: W6 chờ bạn duyệt. Port sang app: W1 (F-035), W4 (F-039), W2 (F-040), W3 (F-041) và W5 (F-042) đã xong. Mọi bước V2 trừ W6 đã có trên app.
 
 Kế hoạch ban đầu là bản nháp của Planner ngày 10/11/2026. Nguồn sự thật vẫn là [intake V1](../requirements/intake-monsport-v1.md) (ADR 0002) cho mọi thứ V2 không đổi.
 
@@ -71,5 +71,4 @@ Quy trình hiện hành nằm ở `AGENTS.md` và skill `agent-workflow`. Dòng 
 Các bước 1 đến 3 cũ đã xong: kế hoạch được review, intake V2 đã viết (`proposed`), và brief F-028 đến F-032 đã có.
 
 1. Bạn duyệt intake V2 (`HUMAN_DECISIONS.md`, dòng 54). W6 chờ bước này.
-2. Viết brief port W5 (điểm uy tín, F-032) sang app.
-3. Giữ các mục nhỏ của web và các lỗi thấp của app mobile trong `PROGRESS.md`.
+2. Giữ các mục nhỏ của web và các lỗi thấp của app mobile trong `PROGRESS.md`.

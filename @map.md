@@ -174,6 +174,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - MatchCard.tsx: MatchCardProps, MatchCard
 - MyBookingSheets.tsx: MyBookingSheetsProps, MyBookingSheets
 - MyScreen.tsx: MyScreenProps, MyScreen
+- RatingSheet.tsx: RatingSheet
 - useMySchedule.ts: MyTab, UseMyScheduleOptions, useMySchedule
 
 ## apps/mobile/src/features/notifications/

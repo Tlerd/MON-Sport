@@ -1,4 +1,5 @@
 import { joinedByOthers, splitMine } from '@monsport/client';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useSession } from '../../app/session.tsx';
 import { Chip } from '../../components/Chip.tsx';
@@ -8,6 +9,7 @@ import { LoginSheet } from '../auth/LoginSheet.tsx';
 import { BookingCard } from './BookingCard.tsx';
 import { MatchCard } from './MatchCard.tsx';
 import { MyBookingSheets } from './MyBookingSheets.tsx';
+import { RatingSheet } from './RatingSheet.tsx';
 import { useMySchedule } from './useMySchedule.ts';
 
 export interface MyScreenProps {
@@ -28,6 +30,7 @@ export function MyScreen({ now: nowProp }: MyScreenProps) {
   const navigate = useNavigate();
   const { user } = useSession();
   const now = nowProp ?? new Date();
+  const [rateMatchId, setRateMatchId] = useState<string | null>(null);
 
   const {
     tab,
@@ -138,6 +141,7 @@ export function MyScreen({ now: nowProp }: MyScreenProps) {
                     now={now}
                     onCancel={openCancel}
                     onOpenMatch={openMatch}
+                    onRate={(b) => setRateMatchId(b.match?.id ?? null)}
                   />
                 </li>
               ))}
@@ -154,6 +158,7 @@ export function MyScreen({ now: nowProp }: MyScreenProps) {
                   now={now}
                   onCancel={openCancel}
                   onOpenMatch={openMatch}
+                  onRate={(b) => setRateMatchId(b.match?.id ?? null)}
                 />
               </li>
             ))}
@@ -192,6 +197,7 @@ export function MyScreen({ now: nowProp }: MyScreenProps) {
         onCloseSessionLogin={() => setSessionLoginOpen(false)}
         onSessionLoggedIn={load}
       />
+      <RatingSheet matchId={rateMatchId} onClose={() => setRateMatchId(null)} />
     </div>
   );
 }
