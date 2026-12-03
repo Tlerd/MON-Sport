@@ -4,6 +4,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { ComingSoonPage } from '../components/ComingSoon.tsx';
 import { AdminPanel } from '../features/admin/AdminPanel.tsx';
 import { FinancialDashboard } from '../features/finance/FinancialDashboard.tsx';
+import { ConsentRequired } from '../features/auth/ConsentRequired.tsx';
 import { LegalPage } from '../features/legal/LegalPage.tsx';
 import {
   AuthPage,
@@ -30,8 +31,12 @@ export function RoleGuard({
   allowed: ('GUEST' | 'USER' | 'OWNER' | 'ADMIN' | 'STAFF')[];
   children: ReactNode;
 }) {
-  const { user } = useSession();
+  const { user, setUser, logout } = useSession();
   if (user === undefined) return null;
+
+  if (user?.consentRequired && !allowed.includes('GUEST')) {
+    return <ConsentRequired onAccepted={setUser} onLogout={() => void logout()} />;
+  }
 
   const currentRole = user ? user.role : 'GUEST';
   if (!allowed.includes(currentRole)) {
