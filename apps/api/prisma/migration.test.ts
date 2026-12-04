@@ -298,7 +298,9 @@ describe('migration f015_financial_index', () => {
     expect(res.rows.length).toBe(1);
     expect(res.rows[0].indexname).toBe('Booking_courtId_startAt_idx');
   });
+});
 
+describe('migration 20261205100000_booking_stats_indexes', () => {
   it('creates Booking_source_createdAt_idx and Booking_startAt_idx as btree indexes', async () => {
     const res = await db.query<{ indexname: string; indexdef: string }>(
       `SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'Booking' AND indexname IN ('Booking_source_createdAt_idx', 'Booking_startAt_idx') ORDER BY indexname`,
