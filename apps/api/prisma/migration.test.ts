@@ -298,6 +298,20 @@ describe('migration f015_financial_index', () => {
     expect(res.rows.length).toBe(1);
     expect(res.rows[0].indexname).toBe('Booking_courtId_startAt_idx');
   });
+
+  it('creates Booking_source_createdAt_idx and Booking_startAt_idx as btree indexes', async () => {
+    const res = await db.query<{ indexname: string; indexdef: string }>(
+      `SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'Booking' AND indexname IN ('Booking_source_createdAt_idx', 'Booking_startAt_idx') ORDER BY indexname`,
+    );
+    expect(res.rows.length).toBe(2);
+    const byName = new Map(res.rows.map((r) => [r.indexname, r.indexdef]));
+    const sourceCreatedAtDef = byName.get('Booking_source_createdAt_idx');
+    const startAtDef = byName.get('Booking_startAt_idx');
+    expect(sourceCreatedAtDef).toContain('USING btree');
+    expect(sourceCreatedAtDef).toContain('(source, "createdAt")');
+    expect(startAtDef).toContain('USING btree');
+    expect(startAtDef).toContain('("startAt")');
+  });
 });
 
 describe('migration f004_google_otp', () => {
