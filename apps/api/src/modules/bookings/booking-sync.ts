@@ -9,6 +9,14 @@ import { assertScope, matchesScope, type VenueScope } from './venue-scope.js';
 export const TAKEN = 'Khung giờ này vừa có người đặt';
 export const BUSY = 'Yêu cầu đang được xử lý, hãy thử lại';
 export const NOT_CANCELLABLE = 'Booking này không hủy được nữa';
+export const MAX_BOOKING_MS = 24 * 60 * 60 * 1000;
+
+export function overlapWhere(start: Date, end: Date) {
+  return {
+    startAt: { gte: new Date(start.getTime() - MAX_BOOKING_MS), lt: end },
+    endAt: { gt: start },
+  } satisfies Prisma.BookingWhereInput;
+}
 
 export type InsertBookingFields = Pick<
   Prisma.BookingUncheckedCreateInput,

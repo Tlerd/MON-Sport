@@ -27,6 +27,7 @@ import {
   insertUnderLock,
   lockVenueOf,
   NOT_CANCELLABLE,
+  overlapWhere,
   takenOnOverlap,
 } from './booking-sync.js';
 import { toOwnerView, toView } from './booking-views.js';
@@ -105,8 +106,7 @@ export class OwnerBookingsService {
         where: {
           courtId: court.id,
           status: { in: ['PENDING', 'CONFIRMED'] },
-          startAt: { lt: occurrences[occurrences.length - 1].endAt },
-          endAt: { gt: occurrences[0].startAt },
+          ...overlapWhere(occurrences[0].startAt, occurrences[occurrences.length - 1].endAt),
         },
       });
 

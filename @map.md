@@ -45,7 +45,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - throttle.service.ts: LIMITS, OtpCountResult, ipBucket, ThrottleService
 
 ## apps/api/src/modules/bookings/
-- booking-sync.ts: TAKEN, BUSY, NOT_CANCELLABLE, InsertBookingFields, assertOpen, findCourt, …
+- booking-sync.ts: TAKEN, BUSY, NOT_CANCELLABLE, MAX_BOOKING_MS, overlapWhere, InsertBookingFields, …
 - booking-views.ts: iso, toView, BookingWithVenue, toMyView, toOwnerView
 - bookings.controller.ts: BookingsController, OwnerBookingsController
 - bookings.module.ts: BookingsModule
