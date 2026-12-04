@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { type Availability, freeRanges, startOfDayVN } from '@monsport/shared';
+import { overlapWhere } from '../bookings/booking-sync.js';
 import { Clock } from '../database/clock.js';
 import { PrismaService } from '../database/prisma.service.js';
 
@@ -22,8 +23,7 @@ export class AvailabilityService {
     const busy = await this.prisma.booking.findMany({
       where: {
         courtId: court.id,
-        startAt: { lt: new Date(dayStart + closesAt * MINUTE) },
-        endAt: { gt: new Date(dayStart + opensAt * MINUTE) },
+        ...overlapWhere(new Date(dayStart + opensAt * MINUTE), new Date(dayStart + closesAt * MINUTE)),
         OR: [{ status: 'CONFIRMED' }, { status: 'PENDING', confirmDeadline: { gte: now } }],
       },
       select: { startAt: true, endAt: true },
