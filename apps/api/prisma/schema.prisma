@@ -237,6 +237,8 @@ model Booking {
   @@index([createdById])
   @@index([courtId, startAt])
   @@index([seriesId])
+  @@index([source, createdAt])
+  @@index([startAt])
 }
 
 model Match {
