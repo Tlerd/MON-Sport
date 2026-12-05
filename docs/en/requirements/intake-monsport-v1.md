@@ -276,6 +276,6 @@ Each example uses court "Sân 1" of venue "Cầu lông A", on 20/11/2026, `Asia/
 | 1 | Number of courts for each venue, football court type (5-a-side or 7-a-side), and city | You |
 | 2 | Pilot launch date | You |
 | 3 | Bookings per day after 6 months | You |
-| 4 | Requirements of the Personal Data Protection Law (Law 91/2025, per old spec §4.3.1) regarding obtaining consent at registration | You, with a legal advisor |
+| 4 | Requirements of the Personal Data Protection Law (Law 91/2025) regarding obtaining consent at registration | You, with a legal advisor |
 | 5 | Acceptance examples for Google and Zalo login. SMS OTP provider and cost per message | You |
 | 6 | Does registration with phone number and password require OTP | You |

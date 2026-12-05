@@ -2,7 +2,7 @@
 style: ste80
 lang: vi
 ---
-<!-- vi: translated from docs/en/requirements/intake-monsport-v1.md sha256:a1672bdacf30. Edit the English file, then run pnpm docs:vi. -->
+<!-- vi: translated from docs/en/requirements/intake-monsport-v1.md sha256:ca335d0c569b. Edit the English file, then run pnpm docs:vi. -->
 
 # Intake: MONSPORT bản đầu
 
@@ -277,6 +277,6 @@ Mỗi ví dụ dùng sân "Sân 1" của đơn vị "Cầu lông A", ngày 20/11
 | 1 | Số sân của từng đơn vị, loại sân bóng (5 người hay 7 người), và thành phố | Bạn |
 | 2 | Ngày chạy thử | Bạn |
 | 3 | Số booking mỗi ngày sau 6 tháng | Bạn |
-| 4 | Yêu cầu của Luật Bảo vệ dữ liệu cá nhân (Luật 91/2025, theo đặc tả cũ §4.3.1) về việc xin đồng ý lúc đăng ký | Bạn, với người tư vấn luật |
+| 4 | Yêu cầu của Luật Bảo vệ dữ liệu cá nhân (Luật 91/2025) về việc xin đồng ý lúc đăng ký | Bạn, với người tư vấn luật |
 | 5 | Ví dụ chấp nhận cho đăng nhập Google và Zalo. Nhà cung cấp SMS OTP và chi phí mỗi tin | Bạn |
 | 6 | Đăng ký bằng số điện thoại và mật khẩu có cần OTP không | Bạn |
