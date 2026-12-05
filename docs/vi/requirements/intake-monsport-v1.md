@@ -2,14 +2,14 @@
 style: ste80
 lang: vi
 ---
-<!-- vi: translated from docs/en/requirements/intake-monsport-v1.md sha256:7a351e86db59. Edit the English file, then run pnpm docs:vi. -->
+<!-- vi: translated from docs/en/requirements/intake-monsport-v1.md sha256:a1672bdacf30. Edit the English file, then run pnpm docs:vi. -->
 
 # Intake: MONSPORT bản đầu
 
 Status: accepted
 Date: 2026-10-16. Bạn duyệt bản này và các giả định cùng ngày.
 Changed: 2026-10-23. Bạn duyệt ADR 0006 (app mobile là PWA) và F-004 (đăng nhập Google, xác minh số điện thoại bằng OTP, đăng nhập Zalo). Các giả định ghi "chờ bạn xác nhận" chưa được duyệt.
-Source: phỏng vấn bằng skill `ba-intake`, 4 vòng hỏi và 1 vòng đề xuất, ngày 16/10/2026. Tài liệu cũ (`docs/vi/spec/dac-ta-ky-thuat.md`, `docs/vi/briefs/F-001-tao-tran-kem-dat-san.md`) chỉ dùng để gợi ý câu hỏi.
+Source: phỏng vấn bằng skill `ba-intake`, 4 vòng hỏi và 1 vòng đề xuất, ngày 16/10/2026. Tài liệu cũ (một bản đặc tả kỹ thuật và brief F-001, nay đã xóa) chỉ dùng để gợi ý câu hỏi.
 
 ## Kết quả
 
