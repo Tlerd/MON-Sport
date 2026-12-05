@@ -31,4 +31,3 @@ Choose option 2. Reason for the decision: agents edit documents in almost every 
 - `pnpm docs:vi` never overwrites or removes a `docs/vi/` file without a stamp, because a person may have written it.
 - Files that are not Markdown (pictures, the HTML prototype) are in `docs/en/` only. The `docs/vi/` files point to them there.
 - When the owner edits a `docs/vi/` file, an agent ports the change to `docs/en/`, then runs `node scripts/docs-vi.mjs --stamp <path>` to keep the owner's text.
-- `docs/200lab/` is local and not in git, so it stays where it is.

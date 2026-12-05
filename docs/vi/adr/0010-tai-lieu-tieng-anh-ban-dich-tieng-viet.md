@@ -1,4 +1,4 @@
-<!-- vi: translated from docs/en/adr/0010-tai-lieu-tieng-anh-ban-dich-tieng-viet.md sha256:92c3bc7bf010. Edit the English file, then run pnpm docs:vi. -->
+<!-- vi: translated from docs/en/adr/0010-tai-lieu-tieng-anh-ban-dich-tieng-viet.md sha256:c72b8b280cb3. Edit the English file, then run pnpm docs:vi. -->
 # 0010: Tài liệu tiếng Anh cho agent, bản dịch tiếng Việt cho chủ sở hữu
 
 Trạng thái: Đã chấp nhận
@@ -32,4 +32,3 @@ Chọn phương án 2. Lý do quyết định: các agent chỉnh sửa tài li�
 - `pnpm docs:vi` không bao giờ ghi đè hoặc xóa một tệp `docs/vi/` không có dấu, vì có thể tệp đó do người viết.
 - Các tệp không phải Markdown (hình ảnh, bản mẫu HTML) chỉ nằm trong `docs/en/`. Các tệp `docs/vi/` trỏ tới chúng tại đó.
 - Khi chủ sở hữu chỉnh sửa một tệp `docs/vi/`, một agent chuyển thay đổi đó sang `docs/en/`, rồi chạy `node scripts/docs-vi.mjs --stamp <path>` để giữ lại văn bản của chủ sở hữu.
-- `docs/200lab/` là thư mục cục bộ và không nằm trong git, nên giữ nguyên vị trí hiện tại.
