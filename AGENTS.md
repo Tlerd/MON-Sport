@@ -32,7 +32,7 @@ A folder appears when its first feature needs it. `.dependency-cruiser.cjs` hold
 
 `docs/en/` holds the English documents. Read and edit only `docs/en/`. `docs/vi/` is the owner's Vietnamese copy: never read it. Port an owner edit in `docs/vi/` to `docs/en/`, then run `node scripts/docs-vi.mjs --stamp <path>` (ADR 0010).
 
-`docs/en/requirements/intake-monsport-v1.md` is the source of truth. Build a feature from its brief in `docs/en/briefs/`: the brief gives the acceptance criteria, the contract, the build order, and the paths you may edit. `docs/en/spec/` and `docs/en/briefs/F-001-tao-tran-kem-dat-san.md` are reference only.
+`docs/en/requirements/intake-monsport-v1.md` is the source of truth. Build a feature from its brief in `docs/en/briefs/`: the brief gives the acceptance criteria, the contract, the build order, and the paths you may edit.
 
 - Start each test name with its criterion label, for example `AC-1: ...`.
 - Use the terms of the table "Terms" in the intake. Take table, type, and field names from the data model in `docs/en/requirements/` when it exists.

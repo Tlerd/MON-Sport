@@ -48,20 +48,6 @@ Errors that happened before. When a new error looks the same, apply the fix firs
 - agy has no tool to delete a file. Read its final report: it lists each file the Planner must delete.
 - A run can also end with `The stream was interrupted` and a partial diff. Start a new run that says "CONTINUATION", lists the failing tests, and tells agy to read the working tree first.
 
-## The runner `monsport-wsl` is offline and Ubuntu does not start
-
-- Status: does not apply now. CI runs on `ubuntu-latest` since 2026-11-19. The owner removed the runner `monsport-wsl` and disabled the task `WSL-KeepAlive`. Use this section only if a self-hosted runner returns (`docs/en/design/ke-hoach-runner-tu-host.md`).
-- Seen: 2026-11-11 and 2026-11-18. `wsl` prints `Wsl/Service/CreateInstance/E_FAIL`. CI jobs stay queued or stop.
-- Cause: drive D is full. `D:\WSL\Ubuntu\ext4.vhdx` grows with the Docker build cache and the volumes of CI postgres services.
-- Fix: do these in order.
-  1. Cancel the queued CI runs with `gh run cancel <id>`.
-  2. Free about 1 GB on D. Delete `node_modules` in clean worktrees, or move files to C.
-  3. Run `wsl -d Ubuntu --exec sh -c "docker builder prune -af; docker volume prune -f"`.
-  4. Run `wsl -d Ubuntu -u root --exec /usr/sbin/fstrim -v /`.
-  5. Run `Start-ScheduledTask WSL-KeepAlive` in PowerShell. Check that the runner is `online`.
-- The vhdx file does not get smaller by itself. The owner shrinks it with an elevated `diskpart`: `select vdisk file=D:\WSL\Ubuntu\ext4.vhdx`, `attach vdisk readonly`, `compact vdisk`, `detach vdisk`. Run `wsl --shutdown` first.
-- Prevention: the last step of the `image` job keeps at most 5 GB of build cache. The last step of `check` and of `image` removes unused volumes.
-
 ## `session.test.tsx` fails once in CI, then passes on a rerun
 
 - Seen: 2026-11-24, CI run 45394533720 on pull request #322. The failed test is `calls resyncPush when session loads and when switching users` in `apps/mobile/src/app/session.test.tsx`. The error was `expected "vi.fn()" to be called with arguments: [ 'u1' ]`. The rerun of the failed job passed. The test passes locally.

@@ -8,7 +8,7 @@ lang: en
 Status: accepted
 Date: 2026-10-16. You approved this version and the assumptions on the same day.
 Changed: 2026-10-23. You approved ADR 0006 (mobile app is a PWA) and F-004 (Google login, phone number verification by OTP, Zalo login). The assumptions marked "pending your confirmation" are not yet approved.
-Source: interview using the `ba-intake` skill, 4 question rounds and 1 proposal round, on 2026-10-16. Old documents (`docs/en/spec/dac-ta-ky-thuat.md`, `docs/en/briefs/F-001-tao-tran-kem-dat-san.md`) were used only to suggest questions.
+Source: interview using the `ba-intake` skill, 4 question rounds and 1 proposal round, on 2026-10-16. Old documents (a technical specification and brief F-001, deleted since) were used only to suggest questions.
 
 ## Outcome
 
@@ -276,6 +276,6 @@ Each example uses court "Sân 1" of venue "Cầu lông A", on 20/11/2026, `Asia/
 | 1 | Number of courts for each venue, football court type (5-a-side or 7-a-side), and city | You |
 | 2 | Pilot launch date | You |
 | 3 | Bookings per day after 6 months | You |
-| 4 | Requirements of the Personal Data Protection Law (Law 91/2025, per old spec §4.3.1) regarding obtaining consent at registration | You, with a legal advisor |
+| 4 | Requirements of the Personal Data Protection Law (Law 91/2025) regarding obtaining consent at registration | You, with a legal advisor |
 | 5 | Acceptance examples for Google and Zalo login. SMS OTP provider and cost per message | You |
 | 6 | Does registration with phone number and password require OTP | You |

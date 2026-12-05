@@ -18,7 +18,6 @@ jobs:
   # A skipped job counts as passed for scripts/merge.mjs (SKIPPED is in PASSED of scripts/ci-autofix.mjs).
   # A push to main always runs every job: deploy.yml compares with the serving revision, so main must be fully tested.
   # The jobs run on `ubuntu-latest`, which is free because the repository is public (since 2026-11-19).
-  # docs/en/design/ke-hoach-runner-tu-host.md holds the old self-hosted setup.
   # The Postgres services use host port 55442.
   changes:
     runs-on: ubuntu-latest
