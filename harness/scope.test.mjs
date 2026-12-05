@@ -48,7 +48,15 @@ test('the brief and the step come from "Brief and step" only, not from template 
     'apps/api/prisma/migrations/*_f013_x/migration.sql',
     'owner.e2e.test.ts',
   ]);
-  expect(asked).toEqual(['docs/briefs/F-014-x.md']);
+  expect(asked).toEqual(['docs/en/briefs/F-014-x.md']);
+});
+
+test('a brief under docs/en/briefs is read from that path, and the old docs/briefs form maps to it', () => {
+  const asked = [];
+  const readBrief = (file) => (asked.push(file), brief);
+  allowedPaths('## Brief and step\ndocs/en/briefs/F-014-x.md, step 1 of 3', readBrief);
+  allowedPaths('## Brief and step\ndocs/briefs/F-014-x.md, step 1 of 3', readBrief);
+  expect(asked).toEqual(['docs/en/briefs/F-014-x.md', 'docs/en/briefs/F-014-x.md']);
 });
 
 test('the brief file is allowed only when the description lists it', () => {

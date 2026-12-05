@@ -1,6 +1,6 @@
 # Flow web-responsive
 
-Responsive layout check for brief F-033 (`docs/briefs/F-033-giao-dien-web-moi.md`, `docs/design/web-responsive.md`). Script: `scripts/web-responsive.mjs`.
+Responsive layout check for brief F-033 (`docs/en/briefs/F-033-giao-dien-web-moi.md`, `docs/en/design/web-responsive.md`). Script: `scripts/web-responsive.mjs`.
 
 | Step | Asserts |
 |---|---|

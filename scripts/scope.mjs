@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Gate: a pull request changes only the paths that its brief step or its description allows.
 // The description lists them under "## Allowed paths". It may also name a brief and a step
-// ("docs/briefs/F-014-x.md, step 2 of 3") under "## Brief and step", and then the Paths cell of that step,
+// ("docs/en/briefs/F-014-x.md, step 2 of 3") under "## Brief and step", and then the Paths cell of that step,
 // read from the base branch, counts too.
 //
 // CI: PR_BODY=<description> node scripts/scope.mjs --base origin/main
@@ -49,7 +49,8 @@ function section(body, heading) {
 export function allowedPaths(body = '', readBrief = () => '') {
   const paths = ticks(section(body, 'Allowed paths'));
   const named = section(body, 'Brief and step');
-  const brief = /docs\/briefs\/[\w.-]+\.md/.exec(named)?.[0];
+  const briefName = /docs\/(?:en\/)?briefs\/([\w.-]+\.md)/.exec(named)?.[1];
+  const brief = briefName && `docs/en/briefs/${briefName}`;
   const step = /step\s+(\d+)\s+of\s+\d+/i.exec(named)?.[1];
   if (brief && step) paths.push(...briefStepPaths(readBrief(brief), step));
   return paths;

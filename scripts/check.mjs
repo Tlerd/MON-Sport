@@ -55,7 +55,7 @@ function run(command) {
     killSignal: 'SIGKILL',
   });
   const timedOut = result.error?.code === 'ETIMEDOUT';
-  const note = timedOut ? `\nTIMEOUT after ${STEP_TIMEOUT_MS / 1000} s. See docs/known-issues.md.` : '';
+  const note = timedOut ? `\nTIMEOUT after ${STEP_TIMEOUT_MS / 1000} s. See docs/en/known-issues.md.` : '';
   return { ok: result.status === 0 && !timedOut, output: `${result.stdout ?? ''}${result.stderr ?? ''}${note}` };
 }
 
@@ -140,6 +140,11 @@ const failures = [];
 
 {
   const { ok, output } = run('node scripts/gen-map.mjs --check');
+  if (!ok) failures.push(output.trim());
+}
+
+{
+  const { ok, output } = run('node scripts/docs-vi.mjs --check');
   if (!ok) failures.push(output.trim());
 }
 
