@@ -20,7 +20,7 @@ const EN = 'docs/en';
 const VI = 'docs/vi';
 const HAIKU = 'claude-haiku-5-5';
 const HYDROGEN = 'gemini-4-hydrogen-medium';
-const STAMP = /<!-- vi: translated from docs\/en\/\S+ sha256:([0-9a-f]{12})\. Edit the English file, then run pnpm docs:vi\. -->\r?\n/;
+const STAMP = /^<!-- vi: translated from docs\/en\/\S+ sha256:([0-9a-f]{12})\. Edit the English file, then run pnpm docs:vi\. -->\r?\n/;
 const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
 
 export const enHash = (text) => createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex').slice(0, 12);
@@ -57,8 +57,32 @@ export function docsStatus(enFiles, viFiles) {
   return { missing: missing.sort(), stale: stale.sort(), orphan: orphan.sort() };
 }
 
-/** A vi file without a stamp may hold text a person wrote, so only a stamped orphan is removed. */
-export const removableOrphans = (orphans, viFiles) => orphans.filter((rel) => stampedHash(viFiles[rel] ?? '') !== null);
+const stamped = (text) => stampedHash(text ?? '') !== null;
+
+/** Paths given on the command line, as paths under docs/en and docs/vi. */
+export const normalizeNamed = (args) =>
+  args.map((arg) => arg.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^docs\/(en|vi)\//, ''));
+
+/**
+ * What one run does. A vi file without a stamp may hold text a person wrote, so the run never overwrites or removes it:
+ * it is kept and stays stale until a person ports it to docs/en and stamps it. Orphans go only in a run that names no file.
+ */
+export function planRun(enFiles, viFiles, named) {
+  if (named.length) {
+    const unknown = named.filter((rel) => !(rel in enFiles));
+    const known = named.filter((rel) => rel in enFiles);
+    const kept = known.filter((rel) => rel in viFiles && !stamped(viFiles[rel]));
+    return { translate: known.filter((rel) => !kept.includes(rel)), kept, remove: [], unknown };
+  }
+  const { missing, stale, orphan } = docsStatus(enFiles, viFiles);
+  const kept = [...stale, ...orphan].filter((rel) => !stamped(viFiles[rel])).sort();
+  return {
+    translate: [...missing, ...stale.filter((rel) => stamped(viFiles[rel]))],
+    kept,
+    remove: orphan.filter((rel) => stamped(viFiles[rel])),
+    unknown: [],
+  };
+}
 
 /** Turns the translator output into the vi file: stamp, no code fence wrapper. Relative links work as is: both trees have the same paths. */
 export function finishTranslation(output, rel, hash) {
@@ -95,24 +119,51 @@ export function translatePrompt(source, target, language) {
 
 function run(command, args, env) {
   return new Promise((done) => {
-    const child = spawn(command, args, { cwd: root, env: { ...process.env, ...env } });
     let output = '';
+    let settled = false;
+    const finish = (status) => {
+      if (!settled) done({ status, output });
+      settled = true;
+    };
+    const child = spawn(command, args, { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     child.stdout.on('data', (chunk) => (output += chunk));
     child.stderr.on('data', (chunk) => (output += chunk));
-    child.on('close', (status) => done({ status: status ?? 1, output }));
+    child.on('error', (error) => {
+      output += String(error.message);
+      finish(1);
+    });
+    child.on('close', (status) => finish(status ?? 1));
   });
 }
 
-/** Runs one translation into `target` with agy on Hydrogen, then Haiku when agy is out of quota. Returns the model used. */
+const written = (path) => existsSync(path) && readFileSync(path, 'utf8').trim() !== '';
+
+/**
+ * Translates `source` with agy on Hydrogen, then with Haiku when agy fails. The translator writes a draft beside
+ * `target`, and `target` itself is not touched, so a failed run loses nothing. Returns the draft text and the model.
+ */
 export async function translateFile(source, target, language) {
-  mkdirSync(dirname(join(root, target)), { recursive: true });
-  rmSync(join(root, target), { force: true });
-  const prompt = translatePrompt(source, target, language);
-  const agy = await run('node', ['scripts/agy-run.mjs', '--mode', 'accept-edits', '-p', prompt], { AGY_MODELS: HYDROGEN });
-  if (agy.status === 0 && existsSync(join(root, target))) return HYDROGEN;
-  const haiku = await run('claude', ['-p', prompt, '--model', HAIKU, '--permission-mode', 'acceptEdits', '--allowedTools', 'Read,Write']);
-  if (haiku.status === 0 && existsSync(join(root, target))) return HAIKU;
-  throw new Error(`no translation of ${source}\nagy: ${agy.output.slice(-600)}\nhaiku: ${haiku.output.slice(-600)}`);
+  const draft = `${target}.draft`;
+  const draftPath = join(root, draft);
+  mkdirSync(dirname(draftPath), { recursive: true });
+  const prompt = translatePrompt(source, draft, language);
+  const attempts = [
+    [HYDROGEN, 'node', ['scripts/agy-run.mjs', '--mode', 'accept-edits', '-p', prompt], { AGY_MODELS: HYDROGEN }],
+    [HAIKU, 'claude', ['-p', prompt, '--model', HAIKU, '--permission-mode', 'acceptEdits', '--allowedTools', 'Read,Write']],
+  ];
+  const outputs = [];
+  for (const [model, command, args, env] of attempts) {
+    rmSync(draftPath, { force: true });
+    const result = await run(command, args, env);
+    if (result.status === 0 && written(draftPath)) {
+      const text = readFileSync(draftPath, 'utf8');
+      rmSync(draftPath, { force: true });
+      return { text, model };
+    }
+    outputs.push(`${model}: ${result.output.slice(-600)}`);
+  }
+  rmSync(draftPath, { force: true });
+  throw new Error(`no translation of ${source}\n${outputs.join('\n')}`);
 }
 
 async function pool(items, jobs, work) {
@@ -142,7 +193,7 @@ async function main(argv) {
   const enFiles = markdownFiles(EN);
   const viFiles = markdownFiles(VI);
   const status = docsStatus(enFiles, viFiles);
-  const named = argv.filter((arg) => !arg.startsWith('--')).map((arg) => arg.replace(/\\/g, '/').replace(/^docs\/(en|vi)\//, ''));
+  const named = normalizeNamed(argv.filter((arg) => !arg.startsWith('--')));
 
   if (argv.includes('--check')) {
     if (!status.missing.length && !status.stale.length && !status.orphan.length) return 0;
@@ -160,20 +211,19 @@ async function main(argv) {
     return 0;
   }
 
-  const removable = removableOrphans(status.orphan, viFiles);
-  for (const rel of removable) rmSync(join(root, VI, rel));
-  for (const rel of status.orphan.filter((rel) => !removable.includes(rel))) {
-    console.error(`kept ${VI}/${rel}: no stamp and no ${EN}/${rel}. Port it to ${EN}/ or remove it by hand.`);
+  const plan = planRun(enFiles, viFiles, named);
+  for (const rel of plan.unknown) console.error(`FAIL no ${EN}/${rel}`);
+  for (const rel of plan.kept) {
+    console.error(`kept ${VI}/${rel}: it has no stamp, so a person may have written it. Port it to ${EN}/, then run --stamp.`);
   }
-  const todo = named.length ? named : [...status.missing, ...status.stale];
-  const failures = await pool(todo, Number(process.env.DOCS_VI_JOBS || 4), async (rel) => {
-    const model = await translateFile(`${EN}/${rel}`, `${VI}/${rel}`, 'Vietnamese');
-    const target = join(root, VI, rel);
-    writeFileSync(target, finishTranslation(readFileSync(target, 'utf8'), rel, enHash(enFiles[rel])));
+  for (const rel of plan.remove) rmSync(join(root, VI, rel));
+  const failures = await pool(plan.translate, Number(process.env.DOCS_VI_JOBS || 4), async (rel) => {
+    const { text, model } = await translateFile(`${EN}/${rel}`, `${VI}/${rel}`, 'Vietnamese');
+    writeFileSync(join(root, VI, rel), finishTranslation(text, rel, enHash(enFiles[rel])));
     console.log(`translated ${VI}/${rel} (${model})`);
   });
   for (const failure of failures) console.error(`FAIL ${failure}`);
-  return failures.length ? 1 : 0;
+  return failures.length || plan.unknown.length ? 1 : 0;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

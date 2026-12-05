@@ -1,7 +1,7 @@
 // Proves the sync rules of scripts/docs-vi.mjs: docs/en is the source, docs/vi is its translation.
 
 import { expect, test } from 'vitest';
-import { docsStatus, enHash, finishTranslation, removableOrphans, stamp, stampedHash, withStamp } from '../scripts/docs-vi.mjs';
+import { docsStatus, enHash, finishTranslation, normalizeNamed, planRun, stamp, stampedHash, withStamp } from '../scripts/docs-vi.mjs';
 
 const en = (text) => ({ text, hash: enHash(text) });
 
@@ -22,7 +22,7 @@ test('a missing, a stale, and an orphan vi file are each reported', () => {
 
 test('only a stamped orphan may be removed, so an unstamped vi file written by a person is kept', () => {
   const viFiles = { 'gen.md': `${stamp('gen.md', 'abc123abc123')}\n# A\n`, 'owner.md': '# Ghi chú\n' };
-  expect(removableOrphans(['gen.md', 'owner.md'], viFiles)).toEqual(['gen.md']);
+  expect(planRun({}, viFiles, [])).toEqual({ translate: [], kept: ['owner.md'], remove: ['gen.md'], unknown: [] });
 });
 
 test('the stamp goes after YAML frontmatter, so the frontmatter stays the first line', () => {
@@ -32,6 +32,29 @@ test('the stamp goes after YAML frontmatter, so the frontmatter stays the first 
   expect(withStamp(out, 'requirements/x.md', 'def456def456')).toBe(
     `---\nstatus: proposed\n---\n${stamp('requirements/x.md', 'def456def456')}\n# Intake\n`,
   );
+});
+
+test('a run never overwrites an unstamped vi file, and removes orphans only when no file is named', () => {
+  const enFiles = { 'a.md': '# A v2\n', 'b.md': '# B\n', 'c.md': '# C\n' };
+  const viFiles = {
+    'a.md': `${stamp('a.md', enHash('# A v1\n'))}\n# A\n`,
+    'b.md': '# B do chủ sân viết\n',
+    'old.md': `${stamp('old.md', 'abc123abc123')}\n# Cũ\n`,
+  };
+  expect(planRun(enFiles, viFiles, [])).toEqual({ translate: ['c.md', 'a.md'], kept: ['b.md'], remove: ['old.md'], unknown: [] });
+  expect(planRun(enFiles, viFiles, ['b.md', 'x.md'])).toEqual({ translate: [], kept: ['b.md'], remove: [], unknown: ['x.md'] });
+});
+
+test('a named path may start with ./ or .\\ and name the en or the vi copy', () => {
+  expect(normalizeNamed(['.\\docs\\vi\\known-issues.md', './docs/en/adr/0001.md', 'qa/F-1.md'])).toEqual([
+    'known-issues.md',
+    'adr/0001.md',
+    'qa/F-1.md',
+  ]);
+});
+
+test('a stamp that is not the first line is not read as the stamp', () => {
+  expect(stampedHash(`<!-- vi: note -->\n${stamp('a.md', '0123456789ab')}\n`)).toBeNull();
 });
 
 test('a vi file without a stamp counts as stale', () => {

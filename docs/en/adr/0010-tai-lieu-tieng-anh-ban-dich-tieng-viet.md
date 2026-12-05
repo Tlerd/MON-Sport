@@ -26,7 +26,9 @@ Choose option 2. Reason for the decision: agents edit documents in almost every 
 - The first English version of each document is a translation of the Vietnamese original by Hydrogen (`gemini-4-hydrogen-medium`). The Vietnamese originals became the first `docs/vi/` files.
 - `docs/vi/` mirrors the Markdown files of `docs/en/` at the same paths. File names stay the same in both trees, so a link or a path changes only in its `en` or `vi` part.
 - Each `docs/vi/` file starts with a stamp that holds the hash of its `docs/en/` file. `node scripts/docs-vi.mjs --check` runs in `pnpm check` and fails when a `docs/vi/` file is missing, stale, or has no `docs/en/` file.
-- `pnpm docs:vi` translates the stale files. It runs agy on Hydrogen through `scripts/agy-run.mjs`. When every agy model is out of quota, it runs Claude Code on Haiku (`claude-haiku-5-5`).
+- The `pr-gates` workflow runs the same check, because `ci.yml` skips its check job for a change to `docs/` only.
+- `pnpm docs:vi` translates the stale files. It runs agy on Hydrogen through `scripts/agy-run.mjs`. When agy fails, it runs Claude Code on Haiku (`claude-haiku-5-5`). The translator writes a draft, so a failed run leaves the `docs/vi/` file as it was.
+- `pnpm docs:vi` never overwrites or removes a `docs/vi/` file without a stamp, because a person may have written it.
 - Files that are not Markdown (pictures, the HTML prototype) are in `docs/en/` only. The `docs/vi/` files point to them there.
 - When the owner edits a `docs/vi/` file, an agent ports the change to `docs/en/`, then runs `node scripts/docs-vi.mjs --stamp <path>` to keep the owner's text.
 - `docs/200lab/` is local and not in git, so it stays where it is.
