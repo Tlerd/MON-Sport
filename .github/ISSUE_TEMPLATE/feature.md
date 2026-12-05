@@ -1,13 +1,13 @@
 ---
 name: Feature
-about: One feature slice, built from an accepted brief in docs/briefs/
+about: One feature slice, built from an accepted brief in docs/en/briefs/
 title: "F-NNN: "
 labels: enhancement
 ---
 
 ## Brief
 
-`docs/briefs/F-NNN-<slug>.md`
+`docs/en/briefs/F-NNN-<slug>.md`
 
 ## Goal
 

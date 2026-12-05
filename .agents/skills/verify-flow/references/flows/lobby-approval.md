@@ -1,6 +1,6 @@
 # Flow lobby-approval
 
-UC-7 "Mở trận", UC-8 "Xem phòng chờ và xin vào trận", and UC-15 "Host duyệt hoặc từ chối người xin vào trận", brief F-028 (`docs/briefs/F-028-hang-cho-host-duyet-vao-tran.md`, AC-12, AC-13, AC-14, AC-17). Script: `scripts/lobby-approval.mjs`. Screens: "Lịch của tôi" (`/lich-cua-toi`) and "Phòng chờ" (`/phong-cho`).
+UC-7 "Mở trận", UC-8 "Xem phòng chờ và xin vào trận", and UC-15 "Host duyệt hoặc từ chối người xin vào trận", brief F-028 (`docs/en/briefs/F-028-hang-cho-host-duyet-vao-tran.md`, AC-12, AC-13, AC-14, AC-17). Script: `scripts/lobby-approval.mjs`. Screens: "Lịch của tôi" (`/lich-cua-toi`) and "Phòng chờ" (`/phong-cho`).
 
 Each run leaves one `CANCELLED` booking (with its `CANCELLED` match) in the database. A `local` run also leaves one `test-<stamp>` account. On `live`, the flow takes the second player from `VERIFY_PLAYER2_PHONE` and `VERIFY_PLAYER2_PASSWORD`, and ends with `SKIP` without them. Direct API cancel runs in `finally` if an earlier step fails.
 

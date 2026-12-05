@@ -10,10 +10,11 @@ Web app to book sports courts and join matches. Venue owners confirm bookings by
 - `pnpm db:start`: starts the local Postgres on port 55432. Copy `apps/api/.env.example` to `apps/api/.env`. The API tests need it.
 - `pnpm db:sql "<sql>" [--db <name>]` or `pnpm db:sql --file <path> [--db <name>]`: runs psql on the local Postgres of `pnpm db:start` (`DATABASE_URL` from `apps/api/.env`). It refuses any host that is not local, any port but 55432, and URL options. Use it to read or seed local data fast, for example `--db monsport_preview` before a `verify-flow` run. Never point it at Cloud SQL.
 - `pnpm map`: rewrites `@map.md`, the list of code files with their exported names. Read it to find a file. `pnpm check` fails when it is stale.
+- `pnpm docs:vi`: translates each changed file of `docs/en/` into `docs/vi/` (Hydrogen, then Haiku).
 - `pnpm maintain`: checks CI and live signals (`--dry-run`, `--once`), logs breaches, and opens or updates `maintain` issues.
-- `pnpm graph`: rebuilds the code graph in `graphify-out/` (10 to 20 s, no LLM). It needs `uv tool install graphifyy` once, and it is optional. A session that may write runs it before it traces code. A read-only session queries the graph that is there. `graphify explain "<name>"` lists the callers and imports of a function, a class, or a hook, with file and line. `graphify path "<A>" "<B>"` shows how two names connect. Use `grep` for literal text. Skip free-text `graphify query`: its answers are long and noisy.
+- `pnpm graph`: rebuilds the code graph in `graphify-out/` (10 to 20 s, no LLM, optional, needs `uv tool install graphifyy`). A session that may write runs it before it traces code. `graphify explain "<name>"` lists the callers and imports of a function, a class, or a hook, with file and line. `graphify path "<A>" "<B>"` shows how two names connect. Skip free-text `graphify query`: its answers are long and noisy.
 
-Work is done when `pnpm check` passes. The git hook and CI run the same command. When a command hangs or fails, read `docs/known-issues.md`.
+Work is done when `pnpm check` passes. The git hook and CI run the same command. When a command hangs or fails, read `docs/en/known-issues.md`.
 
 ## Layout
 
@@ -29,18 +30,20 @@ A folder appears when its first feature needs it. `.dependency-cruiser.cjs` hold
 
 ## What to build
 
-`docs/requirements/intake-monsport-v1.md` (Vietnamese) is the source of truth. Build a feature from its brief in `docs/briefs/`: the brief gives the acceptance criteria, the contract, the build order, and the paths you may edit. `docs/spec/` and `docs/briefs/F-001-tao-tran-kem-dat-san.md` are reference only.
+`docs/en/` holds the English documents. Read and edit only `docs/en/`. `docs/vi/` is the owner's Vietnamese copy: never read it. Port an owner edit in `docs/vi/` to `docs/en/`, then run `node scripts/docs-vi.mjs --stamp <path>` (ADR 0010).
+
+`docs/en/requirements/intake-monsport-v1.md` is the source of truth. Build a feature from its brief in `docs/en/briefs/`: the brief gives the acceptance criteria, the contract, the build order, and the paths you may edit. `docs/en/spec/` and `docs/en/briefs/F-001-tao-tran-kem-dat-san.md` are reference only.
 
 - Start each test name with its criterion label, for example `AC-1: ...`.
-- Use the terms of the table "Tên gọi" in the intake. Take table, type, and field names from the data model in `docs/requirements/` when it exists.
-- Other documents in `docs/requirements/` derive from the intake (`docs/adr/0002-nguon-su-that-intake.md`). Do not invent a rule that conflicts with it.
-- Diagrams: skill `ba-diagrams` (Mermaid). An animated flow diagram outside requirements documents: 200Lab skill `diagram-director`, saved as `docs/diagrams/<name>.html` with `<name>.sheet.md` beside it. Without it, a Mermaid `sequenceDiagram`.
+- Use the terms of the table "Terms" in the intake. Take table, type, and field names from the data model in `docs/en/requirements/` when it exists.
+- Other documents in `docs/en/requirements/` derive from the intake (`docs/en/adr/0002-nguon-su-that-intake.md`). Do not invent a rule that conflicts with it.
+- Diagrams: skill `ba-diagrams` (Mermaid). An animated flow diagram outside requirements: 200Lab skill `diagram-director`, saved as `docs/en/diagrams/<name>.html` and `<name>.sheet.md`, else a Mermaid `sequenceDiagram`.
 
 ## Code
 
 `pnpm check` enforces each rule marked (check), through `harness/code-rules.test.mjs` and `harness/source-size.test.mjs`.
 
-- Write no code comment in a source file under `apps/*/src/` or `packages/*/src/` that is not a test (check). A name or a test carries the meaning. Lint and type directives are the only exception.
+- Write no code comment in a source file under `apps/*/src/` or `packages/*/src/` that is not a test (check). Lint and type directives are the only exception.
 - Use no `any` and no `as unknown as` (check). Narrow an `unknown` value with a type guard or `instanceof`.
 - Catch an error only to change the result: a message, a status, a retry, a fallback value, or a cleanup. An empty catch, or a catch that only rethrows, fails the check. Best-effort cleanup (closing a connection, a storage write) may end in `.catch(() => undefined)`.
 - API: run a transaction that can deadlock through `retryOnDeadlock` or `conflictOnDeadlock` in `apps/api/src/modules/database/prisma.service.ts` (check). Do not copy the catch block.
@@ -52,16 +55,16 @@ A folder appears when its first feature needs it. `.dependency-cruiser.cjs` hold
 
 The user starts work with "tiếp tục", "continue", or a goal. Take it to a pull request that is ready to merge: plan, build, review, checks green. The user is not there to answer, so a question stops the work. Decide, and let the user correct later.
 
-An agent merges a ready pull request with `node scripts/merge.mjs <n>` only, in merge order (`HUMAN_DECISIONS.md`, row 50). The script refuses a red check or a missing review marker. It also applies `.github/approval-policy.json` from the base branch (`HUMAN_DECISIONS.md`, row 78). Never pass `--human`: only the owner does. The merge deploys. After a merge, check the deploy run and the live service. Fix a failure in a new pull request.
+An agent merges a ready pull request with `node scripts/merge.mjs <n>` only, in merge order (`HUMAN_DECISIONS.md`, row 50). The script refuses a red check or a missing review marker. It also applies `.github/approval-policy.json` from the base branch (`HUMAN_DECISIONS.md`, row 78). Never pass `--human`: only the owner does. The merge deploys. Fix a deploy failure in a new pull request.
 
 - Start with `git status`, `PROGRESS.md`, and `HUMAN_DECISIONS.md`. Finish work in progress first. Without a goal, do the steps in `PROGRESS.md` in order, then the next slice by the launch order in the intake.
 - Keep a task list for the run and mark items done. Stop only when the next item needs the user, or a rule here stops you. A turn that ends with a summary, an offer to continue, or a list of decisions that block nothing leaves work undone. A step only the user can do goes in `PROGRESS.md`; go on with the other items.
 - End each run with a short report: what is done, the pull requests merged, each one still open with the reason, the assumptions, the service URL, what is next.
-- When the intake or a brief leaves a decision open, choose what the intake supports best, or else the safer option. Write it under "Assumptions" with the reason. Record a decision that is costly to reverse in `docs/adr/`.
+- When the intake or a brief leaves a decision open, choose what the intake supports best, or else the safer option. Write it under "Assumptions" with the reason. Record a decision that is costly to reverse in `docs/en/adr/`.
 - A finding of medium or higher still open after 2 review rounds, or autofix giving up: choose the safest fix, record the finding in the pull request and `PROGRESS.md`, post `<!-- review-accepted head=<sha> -->` on the pull request, and continue.
-- Each step of a brief gets its own branch, pull request, and Reviewer (`agent-workflow`, "Steps"). A change to money, concurrency, the schema, or personal data gets the strongest model, a Carbon Reviewer pass beside Neon, and the skill `rule-review`. Load the skill `agent-workflow` (`.agents/skills/agent-workflow/SKILL.md`) for the coder order, the review rounds, the coder fallback when quota runs out, and the deploy check.
+- Each step of a brief gets its own branch, pull request, and Reviewer (`agent-workflow`, "Steps"). A change to money, concurrency, the schema, or personal data gets the strongest model, a Carbon Reviewer pass beside Neon, and the skill `rule-review`. Load the skill `agent-workflow` (`.agents/skills/agent-workflow/SKILL.md`).
 - A pull request that changes only `docs/**/*.md`, `PROGRESS.md`, `COMPLETED.md`, `HUMAN_DECISIONS.md`, or `README.md` skips the agy Reviewer: the session model reads the diff and posts the marker (`HUMAN_DECISIONS.md`, row 74).
-- Before a pull request that changes a screen, run the skill `verify-flow` locally. After a deploy, check the deploy run and `/api/health`; the owner runs `verify-flow` on live (`HUMAN_DECISIONS.md`).
+- Before a pull request that changes a screen, run the skill `verify-flow` locally. After a deploy, check the deploy run and `/api/health`; the owner runs `verify-flow` on live.
 - Spend time and tokens on the result: read the files a step needs, and run long commands in the background.
 
 ## Agent roles
@@ -71,7 +74,7 @@ The session model is the Planner, and it gives the last review of each pull requ
 | Role | Does | Never |
 |---|---|---|
 | Planner | Reads the brief and the code. Writes a plan that lists each file to change | Edits a file |
-| Reader | Finds and reads files. Use the cheap read-only `Explore` agent for a search over several files | Edits a file, or changes state |
+| Reader | Finds and reads files. Use `Explore` for a search over several files | Edits a file, or changes state |
 | Coder | Writes the tests first, then the code the plan lists. Runs `pnpm check` | Edits a path the brief does not list |
 | Reviewer | A fresh agy session on `gemini-4-neon-high` (`node scripts/agy-run.mjs --strong-only --mode plan`). Reads `REVIEW.md` first. Rates each finding high, medium, or low | Edits, commits, or pushes |
 | Last review | The session model. Reads the Reviewer output and the diff, decides each finding, posts the review with its marker, then merges | Writes the code |
@@ -93,4 +96,4 @@ Git and the tests hold the state: read `git log --oneline -15` and run `pnpm che
 
 `HUMAN_DECISIONS.md` holds each decision or step that only the user can do, with the default that agents follow, and each answered decision that still holds. Its own rules say how to add, answer, and archive a row. Never delete a row.
 
-`docs/` is the record the owner checks the work against. A pull request that changes behavior, a rule, the workflow, the deploy, or a plan updates each document in `docs/` that describes it. Delete a document that a newer one replaces, and fix its links.
+`docs/` is the record the owner checks the work against. A pull request that changes behavior, a rule, the workflow, the deploy, or a plan updates each document in `docs/en/` that describes it. Delete a document that a newer one replaces, and fix its links.

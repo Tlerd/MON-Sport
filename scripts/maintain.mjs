@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Maintain Phase 1: deterministic detector for CI and live signals (`docs/design/ke-hoach-maintain.md`).
+// Maintain Phase 1: deterministic detector for CI and live signals (`docs/en/design/ke-hoach-maintain.md`).
 // Usage: node scripts/maintain.mjs [--dry-run] [--once]
 // Reads 4 signals (main_fail, flaky_test, live_5xx, live_health), compares them against
 // scripts/maintain-bands.json, logs breaches to maintain.jsonl, and opens or updates `maintain` issues.

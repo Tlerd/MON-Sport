@@ -731,7 +731,7 @@ form textarea:focus { outline: 2px solid var(--ink); border-color: var(--ink); }
 .push-toggle { padding: 8px 6px 6px; display: grid; gap: 6px; }
 .push-note { font-size: 12.5px; color: var(--ink2); line-height: 1.45; }
 
-/* Đáp ứng màn hình theo docs/design/web-responsive.md (1319 -> 979 -> 719 -> 419) */
+/* Đáp ứng màn hình theo docs/en/design/web-responsive.md (1319 -> 979 -> 719 -> 419) */
 @media (max-width: 1319px) {
   .cols3 { grid-template-columns: 252px minmax(0, 680px); }
   .rcol { display: none; }

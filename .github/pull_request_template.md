@@ -5,7 +5,7 @@ Refs #
 
 ## Brief and step
 
-<!-- Write the brief and the step on one line, for example: docs/briefs/F-002-<slug>.md, step 1 of 3. The check pr-gates reads the Paths cell of that step from the base branch. List the brief file itself under "Allowed paths" when this pull request edits it. -->
+<!-- Write the brief and the step on one line, for example: docs/en/briefs/F-002-<slug>.md, step 1 of 3. The check pr-gates reads the Paths cell of that step from the base branch. List the brief file itself under "Allowed paths" when this pull request edits it. -->
 
 ## Allowed paths
 
@@ -56,6 +56,6 @@ pnpm dev:web
 ## Checks
 
 - [ ] `pnpm check` passes.
-- [ ] Each document in `docs/` that describes this change is updated (requirements, plan status, deploy, known issues, guides).
+- [ ] Each document in `docs/en/` that describes this change is updated (requirements, plan status, deploy, known issues, guides).
 - [ ] `PROGRESS.md` is rewritten, when the next step changed. `HUMAN_DECISIONS.md` is updated, when a decision needs the user or the user answered one.
 - [ ] Money, concurrency, or schema change: a fresh session reviewed it. Link:

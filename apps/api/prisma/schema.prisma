@@ -1,4 +1,4 @@
-// Names follow docs/requirements/data-dictionary.md. Brief F-002 adds User, Venue, Court, and Booking. Brief F-003 adds User.consentAt.
+// Names follow docs/en/requirements/data-dictionary.md. Brief F-002 adds User, Venue, Court, and Booking. Brief F-003 adds User.consentAt.
 // Brief F-004 adds User.googleSub, User.email, User.phoneVerifiedAt, nullable passwordHash, PhoneOtp, and DevOtpOutbox.
 // Brief F-006 adds User.sessionsValidFrom and AuthThrottle. Brief F-011 adds Match and MatchPlayer. Brief F-013 adds Notification.
 // Brief F-014 adds PushSubscription and Notification.pushedAt.
@@ -285,7 +285,7 @@ model AuthThrottle {
   @@index([windowStart])
 }
 
-/// Brief F-013 (UC-14): In-app notifications. Names follow docs/requirements/data-dictionary.md.
+/// Brief F-013 (UC-14): In-app notifications. Names follow docs/en/requirements/data-dictionary.md.
 model Notification {
   id        String           @id @default(uuid(7)) @db.Uuid
   userId    String           @db.Uuid

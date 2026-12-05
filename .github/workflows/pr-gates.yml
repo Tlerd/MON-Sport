@@ -30,3 +30,6 @@ jobs:
         run: node scripts/scope.mjs --base "$BASE"
       - name: Each listed AC has a test
         run: node scripts/ac-check.mjs --base "$BASE"
+      # ci.yml skips its check job for a docs-only change, so the docs/vi sync gate runs here (ADR 0010).
+      - name: docs/vi matches docs/en
+        run: node scripts/docs-vi.mjs --check

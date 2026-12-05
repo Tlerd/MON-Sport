@@ -261,9 +261,9 @@ components:
 
 # MONSPORT design standard
 
-Every screen in `apps/mobile` follows this file. Since ADR 0009, `apps/web` follows `docs/design/web-ui-v3/` and `apps/web/src/app/theme.css`, and still follows the section "Words". The YAML front matter holds the tokens for `apps/mobile`, and it is the only source of mobile token values. The sections below explain how to use them. The file follows the DESIGN.md format of Google Labs (`version: alpha`). `AGENTS.md` and the skill `agent-workflow` hold the workflow.
+Every screen in `apps/mobile` follows this file. Since ADR 0009, `apps/web` follows `docs/en/design/web-ui-v3/` and `apps/web/src/app/theme.css`, and still follows the section "Words". The YAML front matter holds the tokens for `apps/mobile`, and it is the only source of mobile token values. The sections below explain how to use them. The file follows the DESIGN.md format of Google Labs (`version: alpha`). `AGENTS.md` and the skill `agent-workflow` hold the workflow.
 
-Plans: `docs/design/`. Decision on the mobile app: `docs/adr/0006-app-mobile-pwa.md`.
+Plans: `docs/en/design/`. Decision on the mobile app: `docs/en/adr/0006-app-mobile-pwa.md`.
 
 ## Overview
 
@@ -471,7 +471,7 @@ A day from 06:00 to 23:00 has 34 cells of 30 minutes. One row of 34 cells is too
 |---|---|---|
 | < 360px | Mobile app | Not designed. Must not overflow horizontally |
 | 360–430px | Mobile app | The target. Tab bar, hide on scroll, sheets |
-| All widths (360–1440px+) | Web | See [docs/design/web-responsive.md](docs/design/web-responsive.md) |
+| All widths (360–1440px+) | Web | See [docs/en/design/web-responsive.md](docs/en/design/web-responsive.md) |
 
 - Touch targets are 44px or more on mobile.
 - On mobile, the slot row of a court scrolls sideways. The page never scrolls sideways.

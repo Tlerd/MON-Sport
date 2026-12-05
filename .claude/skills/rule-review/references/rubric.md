@@ -6,7 +6,7 @@ The classifier, the verifiers, and the skeptic of `scripts/rule-review.workflow.
 
 Two sources give the rules:
 
-- `docs/requirements/business-rules.md`: every BR-n row of the file, the newest included. Use the ID and the "Rule Definition" text.
+- `docs/en/requirements/business-rules.md`: every BR-n row of the file, the newest included. Use the ID and the "Rule Definition" text.
 - The repository rules below, from the "Never" list, the Coder role, and the cases that `AGENTS.md` sends to the Reviewer round (money, concurrency, schema, personal data).
 
 | ID | Rule | Picks it when the diff |
@@ -17,7 +17,7 @@ Two sources give the rules:
 | AG-DELETE | No migration or script deletes data, a column, or a table that this work did not create. | Adds a migration, a seed change, or a script that runs SQL. |
 | AG-LOCKS | Two transactions that write or lock the same rows take them in one order. Concurrent requests never end in a deadlock (Postgres 40P01), a serialization error, or a 500 where the API promises a 4xx. | Adds or changes a transaction, a `FOR UPDATE` or `FOR SHARE` lock, or an `updateMany` on rows that another route also writes. |
 
-For AG-SCOPE, read the brief that the pull request description links (`docs/briefs/`). The allowed set is the "Paths" column of its "Build order" row for this step, plus the "May edit" line of "Edit boundaries". A `fix/`, `chore/`, or `docs/` pull request lists its paths in the description.
+For AG-SCOPE, read the brief that the pull request description links (`docs/en/briefs/`). The allowed set is the "Paths" column of its "Build order" row for this step, plus the "May edit" line of "Edit boundaries". A `fix/`, `chore/`, or `docs/` pull request lists its paths in the description.
 
 ## Verdicts
 
