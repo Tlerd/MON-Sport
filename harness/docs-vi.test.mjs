@@ -51,6 +51,7 @@ test('a named path may start with ./ or .\\ and name the en or the vi copy', () 
     'adr/0001.md',
     'qa/F-1.md',
   ]);
+  expect(normalizeNamed(['docs/en/a.md', 'docs/vi/a.md'])).toEqual(['a.md']);
 });
 
 test('a stamp that is not the first line is not read as the stamp', () => {

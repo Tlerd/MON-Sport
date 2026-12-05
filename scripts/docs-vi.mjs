@@ -3,10 +3,10 @@
 // Each docs/vi file starts with a stamp that holds the hash of the docs/en file it was translated from.
 //
 //   node scripts/docs-vi.mjs --check          lists missing, stale, and orphan vi files; exit 1 when any (pnpm check)
-//   node scripts/docs-vi.mjs [en paths...]    translates the stale and missing files (or the named ones) and removes orphans
+//   node scripts/docs-vi.mjs [en paths...]    translates the stale and missing files (or the named ones) and removes stamped orphans
 //   node scripts/docs-vi.mjs --stamp <paths>  marks vi files current without a translation, after a hand port of a vi edit
 //
-// The translator is agy on Hydrogen (scripts/agy-run.mjs). When every agy model is out of quota (exit 4),
+// The translator is agy on Hydrogen (scripts/agy-run.mjs). When agy fails for any reason,
 // it is Claude Code on Haiku. DOCS_VI_JOBS sets how many files translate at once (default 4).
 
 import { spawn } from 'node:child_process';
@@ -60,8 +60,9 @@ export function docsStatus(enFiles, viFiles) {
 const stamped = (text) => stampedHash(text ?? '') !== null;
 
 /** Paths given on the command line, as paths under docs/en and docs/vi. */
-export const normalizeNamed = (args) =>
-  args.map((arg) => arg.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^docs\/(en|vi)\//, ''));
+export const normalizeNamed = (args) => [
+  ...new Set(args.map((arg) => arg.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^docs\/(en|vi)\//, ''))),
+];
 
 /**
  * What one run does. A vi file without a stamp may hold text a person wrote, so the run never overwrites or removes it:
