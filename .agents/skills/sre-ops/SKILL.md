@@ -56,7 +56,7 @@ Write it within 48 hours from `references/postmortem.md`. Blameless: name the sy
 - Signals: `pnpm maintain --dry-run --once` reads the 4 signals of `scripts/maintain-bands.json` (repo root) and the open `maintain` issues. `/api/health` must answer `{"status":"ok","db":"up"}`. The SLO gaps are listed in `docs/en/design/2026/11/2026-11-10-ke-hoach-maintain.md`, section "Gaps for SLO calculation".
 - Read with `gh run view`, `gcloud run services describe`, `gcloud run revisions list`, and `gcloud run services logs read monsport --region asia-southeast1 --limit 50` (`docs/en/van-hanh/2026/10/2026-10-17-deploy-gcp.md`). On Windows, `gcloud` is `gcloud.cmd`: a `gcloud logging read` filter with `>` goes through `cmd.exe` and becomes a redirect. Avoid `>` in that filter, or let `scripts/maintain.mjs` (repo root) read the logs. Never run a `gcloud` command that deploys, deletes, updates, or rolls back, and never change a secret. Write the exact command for the owner.
 - A rollback of the service does not undo a migration. When a migration ran, check that the old revision works with the new schema before you propose the rollback.
-- The `sre` subagent writes no file. It returns the postmortem draft. The session model saves it as `docs/en/postmortems/<yyyy-mm-dd>-<slug>.md` and adds each action to `PROGRESS.md` or a GitHub issue.
+- The `sre` subagent writes no file. It returns the postmortem draft. The session model saves it as `docs/en/postmortems/<YYYY>/<MM>/<YYYY-MM-DD>-<slug>.md` and adds each action to `PROGRESS.md` or a GitHub issue.
 
 Evals: `evals/README.md` holds a planted incident and its answer key. Run it after you edit this skill.
 

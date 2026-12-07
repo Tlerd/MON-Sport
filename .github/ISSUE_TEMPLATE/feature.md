@@ -7,7 +7,7 @@ labels: enhancement
 
 ## Brief
 
-`docs/en/briefs/F-NNN-<slug>.md`
+`docs/en/briefs/<YYYY>/<MM>/<YYYY-MM-DD>-F-NNN-<slug>.md`
 
 ## Goal
 

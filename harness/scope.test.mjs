@@ -66,6 +66,12 @@ test('a brief in a year and month folder is read from its full path', () => {
   expect(asked).toEqual(['docs/en/briefs/2026/12/2026-12-08-F-045-x.md']);
 });
 
+test('a brief path with .. is not read', () => {
+  const asked = [];
+  allowedPaths('## Brief and step\ndocs/en/briefs/../../README.md, step 1 of 3', (file) => (asked.push(file), brief));
+  expect(asked).toEqual([]);
+});
+
 test('the brief file is allowed only when the description lists it', () => {
   const body = '## Brief and step\ndocs/briefs/F-014-x.md, step 1 of 3\n## Allowed paths\n- `docs/briefs/F-014-x.md`';
   expect(allowedPaths(body, () => brief)).toContain('docs/briefs/F-014-x.md');

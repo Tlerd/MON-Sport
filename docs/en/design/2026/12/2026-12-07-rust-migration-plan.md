@@ -232,8 +232,8 @@ Each step gets one branch (`feat/<issue>-<step>-<slug>` or `chore/<slug>`), one 
 
 | Step | Branch | Review tier | Allowed paths | Scope & acceptance tests (AC-n oracle) |
 |---|---|---|---|---|
-| 1 | `docs/adr-0011-rust-backend` | Reviewer (touches `AGENTS.md`) | `docs/en/adr/2026/12/2026-12-07-0011-*.md`, `docs/en/adr/0002-*.md`, `docs/en/adr/0003-*.md`, `docs/vi/adr/2026/**`, `AGENTS.md`, `PROGRESS.md`, `HUMAN_DECISIONS.md` | Record ADR 0011 (target stack, strangler rules, connection budget, Go/No-Go gate). Add open decisions to `HUMAN_DECISIONS.md`. |
-| 2 | `chore/rust-harness-ci` | Reviewer (`harness` policy) | `scripts/{check,ac-check,gen-map}.mjs`, `harness/{source-size,rust-rules,ac-check,boundaries}.test.mjs`, `.github/workflows/ci.yml`, `.github/approval-policy.json`, `REVIEW.md`, `.gitignore`, `docs/en/van-hanh/2026/11/2026-11-02-known-issues.md` | Wire Cargo fmt/clippy/test into `pnpm check`, extend `ac-check` for Rust `fn ac_*`, add Rust 300-line and no-comment rules, add `Cargo.lock` to `osv-scanner`. |
+| 1 | `docs/adr-0011-rust-backend` | Reviewer (touches `AGENTS.md`) | `docs/en/adr/2026/12/2026-12-07-0011-*.md`, `docs/en/adr/2026/10/2026-10-1[67]-000[23]-*.md`, `docs/vi/adr/2026/**`, `AGENTS.md`, `PROGRESS.md`, `HUMAN_DECISIONS.md` | Record ADR 0011 (target stack, strangler rules, connection budget, Go/No-Go gate). Add open decisions to `HUMAN_DECISIONS.md`. |
+| 2 | `chore/rust-harness-ci` | Reviewer (`harness` policy) | `scripts/{check,ac-check,gen-map}.mjs`, `harness/{source-size,rust-rules,ac-check,boundaries}.test.mjs`, `AGENTS.md`, `.github/workflows/ci.yml`, `.github/approval-policy.json`, `REVIEW.md`, `.gitignore`, `docs/en/van-hanh/2026/11/2026-11-02-known-issues.md` | Wire Cargo fmt/clippy/test into `pnpm check`, extend `ac-check` for Rust `fn ac_*`, add Rust 300-line and no-comment rules, add `Cargo.lock` to `osv-scanner`. |
 | 3 | `feat/<id>-3-rust-scaffold-health` | Heavy (`database`) | `apps/api-rs/**`, `apps/api/src/{rust-proxy.ts,main.ts}`, `apps/api/test/oracle-target.ts`, `@map.md`, `PROGRESS.md` | Scaffold Axum + SQLx workspace (`database` pool `max=6` + `TimeZone=UTC` + deadlock helpers, `health` pool `max=2`, `GET /api/health`, `test-hooks` clock, NestJS proxy). Oracle: `health.e2e.test.ts`, `prisma.service.test.ts`, `deadlock.test.ts`. |
 | 4 | `feat/<id>-4-pilot-venues-public` | Reviewer | `apps/api-rs/src/modules/venues/**`, `apps/api-rs/src/shared/**`, `harness/contract-parity/**`, `apps/api/src/modules/venues/availability.e2e.test.ts`, `@map.md`, `PROGRESS.md` | Build contract parity harness (Zod 4 `z.toJSONSchema()` + golden vectors). Implement `GET /api/venues` and `GET /api/courts/:id/availability` (`freeRanges` + VN time). Oracle: `availability.e2e.test.ts`. |
 | 5 | `chore/rust-pilot-benchmark` | Reviewer | `Dockerfile`, `.github/workflows/deploy.yml`, `docs/en/design/<YYYY>/<MM>/<YYYY-MM-DD>-rust-pilot-report.md`, `docs/vi/design/<YYYY>/<MM>/<YYYY-MM-DD>-rust-pilot-report.md`, `PROGRESS.md` | Add coexistence `Dockerfile`, benchmark standalone Rust (`monsport-rs-pilot`) on Cloud Run and Windows `pnpm check`, record Go/No-Go table, wait for owner Go decision. |
@@ -261,8 +261,9 @@ Write ADR 0011 before Step 2 and link it from `docs/en/adr/2026/10/2026-10-16-00
 - Migration ownership transition: Prisma during Steps 1 to 14, `sqlx::migrate!` from Step 15 onward.
 - Measurable Go/No-Go criteria for Step 5.
 
-### `AGENTS.md` updates (Step 1 for coexistence, Step 16 for final cleanup)
+### `AGENTS.md` updates (Step 2 for coexistence, Step 16 for final cleanup)
 
+- **Size**: `AGENTS.md` is at about 9,996 of 10,000 characters after step 1. Tighten existing lines in step 2 before you add the `apps/api-rs` lines.
 - **Commands**: Update `pnpm dev:api` and `pnpm check` descriptions to note Cargo (`fmt`, `clippy`, `test`) alongside Vitest, TypeScript, `depcruise`, and `gitleaks`.
 - **Layout**: Add `apps/api-rs/src/modules/<name>/` during coexistence (and replace `apps/api/src/modules/<name>/` in Step 16).
 - **Code rules**: Extend the comment rule, deadlock helper path (`apps/api-rs/src/modules/database/`), and 300-line limit to `.rs` files. Add Rust lint rules (`unwrap_used`, `expect_used`, `unsafe_code`).
