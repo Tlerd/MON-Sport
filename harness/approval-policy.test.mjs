@@ -117,6 +117,32 @@ test('AC-2: real .github/approval-policy.json requires human and rule-review for
   ]);
 });
 
+test('AC-2: real .github/approval-policy.json matches apps/api-rs/ migrations and snake_case sensitive modules', () => {
+  const raw = readFileSync(join(import.meta.dirname, '..', '.github', 'approval-policy.json'), 'utf8');
+  const { policy } = parsePolicy(raw);
+  expect(
+    requirementsFor(policy, [
+      'apps/api-rs/migrations/0001_init.sql',
+      'apps/api-rs/src/modules/access_tokens/mod.rs',
+      'apps/api-rs/src/modules/bookings/service.rs',
+      'apps/api-rs/src/modules/database/deadlock.rs',
+      'apps/api-rs/src/modules/venues/service.rs',
+    ]),
+  ).toEqual([
+    {
+      requirement: 'rule-review',
+      rule: 'schema, money, concurrency, personal data',
+      files: [
+        'apps/api-rs/migrations/0001_init.sql',
+        'apps/api-rs/src/modules/access_tokens/mod.rs',
+        'apps/api-rs/src/modules/bookings/service.rs',
+        'apps/api-rs/src/modules/database/deadlock.rs',
+      ],
+    },
+  ]);
+  expect(requirementsFor(policy, ['apps/api-rs/src/modules/access-tokens/mod.rs'])).toEqual([]);
+});
+
 test('AC-2: matchesPath matches folder prefixes ending in slash and exact files without globs', () => {
   expect(matchesPath('scripts/', 'scripts/merge.mjs')).toBe(true);
   expect(matchesPath('scripts/', 'scripts/nested/helper.mjs')).toBe(true);

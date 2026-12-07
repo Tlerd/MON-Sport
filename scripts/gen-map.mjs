@@ -20,7 +20,7 @@ const byDir = new Map();
 for (const file of files) {
   const source = readFileSync(join(root, file), 'utf8');
   const pattern = file.endsWith('.rs')
-    ? /^pub\s+(?:async\s+)?(?:fn|struct|enum|trait|mod|const)\s+(\w+)/gm
+    ? /^pub(?:\([^)]*\))?\s+(?:async\s+)?(?:fn|struct|enum|trait|mod|const|type|static)\s+(\w+)/gm
     : /^export\s+(?:default\s+)?(?:async\s+)?(?:abstract\s+)?(?:function|class|const|type|interface|enum)\s+(\w+)/gm;
   const names = [...new Set([...source.matchAll(pattern)].map((m) => m[1]))];
   const dir = file.slice(0, file.lastIndexOf('/'));

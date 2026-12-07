@@ -5,7 +5,7 @@ Web app to book sports courts and join matches. Venue owners confirm by hand; V1
 ## Commands
 
 - `pnpm install`: installs the tools and turns on the git hook.
-- `pnpm check`: runs tests, type-check, import rules, and secret scan (gitleaks, `.gitleaks.toml`). One line on pass, failing lines on fail.
+- `pnpm check`: runs tests, type-check, import rules, secret scan (gitleaks, `.gitleaks.toml`), and Cargo (`fmt`, `clippy`, `test`). One line on pass, failing lines on fail.
 - `pnpm dev:api` and `pnpm dev:web`: start the API on port 3000 and the web app, which sends `/api` to the API.
 - `pnpm db:start`: starts the local Postgres on port 55432. Copy `apps/api/.env.example` to `apps/api/.env`. The API tests need it.
 - `pnpm db:sql "<sql>" | --file <path> [--db <name>]`: runs psql on local Postgres (`DATABASE_URL` in `apps/api/.env`); refuses non-local hosts, non-55432 ports, and URL options. Fast local read/seed (e.g. `--db monsport_preview`). Never Cloud SQL.
@@ -20,7 +20,7 @@ Work is done when `pnpm check` passes. The git hook and CI run the same command.
 
 ```
 apps/api/src/modules/<name>/           one NestJS module for each domain
-apps/api-rs/src/modules/<name>/        one Rust module for each domain
+apps/api-rs/src/modules/<name>/        one Rust module for each domain (snake_case)
 apps/web/src/features/<name>/          one folder for each feature
 apps/web/src/app/                      routes and providers; composes the features
 apps/web/src/{components,hooks,lib}/   code that every feature can use
@@ -45,6 +45,7 @@ Read/edit only `docs/en/`, never `docs/vi/` (owner copy). Port owner edits from 
 `pnpm check` enforces each rule marked (check), through `harness/{code-rules,rust-rules,source-size}.test.mjs`.
 
 - Write no code comment in a non-test source file under `apps/*/src/` (incl. `.rs`) or `packages/*/src/` (check). Only TS lint/type directives and Rust `#![` / `#[` attributes are allowed.
+- Rust (`apps/api-rs/src/lib.rs`): deny `clippy::unwrap_used`, `clippy::expect_used`, `clippy::panic`, and `unsafe_code` via crate `#![deny(...)]` (check).
 - Use no `any` and no `as unknown as` (check). Narrow an `unknown` value with a type guard or `instanceof`.
 - Catch an error only to change the result: a message, a status, a retry, a fallback value, or a cleanup. An empty catch, or a catch that only rethrows, fails the check. Best-effort cleanup (closing a connection, a storage write) may end in `.catch(() => undefined)`.
 - API: handle deadlocks/exclusions via `retryOnDeadlock` or `conflictOnDeadlock` in `apps/api/src/modules/database/prisma.service.ts` or helpers in `apps/api-rs/src/modules/database/` (check). Do not duplicate them.

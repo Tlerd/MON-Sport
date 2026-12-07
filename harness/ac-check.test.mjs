@@ -35,7 +35,9 @@ test('Rust test functions named ac_<n>[a-z]?_... map to AC-<n>[a-z]', () => {
     'fn ac_1_creates_booking() {}',
     '#[tokio::test]',
     'async fn ac_1a_x() {}',
+    '#[sqlx::test(fixtures("users"))]',
     'pub async fn ac_12b_handles_case() {}',
+    '#[tokio::test(flavor = "multi_thread")]',
     'fn AC_3_uppercase() {}',
     '// fn ac_4_commented() {}',
     'fn helper_ac_5_ignored() {}',
@@ -44,4 +46,38 @@ test('Rust test functions named ac_<n>[a-z]?_... map to AC-<n>[a-z]', () => {
   ].join('\n');
   expect([...testedRustAcs(rust)].sort()).toEqual(['AC-1', 'AC-12b', 'AC-1a', 'AC-3']);
   expect(missingAcs(['AC-1a', 'AC-4'], testedRustAcs(rust))).toEqual(['AC-4']);
+});
+
+test('Rust non-test functions, ignored tests, non-test attributes, and commented attributes do not count', () => {
+  const rust = [
+    'fn ac_1_unattributed() {}',
+    'pub async fn ac_2_unattributed_async() {}',
+    '#[test]',
+    '#[ignore]',
+    'fn ac_3_ignored() {}',
+    '#[tokio::test]',
+    '#[ignore = "not ready"]',
+    'async fn ac_4_ignored_reason() {}',
+    '#[sqlx::test]',
+    '#[ignore]',
+    'async fn ac_5_sqlx_ignored() {}',
+    '#[allow(dead_code)]',
+    'fn ac_6_allow_only() {}',
+    '// #[test]',
+    'fn ac_7_commented_attr() {}',
+    '#[cfg(test)]',
+    'mod tests {',
+    '  fn ac_8_inside_cfg_test_without_attr() {}',
+    '}',
+    '#[test]',
+    'fn helper_between() {}',
+    'fn ac_9_after_helper() {}',
+    '#[tokio::test]',
+    '#[allow(clippy::unwrap_used)]',
+    'async fn ac_10_with_extra_attr() {}',
+    '#[ignore]',
+    '#[test]',
+    'fn ac_11_ignore_before_test() {}',
+  ].join('\n');
+  expect([...testedRustAcs(rust)]).toEqual(['AC-10']);
 });

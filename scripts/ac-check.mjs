@@ -19,12 +19,164 @@ export function testedAcs(text) {
   return new Set(found);
 }
 
-/** Rust test functions named `ac_<n>[a-z]?_...`, mapped to `AC-<n>[a-z]`. */
+const RUST_RAW_STRING = /(?:b|c)?r(#*)"/y;
+const RUST_CHAR = /'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F_]+\}|.)|[^'\\\n\r])'/y;
+const RUST_AC_FN = /(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+[aA][cC]_(\d+)([a-zA-Z])?_\w*\s*\(/y;
+const RUST_TEST_ATTR = /^(?:(?:tokio|sqlx)\s*::\s*)?test(?:\s*\(|$)/;
+const RUST_IGNORE_ATTR = /^ignore(?:\s*=|$)/;
+
+function skipRustString(text, i) {
+  const n = text.length;
+  i += 1;
+  while (i < n) {
+    if (text[i] === '\\') {
+      i += text[i + 1] === '\r' && text[i + 2] === '\n' ? 3 : 2;
+    } else if (text[i] === '"') {
+      return i + 1;
+    } else {
+      i += 1;
+    }
+  }
+  return i;
+}
+
+function skipRustRawString(text, i) {
+  if (i > 0 && /[A-Za-z0-9_]/.test(text[i - 1])) return -1;
+  RUST_RAW_STRING.lastIndex = i;
+  const match = RUST_RAW_STRING.exec(text);
+  if (!match) return -1;
+  const closing = `"${'#'.repeat(match[1].length)}`;
+  const end = text.indexOf(closing, RUST_RAW_STRING.lastIndex);
+  return end === -1 ? text.length : end + closing.length;
+}
+
+function skipRustComment(text, i) {
+  const n = text.length;
+  if (text[i] === '/' && text[i + 1] === '/') {
+    const end = text.indexOf('\n', i + 2);
+    return end === -1 ? n : end + 1;
+  }
+  if (text[i] === '/' && text[i + 1] === '*') {
+    i += 2;
+    let depth = 1;
+    while (i < n && depth > 0) {
+      if (text[i] === '/' && text[i + 1] === '*') {
+        depth += 1;
+        i += 2;
+      } else if (text[i] === '*' && text[i + 1] === '/') {
+        depth -= 1;
+        i += 2;
+      } else {
+        i += 1;
+      }
+    }
+    return i;
+  }
+  return -1;
+}
+
+function readRustAttr(text, i) {
+  const n = text.length;
+  const start = i + 2;
+  i = start;
+  let depth = 1;
+  while (i < n && depth > 0) {
+    const commentEnd = skipRustComment(text, i);
+    if (commentEnd !== -1) {
+      i = commentEnd;
+      continue;
+    }
+    const rawEnd = skipRustRawString(text, i);
+    if (rawEnd !== -1) {
+      i = rawEnd;
+      continue;
+    }
+    if (text[i] === '"') {
+      i = skipRustString(text, i);
+      continue;
+    }
+    if (text[i] === '[') {
+      depth += 1;
+    } else if (text[i] === ']') {
+      depth -= 1;
+      if (depth === 0) return { inner: text.slice(start, i).trim(), next: i + 1 };
+    }
+    i += 1;
+  }
+  return { inner: text.slice(start, i).trim(), next: i };
+}
+
+/** Rust test functions named `ac_<n>[a-z]?_...` with `#[test]`, `#[tokio::test]`, or `#[sqlx::test]` and no `#[ignore]`, mapped to `AC-<n>[a-z]`. */
 export function testedRustAcs(text) {
-  const found = [
-    ...text.matchAll(/^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+ac_(\d+)([a-z])?_\w*\s*\(/gim),
-  ].map((m) => `AC-${m[1]}${(m[2] ?? '').toLowerCase()}`);
-  return new Set(found);
+  const found = new Set();
+  const n = text.length;
+  let attrs = [];
+  let i = 0;
+
+  while (i < n) {
+    const ch = text[i];
+    if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') {
+      i += 1;
+      continue;
+    }
+    const commentEnd = skipRustComment(text, i);
+    if (commentEnd !== -1) {
+      i = commentEnd;
+      continue;
+    }
+    if (ch === '#' && text[i + 1] === '[') {
+      const { inner, next } = readRustAttr(text, i);
+      attrs.push(inner);
+      i = next;
+      continue;
+    }
+    if (ch === '#' && text[i + 1] === '!' && text[i + 2] === '[') {
+      attrs = [];
+      i = readRustAttr(text, i + 1).next;
+      continue;
+    }
+    const rawEnd = skipRustRawString(text, i);
+    if (rawEnd !== -1) {
+      attrs = [];
+      i = rawEnd;
+      continue;
+    }
+    if (ch === '"') {
+      attrs = [];
+      i = skipRustString(text, i);
+      continue;
+    }
+    if (ch === "'") {
+      RUST_CHAR.lastIndex = i;
+      const charMatch = RUST_CHAR.exec(text);
+      if (charMatch) {
+        attrs = [];
+        i = RUST_CHAR.lastIndex;
+        continue;
+      }
+    }
+    if (/[A-Za-z_]/.test(ch) && (i === 0 || !/[A-Za-z0-9_]/.test(text[i - 1]))) {
+      RUST_AC_FN.lastIndex = i;
+      const fnMatch = RUST_AC_FN.exec(text);
+      if (fnMatch) {
+        const isTest = attrs.some((attr) => RUST_TEST_ATTR.test(attr));
+        const isIgnored = attrs.some((attr) => RUST_IGNORE_ATTR.test(attr));
+        if (isTest && !isIgnored) {
+          found.add(`AC-${fnMatch[1]}${(fnMatch[2] ?? '').toLowerCase()}`);
+        }
+        attrs = [];
+        i = RUST_AC_FN.lastIndex;
+        continue;
+      }
+      attrs = [];
+      while (i < n && /[A-Za-z0-9_]/.test(text[i])) i += 1;
+      continue;
+    }
+    attrs = [];
+    i += 1;
+  }
+
+  return found;
 }
 
 export const missingAcs = (labels, tested) => labels.filter((label) => !tested.has(label));

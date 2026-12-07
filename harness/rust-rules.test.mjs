@@ -1,13 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '..');
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'rust');
+const LIB_RS_PATH = join(ROOT, 'apps', 'api-rs', 'src', 'lib.rs');
 const RUST_SOURCE = /^apps\/api-rs\/src\/.+\.rs$/;
 const RUST_TEST = /(?:^|\/)tests\/|_test\.rs$/;
 const DATABASE_PREFIX = 'apps/api-rs/src/modules/database/';
+const REQUIRED_CRATE_DENIES = ['clippy::unwrap_used', 'clippy::expect_used', 'clippy::panic', 'unsafe_code'];
 
 function isCheckedRustSource(path) {
   return RUST_SOURCE.test(path) && !RUST_TEST.test(path);
@@ -17,8 +19,9 @@ function isDatabaseModule(path) {
   return path.startsWith(DATABASE_PREFIX);
 }
 
-function findRustCommentLines(text) {
-  const lines = new Set();
+function scanRust(text) {
+  const commentLines = new Set();
+  const chunks = [];
   let line = 1;
   let i = 0;
   const n = text.length;
@@ -28,21 +31,24 @@ function findRustCommentLines(text) {
     if (ch === '\n') {
       line += 1;
       i += 1;
+      chunks.push('\n');
       continue;
     }
     if (ch === '/' && text[i + 1] === '/') {
-      lines.add(line);
+      commentLines.add(line);
       i += 2;
       while (i < n && text[i] !== '\n') i += 1;
+      chunks.push(' ');
       continue;
     }
     if (ch === '/' && text[i + 1] === '*') {
-      lines.add(line);
+      commentLines.add(line);
       i += 2;
       let depth = 1;
       while (i < n && depth > 0) {
         if (text[i] === '\n') {
           line += 1;
+          chunks.push('\n');
           i += 1;
         } else if (text[i] === '/' && text[i + 1] === '*') {
           depth += 1;
@@ -54,6 +60,7 @@ function findRustCommentLines(text) {
           i += 1;
         }
       }
+      chunks.push(' ');
       continue;
     }
     if (i === 0 || !/[A-Za-z0-9_]/.test(text[i - 1])) {
@@ -67,9 +74,13 @@ function findRustCommentLines(text) {
             i += closing.length;
             break;
           }
-          if (text[i] === '\n') line += 1;
+          if (text[i] === '\n') {
+            line += 1;
+            chunks.push('\n');
+          }
           i += 1;
         }
+        chunks.push(' ');
         continue;
       }
     }
@@ -79,9 +90,11 @@ function findRustCommentLines(text) {
         if (text[i] === '\\') {
           if (text[i + 1] === '\r' && text[i + 2] === '\n') {
             line += 1;
+            chunks.push('\n');
             i += 3;
           } else if (text[i + 1] === '\n') {
             line += 1;
+            chunks.push('\n');
             i += 2;
           } else {
             i += 2;
@@ -90,23 +103,45 @@ function findRustCommentLines(text) {
           i += 1;
           break;
         } else {
-          if (text[i] === '\n') line += 1;
+          if (text[i] === '\n') {
+            line += 1;
+            chunks.push('\n');
+          }
           i += 1;
         }
       }
+      chunks.push(' ');
       continue;
     }
     if (ch === "'") {
       const charMatch = text.slice(i).match(/^'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F_]+\}|.)|[^'\\\n\r])'/);
       if (charMatch) {
         i += charMatch[0].length;
+        chunks.push(' ');
         continue;
       }
     }
+    chunks.push(ch);
     i += 1;
   }
 
-  return [...lines].sort((a, b) => a - b);
+  return { commentLines, codeOnly: chunks.join('') };
+}
+
+function findRustCommentLines(text) {
+  return [...scanRust(text).commentLines].sort((a, b) => a - b);
+}
+
+function missingCrateDenies(text) {
+  const { codeOnly } = scanRust(text);
+  const denied = new Set();
+  for (const match of codeOnly.matchAll(/#!\[\s*(?:deny|forbid)\s*\(([^)]*)\)\s*\]/g)) {
+    for (const item of match[1].split(',')) {
+      const lint = item.replace(/\s+/g, '');
+      if (lint) denied.add(lint);
+    }
+  }
+  return REQUIRED_CRATE_DENIES.filter((lint) => !denied.has(lint));
 }
 
 function findSqlStateLines(text) {
@@ -147,6 +182,21 @@ test('Rust fixtures validate comment and SQLSTATE rules', () => {
   const good = readFileSync(join(FIXTURES, 'good.rs'), 'utf8');
   expect(findRustCommentLines(good)).toEqual([]);
   expect(findSqlStateLines(good)).toEqual([]);
+  expect(missingCrateDenies(good)).toEqual([]);
+
+  const badDenies = readFileSync(join(FIXTURES, 'bad_denies.rs'), 'utf8');
+  expect(findRustCommentLines(badDenies)).toEqual([]);
+  expect(missingCrateDenies(badDenies)).toEqual(['clippy::expect_used', 'clippy::panic', 'unsafe_code']);
+
+  expect(missingCrateDenies('// #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, unsafe_code)]')).toEqual(
+    REQUIRED_CRATE_DENIES,
+  );
+  expect(missingCrateDenies('#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, unsafe_code)]\nfn f() {}')).toEqual(
+    REQUIRED_CRATE_DENIES,
+  );
+  expect(
+    missingCrateDenies('#![deny(\n  clippy::unwrap_used,\n  clippy::expect_used,\n)]\n#![forbid(clippy::panic, unsafe_code)]'),
+  ).toEqual([]);
 
   const badComments = readFileSync(join(FIXTURES, 'bad_comments.rs'), 'utf8');
   expect(findRustCommentLines(badComments)).toEqual([1, 3, 4, 10]);
@@ -187,5 +237,15 @@ test('no non-test Rust source file uses 40P01 or 23P01 outside modules/database'
           `FAIL rust: ${file.path}:${line} matches raw SQLSTATE 40P01/23P01. Fix: use the helpers in apps/api-rs/src/modules/database/.`,
       ),
     );
+  expect(violations).toEqual([]);
+});
+
+test('apps/api-rs/src/lib.rs denies required safety and clippy lints when present', () => {
+  if (!existsSync(LIB_RS_PATH)) return;
+  const libText = readFileSync(LIB_RS_PATH, 'utf8');
+  const violations = missingCrateDenies(libText).map(
+    (lint) =>
+      `FAIL rust: apps/api-rs/src/lib.rs is missing crate lint #![deny(${lint})]. Fix: add #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, unsafe_code)] to apps/api-rs/src/lib.rs.`,
+  );
   expect(violations).toEqual([]);
 });

@@ -49,7 +49,7 @@
         "apps/api-rs/src/modules/auth/",
         "apps/api-rs/src/modules/otp/",
         "apps/api-rs/src/modules/oauth/",
-        "apps/api-rs/src/modules/access-tokens/",
+        "apps/api-rs/src/modules/access_tokens/",
         "apps/api-rs/src/modules/staff/",
         "apps/api-rs/src/modules/database/",
         "apps/api-rs/src/modules/admin/",
