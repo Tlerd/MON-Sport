@@ -43,7 +43,7 @@ if (fresh) {
 if (!ready()) {
   // Detached, with no inherited pipes, so this script exits while the server keeps running.
   // fsync=off: this cluster holds dev and test data that migrate and seed rebuild. It also skips the
-  // startup fsync of every data file after a crash, which took minutes on Windows (docs/en/known-issues.md).
+  // startup fsync of every data file after a crash, which took minutes on Windows (docs/en/van-hanh/2026/11/2026-11-02-known-issues.md).
   const options = `-p ${PORT} -c listen_addresses=localhost -c fsync=off -c synchronous_commit=off -c full_page_writes=off`;
   const ctlArgs = ['-D', DATA, '-l', join(HOME, 'pg.log'), '-o', options, 'start'];
   if (process.platform === 'win32') {

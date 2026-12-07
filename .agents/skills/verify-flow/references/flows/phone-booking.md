@@ -1,6 +1,6 @@
 # Flow phone-booking
 
-UC-5 "Nhập booking của khách gọi điện" and its cancel, brief F-007 (`docs/en/briefs/F-007-chu-san-nhap-booking-khach-goi-dien.md`). Script: `scripts/phone-booking.mjs`. Screens: "Lịch sân" (`/chu-san/lich`), the "Booking khách gọi" panel, and "Booking đã xác nhận" (`/chu-san/yeu-cau`) (owner). The owner account must own the venue of the flow.
+UC-5 "Nhập booking của khách gọi điện" and its cancel, brief F-007 (`docs/en/briefs/2026/10/2026-10-17-F-007-chu-san-nhap-booking-khach-goi-dien.md`). Script: `scripts/phone-booking.mjs`. Screens: "Lịch sân" (`/chu-san/lich`), the "Booking khách gọi" panel, and "Booking đã xác nhận" (`/chu-san/yeu-cau`) (owner). The owner account must own the venue of the flow.
 
 | Step | Asserts |
 |---|---|

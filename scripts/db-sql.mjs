@@ -2,7 +2,7 @@
 // Runs SQL on the LOCAL development Postgres: pnpm db:sql "<sql>" [--db <name>] | pnpm db:sql --file <path> [--db <name>]
 // The connection comes from DATABASE_URL in apps/api/.env (the shell only when that file is missing).
 // Only the cluster of `pnpm db:start` is allowed: a local host on port 55432, with no URL options.
-// That refuses Cloud SQL, its proxy on localhost:5433, and the `?host=/cloudsql/...` form of docs/en/deploy-gcp.md.
+// That refuses Cloud SQL, its proxy on localhost:5433, and the `?host=/cloudsql/...` form of docs/en/van-hanh/2026/10/2026-10-17-deploy-gcp.md.
 // psql gets a clean environment: every PG* variable is dropped (PGHOSTADDR and PGSERVICE could reroute it),
 // and the password goes through PGPASSWORD, never on the command line.
 

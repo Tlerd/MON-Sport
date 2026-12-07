@@ -49,7 +49,7 @@ function section(body, heading) {
 export function allowedPaths(body = '', readBrief = () => '') {
   const paths = ticks(section(body, 'Allowed paths'));
   const named = section(body, 'Brief and step');
-  const briefName = /docs\/(?:en\/)?briefs\/([\w.-]+\.md)/.exec(named)?.[1];
+  const briefName = /docs\/(?:en\/)?briefs\/([\w./-]+\.md)/.exec(named)?.[1];
   const brief = briefName && `docs/en/briefs/${briefName}`;
   const step = /step\s+(\d+)\s+of\s+\d+/i.exec(named)?.[1];
   if (brief && step) paths.push(...briefStepPaths(readBrief(brief), step));

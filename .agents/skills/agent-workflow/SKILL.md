@@ -13,7 +13,7 @@ Paths such as `scripts/agy-run.mjs` and `scripts/merge.mjs` are from the repo ro
 
 Coder order: run `node scripts/agy-run.mjs --check-usage`, then `node scripts/agy-run.mjs --mode accept-edits -p "<plan>"` (the default agy list starts with `gemini-4-hydrogen-high`, then the Claude models). The coder gets your plan, so it runs on Hydrogen, not on Orchestrator: a second planning pass would spend the Neon quota that the Reviewer needs. Exit code 4 means every agy model is out of quota. Then use the subagent `backend` or `frontend` (Sonnet). When Sonnet is out of quota, run it with `model: haiku`.
 
-The agy terminal sandbox can have no Node (`docs/en/known-issues.md`, "agy cannot run `node`"). Then agy is a file-only coder: tell it in the task to run no command, and run `pnpm map`, `pnpm check`, and `verify-flow` yourself after each run. Send each failure back in a new run. Never turn the sandbox off and never tell agy to bypass it.
+The agy terminal sandbox can have no Node (`docs/en/van-hanh/2026/11/2026-11-02-known-issues.md`, "agy cannot run `node`"). Then agy is a file-only coder: tell it in the task to run no command, and run `pnpm map`, `pnpm check`, and `verify-flow` yourself after each run. Send each failure back in a new run. Never turn the sandbox off and never tell agy to bypass it.
 
 Claude Code runs a subagent on the `model` in its `.claude/agents/` file, unless the call sets `model`, or on the session model when neither sets one. One coder does a step. Run `backend` and `frontend` together only when the contract in `packages/shared` is on the branch and their paths do not overlap. Then run `tester`, then a Reviewer round (below). The `qa` agent lists questions for the owner after the last step. `deployer` checks a deploy.
 

@@ -1,6 +1,6 @@
 # Review rules
 
-The Reviewer in `AGENTS.md` reads this file first. Review against `docs/en/requirements/intake-monsport-v1.md`, the brief, and `docs/en/requirements/business-rules.md`.
+The Reviewer in `AGENTS.md` reads this file first. Review against `docs/en/requirements/2026/10/2026-10-16-intake-monsport-v1.md`, the brief, and `docs/en/requirements/2026/10/2026-10-16-business-rules.md`.
 
 Run the Reviewer in plan mode. The Stop hook skips a plan-mode session, so the review never runs `pnpm check` on the shared test database.
 
@@ -9,7 +9,7 @@ Run the Reviewer in plan mode. The Stop hook skips a plan-mode session, so the r
 Rate a finding high or medium when the change can cause one of these:
 
 - Two bookings of one court overlap in time, or concurrent writes deadlock (Postgres `40P01`). Check the transaction and the lock order: an owner path locks the `Venue` row `FOR SHARE`, then the `Court` row `FOR UPDATE`, then inserts the booking (`insertUnderLock` in `apps/api/src/modules/bookings/booking-sync.ts`). The `EXCLUDE` constraint is the last guard: `23P01` must become 409.
-- A business rule of `docs/en/requirements/business-rules.md` breaks (every BR in that file, the newest included).
+- A business rule of `docs/en/requirements/2026/10/2026-10-16-business-rules.md` breaks (every BR in that file, the newest included).
 - Personal data leaks. A phone number, a name, or a consent field (BR-20, BR-29, Luật 91/2025) appears in an API response, a log, or an error to a user who must not see it.
 - A date or a time uses the time zone of the machine. The database stores UTC. Opening hours and slots use `Asia/Ho_Chi_Minh` through `packages/shared/src/booking-time.ts` (BR-27).
 - Auth fails: a missing role check, a session that stays valid after an admin unlock (BR-32), or a broken login limit (BR-30) or password rule (BR-31).

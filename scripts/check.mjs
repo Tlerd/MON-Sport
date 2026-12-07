@@ -55,7 +55,7 @@ function run(command) {
     killSignal: 'SIGKILL',
   });
   const timedOut = result.error?.code === 'ETIMEDOUT';
-  const note = timedOut ? `\nTIMEOUT after ${STEP_TIMEOUT_MS / 1000} s. See docs/en/known-issues.md.` : '';
+  const note = timedOut ? `\nTIMEOUT after ${STEP_TIMEOUT_MS / 1000} s. See docs/en/van-hanh/2026/11/2026-11-02-known-issues.md.` : '';
   return { ok: result.status === 0 && !timedOut, output: `${result.stdout ?? ''}${result.stderr ?? ''}${note}` };
 }
 
