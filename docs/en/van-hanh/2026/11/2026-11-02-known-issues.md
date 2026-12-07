@@ -53,3 +53,9 @@ Errors that happened before. When a new error looks the same, apply the fix firs
 - Seen: 2026-11-24, CI run 45394533720 on pull request #322. The failed test is `calls resyncPush when session loads and when switching users` in `apps/mobile/src/app/session.test.tsx`. The error was `expected "vi.fn()" to be called with arguments: [ 'u1' ]`. The rerun of the failed job passed. The test passes locally.
 - Likely cause: `SessionProvider` calls `resyncPush` in a `useEffect` that runs after the render that shows the user. The test checks the call right after `waitFor` sees the user id. A slow CI runner can make that check before the effect runs. The `u2` assertion has the same race.
 - Fixed: pull request #327 makes both `resyncPush` assertions wait inside `waitFor`. If the test fails again, look for another cause. Do not skip or weaken the test.
+
+## Rust builds are slow on Windows, and agy cannot run `cargo`
+
+- Cause: Windows Defender scans every object file in `apps/api-rs/target/`, so Cargo builds can hit the 8-minute `STEP_TIMEOUT_MS` in `scripts/check.mjs`. The agy terminal sandbox also blocks `cargo.exe` in `%USERPROFILE%\.cargo\bin`, just like `node.exe`.
+- Fix (Windows builds): add a Windows Defender folder exclusion for `apps/api-rs/target/` (and optionally `sccache`) so `pnpm check` stays under 8 minutes.
+- Fix (agy): keep agy coders in file-only mode (`run no command, edit files only`). The Planner runs `pnpm check` and `pnpm map`, then sends any Cargo compiler errors back in a new run.

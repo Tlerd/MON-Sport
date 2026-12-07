@@ -3,8 +3,9 @@
 // `--hook` is for an agent stop hook: it skips a clean tree and a plan-mode session, and exits 2 on failure.
 // `--pre-commit` reuses a pass of the last 30 minutes when the staged snapshot equals the tested files and HEAD is the same, and still scans secrets.
 
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { connect } from 'node:net';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,10 +37,16 @@ function secretFailure(status, output) {
   return `FAIL secrets: gitleaks (${status})\n${output}${hint}`;
 }
 
+const isWorktree = statSync(join(root, '.git'), { throwIfNoEntry: false })?.isFile() ?? false;
+const testDbName = isWorktree
+  ? `monsport_test_${createHash('sha1').update(root.toLowerCase()).digest('hex').slice(0, 8)}`
+  : 'monsport_test';
+
 const env = {
   ...process.env,
   PATH: join(root, 'node_modules', '.bin') + delimiter + process.env.PATH,
   NO_COLOR: '1',
+  DATABASE_URL: process.env.DATABASE_URL ?? `postgresql://monsport:monsport@localhost:55432/${testDbName}`,
 };
 
 // A hung step must fail with a message, not block for an hour. The slowest step (tests) takes about 100 s.
@@ -126,12 +133,20 @@ if (!process.env.CI && !process.env.DATABASE_URL && !(await portOpen(55432))) {
 }
 
 const sourceDirs = ['apps', 'packages'].filter((dir) => existsSync(join(root, dir)));
+const hasRustApi = existsSync(join(root, 'apps/api-rs/Cargo.toml'));
 const steps = [
   ['tests', 'vitest run --reporter=dot'],
   ...(sourceDirs.length
     ? [
         ['types', 'pnpm -r --if-present run typecheck'],
         ['boundaries', `depcruise ${sourceDirs.join(' ')} --output-type err-long`],
+      ]
+    : []),
+  ...(hasRustApi
+    ? [
+        ['rust-fmt', 'cargo fmt --manifest-path apps/api-rs/Cargo.toml --check'],
+        ['rust-clippy', 'cargo clippy --manifest-path apps/api-rs/Cargo.toml --all-targets -- -D warnings'],
+        ['rust-tests', 'cargo test --manifest-path apps/api-rs/Cargo.toml -- --test-threads=1'],
       ]
     : []),
 ];
