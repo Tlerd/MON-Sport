@@ -88,9 +88,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: No known vulnerability in the lockfile
-        run: >-
-          docker run --rm --volume "$GITHUB_WORKSPACE:/src:ro" ghcr.io/google/osv-scanner:v2.7.1
-          scan source --config /src/osv-scanner.toml --lockfile /src/pnpm-lock.yaml
+        run: |
+          extra=""
+          if [ -f apps/api-rs/Cargo.lock ]; then
+            extra="--lockfile /src/apps/api-rs/Cargo.lock"
+          fi
+          docker run --rm --volume "$GITHUB_WORKSPACE:/src:ro" ghcr.io/google/osv-scanner:v2.7.1 \
+            scan source --config /src/osv-scanner.toml --lockfile /src/pnpm-lock.yaml $extra
 
   check:
     needs: changes
@@ -120,6 +124,15 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/api-rs
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
 
@@ -171,6 +184,15 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/api-rs
       - run: pnpm install --frozen-lockfile
       - name: Seed the image database
         run: pnpm --filter @monsport/api db:seed

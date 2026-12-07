@@ -12,14 +12,17 @@ const MAX_NAMES = 6;
 
 const files = execSync('git ls-files --cached --others --exclude-standard', { cwd: root, encoding: 'utf8' })
   .split('\n')
-  .filter((f) => /^(apps|packages)\/.*\.(ts|tsx)$/.test(f))
-  .filter((f) => !/\.(test|spec)\.|\/generated\/|\.d\.ts$|\/migrations\//.test(f))
+  .filter((f) => /^(apps|packages)\/.*\.(ts|tsx)$/.test(f) || /^apps\/api-rs\/src\/.*\.rs$/.test(f))
+  .filter((f) => !/\.(test|spec)\.|\/generated\/|\.d\.ts$|\/migrations\/|(?:^|\/)tests\/|_test\.rs$/.test(f))
   .sort();
 
 const byDir = new Map();
 for (const file of files) {
   const source = readFileSync(join(root, file), 'utf8');
-  const names = [...new Set([...source.matchAll(/^export\s+(?:default\s+)?(?:async\s+)?(?:abstract\s+)?(?:function|class|const|type|interface|enum)\s+(\w+)/gm)].map((m) => m[1]))];
+  const pattern = file.endsWith('.rs')
+    ? /^pub\s+(?:async\s+)?(?:fn|struct|enum|trait|mod|const)\s+(\w+)/gm
+    : /^export\s+(?:default\s+)?(?:async\s+)?(?:abstract\s+)?(?:function|class|const|type|interface|enum)\s+(\w+)/gm;
+  const names = [...new Set([...source.matchAll(pattern)].map((m) => m[1]))];
   const dir = file.slice(0, file.lastIndexOf('/'));
   if (!byDir.has(dir)) byDir.set(dir, []);
   byDir.get(dir).push(`- ${file.slice(dir.length + 1)}${names.length ? `: ${names.slice(0, MAX_NAMES).join(', ')}${names.length > MAX_NAMES ? ', …' : ''}` : ''}`);

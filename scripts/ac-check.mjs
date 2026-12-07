@@ -19,6 +19,14 @@ export function testedAcs(text) {
   return new Set(found);
 }
 
+/** Rust test functions named `ac_<n>[a-z]?_...`, mapped to `AC-<n>[a-z]`. */
+export function testedRustAcs(text) {
+  const found = [
+    ...text.matchAll(/^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+ac_(\d+)([a-z])?_\w*\s*\(/gim),
+  ].map((m) => `AC-${m[1]}${(m[2] ?? '').toLowerCase()}`);
+  return new Set(found);
+}
+
 export const missingAcs = (labels, tested) => labels.filter((label) => !tested.has(label));
 
 if (import.meta.main) {
@@ -34,8 +42,12 @@ if (import.meta.main) {
     process.exit(1);
   }
   const tested = new Set();
-  for (const file of diff.stdout.split('\n').filter((f) => /\.test\.[cm]?[jt]sx?$/.test(f) && existsSync(f))) {
-    for (const label of testedAcs(readFileSync(file, 'utf8'))) tested.add(label);
+  for (const file of diff.stdout.split(/\r?\n/).filter((f) => existsSync(f))) {
+    if (/\.test\.[cm]?[jt]sx?$/.test(file)) {
+      for (const label of testedAcs(readFileSync(file, 'utf8'))) tested.add(label);
+    } else if (/^apps\/api-rs\/.*\.rs$/.test(file)) {
+      for (const label of testedRustAcs(readFileSync(file, 'utf8'))) tested.add(label);
+    }
   }
   const missing = missingAcs(labels, tested);
   if (missing.length) {
