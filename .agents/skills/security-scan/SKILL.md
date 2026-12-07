@@ -58,7 +58,7 @@ For a change that adds a field with personal data, state in the pull request: wh
 ## In MONSPORT
 
 - `pnpm check` already runs gitleaks with `.gitleaks.toml`. This scan covers what a regex cannot: fallbacks, logs, authorization, and data in responses.
-- Sign-in uses Google and OTP (`docs/en/adr/0007-dang-nhap-google-va-otp.md`), and the MCP server uses access tokens (`docs/en/adr/0008-mcp-cho-ai-dat-san.md`). Check OTP rate limits and expiry, and that an MCP token can reach only its own user's data.
+- Sign-in uses Google and OTP (`docs/en/adr/2026/10/2026-10-23-0007-dang-nhap-google-va-otp.md`), and the MCP server uses access tokens (`docs/en/adr/2026/11/2026-11-03-0008-mcp-cho-ai-dat-san.md`). Check OTP rate limits and expiry, and that an MCP token can reach only its own user's data.
 - Personal data in v1: names, phone numbers, emails, and booking history. A log line or a `maintain` issue never holds them.
 - A change that touches personal data is a heavy step in `AGENTS.md`.
 - In a Reviewer round, Critical and High count as `high`, and Medium counts as `medium`. Medium or higher blocks the merge, as `REVIEW.md` says. The deadlines above apply only to findings outside a pull request.

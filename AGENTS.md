@@ -14,7 +14,7 @@ Web app to book sports courts and join matches. Venue owners confirm bookings by
 - `pnpm maintain`: checks CI and live signals (`--dry-run`, `--once`), logs breaches, and opens or updates `maintain` issues.
 - `pnpm graph`: rebuilds the code graph in `graphify-out/` (10 to 20 s, no LLM, optional, needs `uv tool install graphifyy`). A session that may write runs it before it traces code. `graphify explain "<name>"` lists the callers and imports of a function, a class, or a hook, with file and line. `graphify path "<A>" "<B>"` shows how two names connect. Skip free-text `graphify query`: its answers are long and noisy.
 
-Work is done when `pnpm check` passes. The git hook and CI run the same command. When a command hangs or fails, read `docs/en/known-issues.md`.
+Work is done when `pnpm check` passes. The git hook and CI run the same command. When a command hangs or fails, read `docs/en/van-hanh/**/*known-issues.md`.
 
 ## Layout
 
@@ -30,13 +30,13 @@ A folder appears when its first feature needs it. `.dependency-cruiser.cjs` hold
 
 ## What to build
 
-`docs/en/` holds the English documents. Read and edit only `docs/en/`. `docs/vi/` is the owner's Vietnamese copy: never read it. Port an owner edit in `docs/vi/` to `docs/en/`, then run `node scripts/docs-vi.mjs --stamp <path>` (ADR 0010).
+`docs/en/` holds the English documents. Read and edit only `docs/en/`. `docs/vi/` is the owner's Vietnamese copy: never read it. Port an owner edit in `docs/vi/` to `docs/en/`, then run `node scripts/docs-vi.mjs --stamp <path>` (ADR 0010). A new document goes to `docs/en/<type>/<YYYY>/<MM>/<YYYY-MM-DD>-<slug>.md` (creation date, row 99).
 
-`docs/en/requirements/intake-monsport-v1.md` is the source of truth. Build a feature from its brief in `docs/en/briefs/`: the brief gives the acceptance criteria, the contract, the build order, and the paths you may edit.
+`docs/en/requirements/2026/10/2026-10-16-intake-monsport-v1.md` is the source of truth. Build a feature from its brief in `docs/en/briefs/`: the brief gives the acceptance criteria, the contract, the build order, and the paths you may edit.
 
 - Start each test name with its criterion label, for example `AC-1: ...`.
 - Use the terms of the table "Terms" in the intake. Take table, type, and field names from the data model in `docs/en/requirements/` when it exists.
-- Other documents in `docs/en/requirements/` derive from the intake (`docs/en/adr/0002-nguon-su-that-intake.md`). Do not invent a rule that conflicts with it.
+- Other documents in `docs/en/requirements/` derive from the intake (ADR 0002). Do not invent a rule that conflicts with it.
 - Diagrams: skill `ba-diagrams` (Mermaid). An animated flow diagram outside requirements: 200Lab skill `diagram-director`, saved as `docs/en/diagrams/<name>.html` and `<name>.sheet.md`, else a Mermaid `sequenceDiagram`.
 
 ## Code

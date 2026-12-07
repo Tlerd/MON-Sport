@@ -1,5 +1,5 @@
 # One image serves the API and the built web app. Cloud Run sets PORT.
-# docs/en/deploy-gcp.md shows how to build and run it on Google Cloud.
+# docs/en/van-hanh/2026/10/2026-10-17-deploy-gcp.md shows how to build and run it on Google Cloud.
 
 FROM node:26-slim AS build
 WORKDIR /app

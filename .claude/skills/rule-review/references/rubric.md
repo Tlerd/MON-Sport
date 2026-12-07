@@ -6,7 +6,7 @@ The classifier, the verifiers, and the skeptic of `scripts/rule-review.workflow.
 
 Two sources give the rules:
 
-- `docs/en/requirements/business-rules.md`: every BR-n row of the file, the newest included. Use the ID and the "Rule Definition" text.
+- `docs/en/requirements/2026/10/2026-10-16-business-rules.md`: every BR-n row of the file, the newest included. Use the ID and the "Rule Definition" text.
 - The repository rules below, from the "Never" list, the Coder role, and the cases that `AGENTS.md` sends to the Reviewer round (money, concurrency, schema, personal data).
 
 | ID | Rule | Picks it when the diff |

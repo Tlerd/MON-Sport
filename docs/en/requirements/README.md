@@ -6,6 +6,6 @@
 
 | Role | Read in this order |
 |---|---|
-| Developer | [intake](intake-monsport-v1.md), [business-rules](business-rules.md), [data-dictionary](data-dictionary.md), [models](models.md), [glossary](glossary.md) |
-| Designer | [use-cases](use-cases.md), [models](models.md), [glossary](glossary.md) |
-| Tester | [use-cases](use-cases.md), [business-rules](business-rules.md), [intake](intake-monsport-v1.md) (Acceptance section) |
+| Developer | [intake](2026/10/2026-10-16-intake-monsport-v1.md), [business-rules](2026/10/2026-10-16-business-rules.md), [data-dictionary](2026/10/2026-10-16-data-dictionary.md), [models](2026/10/2026-10-16-models.md), [glossary](2026/10/2026-10-16-glossary.md) |
+| Designer | [use-cases](2026/10/2026-10-16-use-cases.md), [models](2026/10/2026-10-16-models.md), [glossary](2026/10/2026-10-16-glossary.md) |
+| Tester | [use-cases](2026/10/2026-10-16-use-cases.md), [business-rules](2026/10/2026-10-16-business-rules.md), [intake](2026/10/2026-10-16-intake-monsport-v1.md) (Acceptance section) |
