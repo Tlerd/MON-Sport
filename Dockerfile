@@ -21,7 +21,7 @@ FROM debian:bookworm-slim AS rust-standalone
 COPY --from=rust-build /src/target/release/monsport-api /usr/local/bin/
 COPY --from=build /app/apps/web/dist /app/web
 COPY --from=build /app/apps/mobile/dist /app/mobile
-ENV RUST_HOST=0.0.0.0 RUST_PORT=8080
+ENV NODE_ENV=production RUST_HOST=0.0.0.0 RUST_PORT=8080
 USER nobody
 EXPOSE 8080
 CMD ["/usr/local/bin/monsport-api"]

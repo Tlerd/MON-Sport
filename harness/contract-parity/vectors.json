@@ -665,7 +665,26 @@
       "expected": { "ok": false, "message": "Tên có từ 1 tới 100 ký tự" }
     },
     {
-      "name": "name 101 UTF-16 code units",
+      "name": "name 100 code points (101 UTF-16 code units)",
+      "input": {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
+        "phone": "0901112233",
+        "password": "san-cau-long-2026",
+        "consent": true
+      },
+      "expected": {
+        "ok": true,
+        "data": {
+          "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
+          "phone": "0901112233",
+          "password": "san-cau-long-2026",
+          "skillLevel": null,
+          "consent": true
+        }
+      }
+    },
+    {
+      "name": "name 101 code points (102 UTF-16 code units)",
       "input": {
         "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
         "phone": "0901112233",

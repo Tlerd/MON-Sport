@@ -97,37 +97,29 @@ pub fn decode_uri_component(input: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-pub fn cookie_value(header: Option<&str>, name: &str) -> Option<String> {
-    let header = header?;
-    for part in header.split(';') {
-        let trimmed = part.trim();
-        let (key, val) = match trimmed.split_once('=') {
-            Some((k, v)) => (k, v),
-            None => (trimmed, ""),
+fn cookie_value_bytes(raw: &[u8], name: &[u8]) -> Option<Option<String>> {
+    for part in raw.split(|&b| b == b';') {
+        let trimmed = part.trim_ascii();
+        let (key, val) = match trimmed.iter().position(|&b| b == b'=') {
+            Some(pos) => (&trimmed[..pos], &trimmed[pos + 1..]),
+            None => (trimmed, &[][..]),
         };
         if key != name {
             continue;
         }
-        return decode_uri_component(val);
+        return Some(std::str::from_utf8(val).ok().and_then(decode_uri_component));
     }
     None
 }
 
+pub fn cookie_value(header: Option<&str>, name: &str) -> Option<String> {
+    cookie_value_bytes(header?.as_bytes(), name.as_bytes()).flatten()
+}
+
 pub fn cookie_value_from_headers(headers: &HeaderMap, name: &str) -> Option<String> {
     for value in headers.get_all(header::COOKIE) {
-        let Ok(raw) = value.to_str() else {
-            continue;
-        };
-        for part in raw.split(';') {
-            let trimmed = part.trim();
-            let (key, val) = match trimmed.split_once('=') {
-                Some((k, v)) => (k, v),
-                None => (trimmed, ""),
-            };
-            if key != name {
-                continue;
-            }
-            return decode_uri_component(val);
+        if let Some(found) = cookie_value_bytes(value.as_bytes(), name.as_bytes()) {
+            return found;
         }
     }
     None

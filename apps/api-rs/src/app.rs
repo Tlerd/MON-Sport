@@ -10,11 +10,21 @@ use crate::modules::auth::Passwords;
 use crate::modules::database::Clock;
 use crate::modules::{auth, health, venues};
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct AuthState {
     pub session_secret: Arc<str>,
     pub secure_cookies: bool,
     pub passwords: Passwords,
+}
+
+impl std::fmt::Debug for AuthState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AuthState")
+            .field("session_secret", &"[REDACTED]")
+            .field("secure_cookies", &self.secure_cookies)
+            .field("passwords", &self.passwords)
+            .finish()
+    }
 }
 
 impl Default for AuthState {

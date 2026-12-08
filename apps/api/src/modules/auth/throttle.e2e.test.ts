@@ -65,15 +65,14 @@ beforeEach(async () => {
 
 describe('login limits (BR-30)', () => {
   it('AC-1: the 11th login on one phone gets 429 without an argon2 check, whatever the IP', async () => {
-    if (ORACLE_BASE_URL) return;
-    const verify = vi.spyOn(passwords!, 'verify');
+    const verify = !ORACLE_BASE_URL ? vi.spyOn(passwords!, 'verify') : undefined;
     const { wrong, last: res } = await ac1();
     expect(wrong).toEqual(times(10, 401));
     expect(res.status).toBe(429);
     expect(res.body.message).toBe(Messages.tooManyAttempts);
     expect(res.headers['retry-after']).toBe('900');
     expect(res.headers['set-cookie']).toBeUndefined();
-    expect(verify).toHaveBeenCalledTimes(10);
+    if (!ORACLE_BASE_URL && verify) expect(verify).toHaveBeenCalledTimes(10);
   });
 
   it('AC-2: the phone signs in again when the 15-minute window ends', async () => {
@@ -129,15 +128,14 @@ describe('login limits (BR-30)', () => {
 
 describe('sign-up limits (BR-30)', () => {
   it('AC-6: the 21st sign-up from one IP in an hour gets 429 without an argon2 hash', async () => {
-    if (ORACLE_BASE_URL) return;
-    const hashes = vi.spyOn(passwords!, 'hash');
+    const hashes = !ORACLE_BASE_URL ? vi.spyOn(passwords!, 'hash') : undefined;
     expect(await inTurn(20, (i) => register('203.0.113.9', phoneOf(i, 902000000)))).toEqual(times(20, 201));
     const res = await register('203.0.113.9', '0902000020');
     expect(res.status).toBe(429);
     expect(res.body.message).toBe(Messages.tooManyAttempts);
     expect(res.headers['retry-after']).toBe('3600');
     expect(await db.user.count({ where: { phone: '0902000020' } })).toBe(0);
-    expect(hashes).toHaveBeenCalledTimes(20);
+    if (!ORACLE_BASE_URL && hashes) expect(hashes).toHaveBeenCalledTimes(20);
     await register('203.0.113.10', '0902000020').expect(201);
   });
 });

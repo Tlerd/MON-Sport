@@ -18,15 +18,19 @@ impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
     type Rejection = Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        let from_xff = parts
-            .headers
-            .get_all("x-forwarded-for")
-            .iter()
-            .filter_map(|v| v.to_str().ok())
-            .flat_map(|raw| raw.split(','))
-            .map(str::trim)
-            .rfind(|s| !s.is_empty())
-            .map(str::to_owned);
+        let mut last_segment: Option<&[u8]> = None;
+        for value in parts.headers.get_all("x-forwarded-for") {
+            for segment in value.as_bytes().split(|&b| b == b',') {
+                let trimmed = segment.trim_ascii();
+                if !trimmed.is_empty() {
+                    last_segment = Some(trimmed);
+                }
+            }
+        }
+        let from_xff = last_segment.map(|bytes| match std::str::from_utf8(bytes) {
+            Ok(s) => s.to_owned(),
+            Err(_) => "invalid".to_owned(),
+        });
         let ip = from_xff.or_else(|| {
             parts
                 .extensions

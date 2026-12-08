@@ -1,14 +1,18 @@
 use std::collections::HashMap;
 use std::error::Error;
+use std::net::SocketAddr;
 
-use axum::http::{HeaderMap, HeaderValue, header};
+use axum::body::Body;
+use axum::extract::{ConnectInfo, FromRequestParts};
+use axum::http::{HeaderMap, HeaderValue, Request, header};
+use monsport_api::app::AuthState;
 use monsport_api::config::{Config, ConfigError, DEV_SESSION_SECRET, assert_session_secret};
-use monsport_api::modules::auth::Passwords;
 use monsport_api::modules::auth::session::{
     SESSION_MS, clear_session_cookie, cookie_value, cookie_value_from_headers,
     format_session_cookie, issue_session, read_session,
 };
 use monsport_api::modules::auth::throttle::ip_bucket;
+use monsport_api::modules::auth::{ClientIp, Passwords};
 use monsport_api::shared::booking_time::to_unix_ms;
 use serde::Deserialize;
 use time::OffsetDateTime;
@@ -105,6 +109,23 @@ fn cookie_reading_and_formatting_match_express() -> Result<(), Box<dyn Error>> {
         Some("hello world")
     );
 
+    let mut non_ascii_headers = HeaderMap::new();
+    non_ascii_headers.append(
+        header::COOKIE,
+        HeaderValue::from_bytes(b"other=caf\xe9; session=hello%20world")?,
+    );
+    assert_eq!(
+        cookie_value_from_headers(&non_ascii_headers, "session").as_deref(),
+        Some("hello world")
+    );
+
+    let mut invalid_target = HeaderMap::new();
+    invalid_target.append(
+        header::COOKIE,
+        HeaderValue::from_bytes(b"session=caf\xe9; session=ok")?,
+    );
+    assert_eq!(cookie_value_from_headers(&invalid_target, "session"), None);
+
     let now_ms = parse_ms(NOW_ISO)?;
     let dev = format_session_cookie("tok.1.mac", now_ms, false);
     assert_eq!(
@@ -147,6 +168,118 @@ fn assert_session_secret_matches_nestjs_rules() {
         Config::from_lookup(|k| map.get(k).map(|v| (*v).to_owned())).err(),
         Some(ConfigError::InvalidSessionSecret)
     );
+}
+
+#[test]
+fn k_service_without_session_secret_is_error() -> Result<(), Box<dyn Error>> {
+    let missing_secret = HashMap::from([
+        (
+            "DATABASE_URL",
+            "postgresql://monsport:monsport@localhost:55432/monsport_test",
+        ),
+        ("K_SERVICE", "monsport-api"),
+    ]);
+    assert_eq!(
+        Config::from_lookup(|k| missing_secret.get(k).map(|v| (*v).to_owned())).err(),
+        Some(ConfigError::InvalidSessionSecret)
+    );
+
+    let empty_k_service = HashMap::from([
+        (
+            "DATABASE_URL",
+            "postgresql://monsport:monsport@localhost:55432/monsport_test",
+        ),
+        ("K_SERVICE", ""),
+    ]);
+    let dev_cfg = Config::from_lookup(|k| empty_k_service.get(k).map(|v| (*v).to_owned()))?;
+    assert!(!dev_cfg.is_production);
+
+    let prod_secret = "x".repeat(32);
+    let with_secret = HashMap::from([
+        (
+            "DATABASE_URL",
+            "postgresql://monsport:monsport@localhost:55432/monsport_test",
+        ),
+        ("K_SERVICE", "monsport-api"),
+        ("SESSION_SECRET", prod_secret.as_str()),
+    ]);
+    let prod_cfg = Config::from_lookup(|k| with_secret.get(k).map(|v| (*v).to_owned()))?;
+    assert!(prod_cfg.is_production);
+    Ok(())
+}
+
+#[test]
+fn debug_redacts_secrets_in_config_and_auth_state() -> Result<(), Box<dyn Error>> {
+    let secret = "super-secret-value-at-least-32-chars";
+    let db_url = "postgresql://secret-user:secret-pass@localhost:55432/db";
+    let map = HashMap::from([("DATABASE_URL", db_url), ("SESSION_SECRET", secret)]);
+    let config = Config::from_lookup(|k| map.get(k).map(|v| (*v).to_owned()))?;
+    let auth = AuthState::from_config(&config);
+
+    let cfg_dbg = format!("{config:?}");
+    assert!(!cfg_dbg.contains("secret-pass"));
+    assert!(!cfg_dbg.contains(secret));
+    assert!(cfg_dbg.contains("[REDACTED]"));
+
+    let auth_dbg = format!("{auth:?}");
+    assert!(!auth_dbg.contains(secret));
+    assert!(auth_dbg.contains("[REDACTED]"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn client_ip_parses_xff_bytes_without_invalid_fallback() -> Result<(), Box<dyn Error>> {
+    let mut two_headers = Request::get("/")
+        .header("x-forwarded-for", "198.51.100.1")
+        .header(
+            "x-forwarded-for",
+            HeaderValue::from_bytes(b"\xff, 203.0.113.7")?,
+        )
+        .body(Body::empty())?
+        .into_parts()
+        .0;
+    two_headers
+        .extensions
+        .insert(ConnectInfo(SocketAddr::from(([10, 0, 0, 1], 1234))));
+    let ClientIp(ip) = ClientIp::from_request_parts(&mut two_headers, &()).await?;
+    assert_eq!(ip.as_deref(), Some("203.0.113.7"));
+
+    let mut invalid_last = Request::get("/")
+        .header(
+            "x-forwarded-for",
+            HeaderValue::from_bytes(b"203.0.113.7, \xff")?,
+        )
+        .body(Body::empty())?
+        .into_parts()
+        .0;
+    invalid_last
+        .extensions
+        .insert(ConnectInfo(SocketAddr::from(([10, 0, 0, 1], 1234))));
+    let ClientIp(ip) = ClientIp::from_request_parts(&mut invalid_last, &()).await?;
+    assert_eq!(ip.as_deref(), Some("invalid"));
+
+    let mut trailing_empty = Request::get("/")
+        .header(
+            "x-forwarded-for",
+            HeaderValue::from_bytes(b"\xff, 203.0.113.7,   ")?,
+        )
+        .body(Body::empty())?
+        .into_parts()
+        .0;
+    let ClientIp(ip) = ClientIp::from_request_parts(&mut trailing_empty, &()).await?;
+    assert_eq!(ip.as_deref(), Some("203.0.113.7"));
+
+    let mut empty_xff = Request::get("/")
+        .header("x-forwarded-for", " , ")
+        .body(Body::empty())?
+        .into_parts()
+        .0;
+    empty_xff
+        .extensions
+        .insert(ConnectInfo(SocketAddr::from(([10, 0, 0, 1], 1234))));
+    let ClientIp(ip) = ClientIp::from_request_parts(&mut empty_xff, &()).await?;
+    assert_eq!(ip.as_deref(), Some("10.0.0.1"));
+    Ok(())
 }
 
 #[test]

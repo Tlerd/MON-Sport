@@ -5,7 +5,7 @@ pub const DEFAULT_POOL_MAX: u32 = 2;
 pub const DEFAULT_HEALTH_POOL_MAX: u32 = 1;
 pub const DEV_SESSION_SECRET: &str = "local-development-only";
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Config {
     pub database_url: String,
     pub addr: SocketAddr,
@@ -13,6 +13,19 @@ pub struct Config {
     pub health_pool_max: u32,
     pub session_secret: String,
     pub is_production: bool,
+}
+
+impl std::fmt::Debug for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Config")
+            .field("database_url", &"[REDACTED]")
+            .field("addr", &self.addr)
+            .field("pool_max", &self.pool_max)
+            .field("health_pool_max", &self.health_pool_max)
+            .field("session_secret", &"[REDACTED]")
+            .field("is_production", &self.is_production)
+            .finish()
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -75,7 +88,8 @@ impl Config {
             },
             None => Ok(default),
         };
-        let is_production = matches!(get("NODE_ENV").as_deref(), Some("production"));
+        let is_production = matches!(get("NODE_ENV").as_deref(), Some("production"))
+            || get("K_SERVICE").is_some_and(|v| !v.is_empty());
         let raw_secret = get("SESSION_SECRET");
         assert_session_secret(is_production, raw_secret.as_deref())?;
         let session_secret = raw_secret

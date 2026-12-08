@@ -24,6 +24,7 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use tokio::sync::Mutex as AsyncMutex;
+use tokio::task::JoinSet;
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -170,6 +171,25 @@ async fn post_json(
     send(app, req).await
 }
 
+async fn post_json_status(
+    app: Router,
+    path: &'static str,
+    body: Value,
+    ip: String,
+) -> Result<StatusCode, String> {
+    let bytes = serde_json::to_vec(&body).map_err(|e| e.to_string())?;
+    let req = Request::post(path)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header("x-forwarded-for", ip)
+        .body(Body::from(bytes))
+        .map_err(|e| e.to_string())?;
+    let res = match app.oneshot(req).await {
+        Ok(res) => res,
+        Err(never) => match never {},
+    };
+    Ok(res.status())
+}
+
 async fn get_me(app: &Router, cookie: Option<&str>) -> Result<(StatusCode, Value), Box<dyn Error>> {
     let mut builder = Request::get("/api/auth/me");
     if let Some(cookie) = cookie {
@@ -180,25 +200,9 @@ async fn get_me(app: &Router, cookie: Option<&str>) -> Result<(StatusCode, Value
 }
 
 #[tokio::test]
-async fn ac_1_to_ac_6_register_creates_user_handles_duplicates_and_validates()
--> Result<(), Box<dyn Error>> {
+async fn ac_1_register_creates_user_sets_session_and_logs_in() -> Result<(), Box<dyn Error>> {
     let _guard = DB_LOCK.lock().await;
     let f = setup("2026-10-17T10:00:00+07:00").await?;
-    let an_hash = f
-        .passwords
-        .hash("test-password")
-        .await
-        .map_err(|e| format!("{e:?}"))?;
-    insert_user(
-        &f.pool,
-        "An",
-        "0901234567",
-        "USER",
-        Some(&an_hash),
-        None,
-        None,
-    )
-    .await?;
 
     let lan = json!({
         "name": "Lan",
@@ -241,6 +245,28 @@ async fn ac_1_to_ac_6_register_creates_user_handles_duplicates_and_validates()
     .await?;
     assert_eq!(login_status, StatusCode::OK);
     assert_eq!(login_body["role"], "USER");
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_2_register_rejects_duplicate_phone() -> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup("2026-10-17T10:00:00+07:00").await?;
+    let an_hash = f
+        .passwords
+        .hash("test-password")
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    insert_user(
+        &f.pool,
+        "An",
+        "0901234567",
+        "USER",
+        Some(&an_hash),
+        None,
+        None,
+    )
+    .await?;
 
     let dup = json!({
         "name": "An2",
@@ -255,24 +281,33 @@ async fn ac_1_to_ac_6_register_creates_user_handles_duplicates_and_validates()
         dup_body,
         json!({ "message": MSG_PHONE_TAKEN, "error": "Conflict", "statusCode": 409 })
     );
+    Ok(())
+}
 
+#[tokio::test]
+async fn ac_3_register_parallel_duplicate_phone_allows_only_one() -> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup("2026-10-17T10:00:00+07:00").await?;
     let parallel_body = json!({
         "name": "Lan2",
         "phone": "0901112244",
         "password": "san-cau-long-2026",
         "consent": true
     });
-    let app = &f.app;
-    let body = &parallel_body;
-    let futures: Vec<_> = (0..10)
-        .map(|i| async move {
-            let ip = format!("203.0.113.{}", i + 10);
-            post_json(app, "/api/auth/register", body, Some(&ip), None).await
-        })
-        .collect();
-    let mut codes = Vec::new();
-    for res in futures {
-        codes.push(res.await?.0);
+    let mut set = JoinSet::new();
+    for i in 0..10 {
+        let app = f.app.clone();
+        let body = parallel_body.clone();
+        set.spawn(post_json_status(
+            app,
+            "/api/auth/register",
+            body,
+            format!("203.0.113.{}", i + 10),
+        ));
+    }
+    let mut codes = Vec::with_capacity(10);
+    while let Some(res) = set.join_next().await {
+        codes.push(res??);
     }
     assert_eq!(
         codes.iter().filter(|&&c| c == StatusCode::CREATED).count(),
@@ -282,6 +317,13 @@ async fn ac_1_to_ac_6_register_creates_user_handles_duplicates_and_validates()
         codes.iter().filter(|&&c| c == StatusCode::CONFLICT).count(),
         9
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_4_register_validates_fields_skill_and_body_limits() -> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup("2026-10-17T10:00:00+07:00").await?;
 
     let (no_consent_status, _, no_consent_body) = post_json(
         &f.app,
@@ -739,19 +781,42 @@ async fn ac_1_login_throttle_blocks_11th_without_argon2_verify_spy() -> Result<(
             .and_then(|v| v.to_str().ok()),
         Some("900")
     );
-    assert!(headers.get(header::SET_COOKIE).is_none());
+    assert_eq!(headers.get(header::SET_COOKIE), None);
     assert_eq!(f.passwords.verify_calls(), 10);
+    Ok(())
+}
 
-    let phone_digest = keyed_digest(DEV_SESSION_SECRET, "0901234567").ok_or("digest")?;
-    let keys: Vec<String> = sqlx::query_scalar(r#"SELECT key FROM "AuthThrottle""#)
-        .fetch_all(&f.pool)
+#[tokio::test]
+async fn ac_2_login_succeeds_after_15_minute_window_ends() -> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup("2026-10-17T10:00:00+07:00").await?;
+    let pw = f
+        .passwords
+        .hash("test-password")
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    insert_user(&f.pool, "An", "0901234567", "USER", Some(&pw), None, None).await?;
+
+    for i in 1..=10 {
+        let (st, _, _) = post_json(
+            &f.app,
+            "/api/auth/login",
+            &json!({ "phone": "0901234567", "password": "wrong" }),
+            Some(&format!("203.0.113.{i}")),
+            None,
+        )
         .await?;
-    assert!(keys.contains(&format!("login-phone:{phone_digest}")));
-    assert!(
-        !keys
-            .iter()
-            .any(|k| k.contains("0901234567") || k.contains("203.0.113.1"))
-    );
+        assert_eq!(st, StatusCode::UNAUTHORIZED);
+    }
+    let (blocked_st, _, _) = post_json(
+        &f.app,
+        "/api/auth/login",
+        &json!({ "phone": "0901234567", "password": "test-password" }),
+        Some("203.0.113.11"),
+        None,
+    )
+    .await?;
+    assert_eq!(blocked_st, StatusCode::TOO_MANY_REQUESTS);
 
     f.clock.set(parse_dt("2026-10-17T10:15:00+07:00")?);
     let (ok_st, _, _) = post_json(
@@ -763,6 +828,82 @@ async fn ac_1_login_throttle_blocks_11th_without_argon2_verify_spy() -> Result<(
     )
     .await?;
     assert_eq!(ok_st, StatusCode::OK);
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_5_parallel_wrong_logins_return_ten_401_and_ten_429() -> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup("2026-10-17T10:00:00+07:00").await?;
+    let pw = f
+        .passwords
+        .hash("test-password")
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    insert_user(&f.pool, "An", "0901234567", "USER", Some(&pw), None, None).await?;
+
+    let mut set = JoinSet::new();
+    for i in 1..=20 {
+        let app = f.app.clone();
+        set.spawn(post_json_status(
+            app,
+            "/api/auth/login",
+            json!({ "phone": "0901234567", "password": "wrong" }),
+            format!("203.0.113.{i}"),
+        ));
+    }
+    let mut codes = Vec::with_capacity(20);
+    while let Some(res) = set.join_next().await {
+        codes.push(res??);
+    }
+    assert_eq!(
+        codes
+            .iter()
+            .filter(|&&c| c == StatusCode::UNAUTHORIZED)
+            .count(),
+        10
+    );
+    assert_eq!(
+        codes
+            .iter()
+            .filter(|&&c| c == StatusCode::TOO_MANY_REQUESTS)
+            .count(),
+        10
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_9_throttle_rows_store_hashed_phone_and_ip() -> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup("2026-10-17T10:00:00+07:00").await?;
+    let pw = f
+        .passwords
+        .hash("test-password")
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    insert_user(&f.pool, "An", "0901234567", "USER", Some(&pw), None, None).await?;
+
+    let (st, _, _) = post_json(
+        &f.app,
+        "/api/auth/login",
+        &json!({ "phone": "0901234567", "password": "wrong" }),
+        Some("203.0.113.1"),
+        None,
+    )
+    .await?;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+
+    let phone_digest = keyed_digest(DEV_SESSION_SECRET, "0901234567").ok_or("digest")?;
+    let keys: Vec<String> = sqlx::query_scalar(r#"SELECT key FROM "AuthThrottle""#)
+        .fetch_all(&f.pool)
+        .await?;
+    assert!(keys.contains(&format!("login-phone:{phone_digest}")));
+    assert!(
+        !keys
+            .iter()
+            .any(|k| k.contains("0901234567") || k.contains("203.0.113.1"))
+    );
     Ok(())
 }
 
@@ -835,8 +976,7 @@ async fn ac_6_register_throttle_blocks_21st_without_argon2_hash_spy() -> Result<
 }
 
 #[tokio::test]
-async fn ac_4_ac_7_ac_8_ac_17_ip_throttle_xff_connect_info_and_cleanup()
--> Result<(), Box<dyn Error>> {
+async fn ac_4_ip_throttle_blocks_31st_via_connect_info() -> Result<(), Box<dyn Error>> {
     let _guard = DB_LOCK.lock().await;
     let f = setup("2026-10-17T10:00:00+07:00").await?;
     let pw = f
@@ -860,6 +1000,54 @@ async fn ac_4_ac_7_ac_8_ac_17_ip_throttle_xff_connect_info_and_cleanup()
         assert_eq!(st, StatusCode::UNAUTHORIZED);
     }
 
+    let mut blocked_req = Request::post("/api/auth/login")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(serde_json::to_vec(&json!({
+            "phone": "0901234567",
+            "password": "test-password"
+        }))?))?;
+    blocked_req
+        .extensions_mut()
+        .insert(ConnectInfo(SocketAddr::from(([203, 0, 113, 7], 4000))));
+    let (blocked_st, _, _) = send(&f.app, blocked_req).await?;
+    assert_eq!(blocked_st, StatusCode::TOO_MANY_REQUESTS);
+
+    let (other_st, _, _) = post_json(
+        &f.app,
+        "/api/auth/login",
+        &json!({ "phone": "0901234567", "password": "test-password" }),
+        Some("203.0.113.8"),
+        None,
+    )
+    .await?;
+    assert_eq!(other_st, StatusCode::OK);
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_7_forged_xff_shares_ip_throttle_counter() -> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup("2026-10-17T10:00:00+07:00").await?;
+    let pw = f
+        .passwords
+        .hash("test-password")
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    insert_user(&f.pool, "An", "0901234567", "USER", Some(&pw), None, None).await?;
+
+    for i in 0..30 {
+        let phone = format!("0{}", 911_000_000 + i);
+        let (st, _, _) = post_json(
+            &f.app,
+            "/api/auth/login",
+            &json!({ "phone": phone, "password": "wrong" }),
+            Some("203.0.113.7"),
+            None,
+        )
+        .await?;
+        assert_eq!(st, StatusCode::UNAUTHORIZED);
+    }
+
     let (xff_st, _, _) = post_json(
         &f.app,
         "/api/auth/login",
@@ -869,14 +1057,19 @@ async fn ac_4_ac_7_ac_8_ac_17_ip_throttle_xff_connect_info_and_cleanup()
     )
     .await?;
     assert_eq!(xff_st, StatusCode::TOO_MANY_REQUESTS);
+    Ok(())
+}
 
-    let an_digest = keyed_digest(DEV_SESSION_SECRET, "0901234567").ok_or("digest")?;
-    let phone_rows: i64 =
-        sqlx::query_scalar(r#"SELECT count(*) FROM "AuthThrottle" WHERE key = $1"#)
-            .bind(format!("login-phone:{an_digest}"))
-            .fetch_one(&f.pool)
-            .await?;
-    assert_eq!(phone_rows, 0);
+#[tokio::test]
+async fn ac_8_ipv6_same_64_shares_ip_throttle_counter() -> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup("2026-10-17T10:00:00+07:00").await?;
+    let pw = f
+        .passwords
+        .hash("test-password")
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    insert_user(&f.pool, "An", "0901234567", "USER", Some(&pw), None, None).await?;
 
     for i in 0..30 {
         let phone = format!("0{}", 912_000_000 + i);
@@ -909,6 +1102,50 @@ async fn ac_4_ac_7_ac_8_ac_17_ip_throttle_xff_connect_info_and_cleanup()
     )
     .await?;
     assert_eq!(v6_other_st, StatusCode::OK);
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_17_blocked_ip_does_not_count_on_phone_and_cleans_old() -> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup("2026-10-17T10:00:00+07:00").await?;
+    let pw = f
+        .passwords
+        .hash("test-password")
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    insert_user(&f.pool, "An", "0901234567", "USER", Some(&pw), None, None).await?;
+
+    for i in 0..30 {
+        let phone = format!("0{}", 911_000_000 + i);
+        let (st, _, _) = post_json(
+            &f.app,
+            "/api/auth/login",
+            &json!({ "phone": phone, "password": "wrong" }),
+            Some("203.0.113.7"),
+            None,
+        )
+        .await?;
+        assert_eq!(st, StatusCode::UNAUTHORIZED);
+    }
+
+    let (blocked_st, _, _) = post_json(
+        &f.app,
+        "/api/auth/login",
+        &json!({ "phone": "0901234567", "password": "wrong" }),
+        Some("203.0.113.7"),
+        None,
+    )
+    .await?;
+    assert_eq!(blocked_st, StatusCode::TOO_MANY_REQUESTS);
+
+    let an_digest = keyed_digest(DEV_SESSION_SECRET, "0901234567").ok_or("digest")?;
+    let phone_rows: i64 =
+        sqlx::query_scalar(r#"SELECT count(*) FROM "AuthThrottle" WHERE key = $1"#)
+            .bind(format!("login-phone:{an_digest}"))
+            .fetch_one(&f.pool)
+            .await?;
+    assert_eq!(phone_rows, 0);
 
     let next_day = parse_dt("2026-10-17T10:00:00+07:00")? + time::Duration::hours(25);
     f.clock.set(next_day);
