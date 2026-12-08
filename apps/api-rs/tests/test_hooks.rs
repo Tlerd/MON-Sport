@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use chrono::{TimeZone, Utc};
 use monsport_api::app::{AppState, api_router};
 use monsport_api::modules::database::{Clock, health_pool, main_pool};
 use monsport_api::modules::test_hooks::{TestClock, router};
+use time::macros::datetime;
 use tower::ServiceExt;
 
 const URL: &str = "postgresql://monsport:monsport@127.0.0.1:1/none";
@@ -32,10 +32,7 @@ fn post(body: &str) -> Request<Body> {
 async fn ac_4_test_hook_sets_and_resets_the_clock() {
     let clock = Arc::new(TestClock::default());
     let router = app(clock.clone());
-    let fixed = Utc
-        .with_ymd_and_hms(2026, 12, 8, 3, 0, 0)
-        .single()
-        .expect("date");
+    let fixed = datetime!(2026-12-08 03:00:00 UTC);
 
     let set = router
         .clone()

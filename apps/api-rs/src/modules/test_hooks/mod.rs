@@ -5,19 +5,20 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::post;
 use axum::{Json, Router};
-use chrono::{DateTime, Utc};
 use serde::Deserialize;
+use time::OffsetDateTime;
+use time::serde::rfc3339;
 
 use super::database::Clock;
 use crate::app::AppState;
 
 #[derive(Default)]
 pub struct TestClock {
-    at: Mutex<Option<DateTime<Utc>>>,
+    at: Mutex<Option<OffsetDateTime>>,
 }
 
 impl TestClock {
-    pub fn set(&self, value: Option<DateTime<Utc>>) {
+    pub fn set(&self, value: Option<OffsetDateTime>) {
         if let Ok(mut guard) = self.at.lock() {
             *guard = value;
         }
@@ -25,17 +26,18 @@ impl TestClock {
 }
 
 impl Clock for TestClock {
-    fn now(&self) -> DateTime<Utc> {
+    fn now(&self) -> OffsetDateTime {
         match self.at.lock() {
-            Ok(guard) => guard.unwrap_or_else(Utc::now),
-            Err(_) => Utc::now(),
+            Ok(guard) => guard.unwrap_or_else(OffsetDateTime::now_utc),
+            Err(_) => OffsetDateTime::now_utc(),
         }
     }
 }
 
 #[derive(Deserialize)]
 pub struct ClockBody {
-    pub at: Option<DateTime<Utc>>,
+    #[serde(with = "rfc3339::option")]
+    pub at: Option<OffsetDateTime>,
 }
 
 pub async fn set_clock(
