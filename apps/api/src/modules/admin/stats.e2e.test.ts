@@ -9,21 +9,23 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 // Test week: Monday 2026-11-16 to Sunday 2026-11-22, Asia/Ho_Chi_Minh. Default clock: 20/11 at 12:00 in Vietnam.
 const vn = (day: string, hhmm = '10:00') => new Date(`${day}T${hhmm}:00+07:00`);
 const DEFAULT_NOW = new Date('2026-11-20T05:00:00Z');
-const clock = { at: DEFAULT_NOW, now() { return this.at; } };
 const OUTSIDE = vn('2026-11-01'); // A createdAt that falls outside the test week.
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 let passwordHash: string;
 let seq = 0;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
+const http = () => oracleHttp(app)();
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
+// Match routes are not in Rust yet: they stay on the in-process app, over the same database.
+const nest = () => request(app.getHttpServer());
 const getStats = (who: string | null, date?: string) => as(who)(http().get('/api/admin/stats')).query(date === undefined ? {} : { date });
 
 type Status = 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'EXPIRED' | 'CANCELLED';
@@ -88,21 +90,20 @@ const makeUsers = (count: number, role: 'OWNER' | 'USER', extra: { createdAt?: D
 
 beforeAll(async () => {
   passwordHash = await hash('test-password');
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(Clock)
-    .useValue(clock)
-    .compile();
+  db = oracleDb();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 beforeEach(async () => {
-  clock.at = DEFAULT_NOW;
+  await oracleClock.set(DEFAULT_NOW);
   seq = 0;
   await db.$executeRawUnsafe('TRUNCATE "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
 
@@ -220,22 +221,22 @@ describe('Admin stats API (F-016 / UC-13)', () => {
         createdAt: vn('2026-11-10'),
       },
     });
-    clock.at = vn('2026-11-18', '10:00');
+    await oracleClock.set(vn('2026-11-18', '10:00'));
     await db.matchPlayer.create({
       data: { matchId: m.id, userId: ids['Lan'], status: 'ACTIVE', joinedAt: vn('2026-11-18', '10:00') },
     });
     await db.match.update({ where: { id: m.id }, data: { joinedCount: 2 } });
 
-    clock.at = vn('2026-11-18', '11:00');
-    await as('Lan')(http().post(`/api/matches/${m.id}/leave`)).expect(200);
-    clock.at = vn('2026-11-18', '12:00');
-    await as('Lan')(http().post(`/api/matches/${m.id}/join`)).expect(200);
+    await oracleClock.set(vn('2026-11-18', '11:00'));
+    await as('Lan')(nest().post(`/api/matches/${m.id}/leave`)).expect(200);
+    await oracleClock.set(vn('2026-11-18', '12:00'));
+    await as('Lan')(nest().post(`/api/matches/${m.id}/join`)).expect(200);
 
     let res = await getStats('Quản trị', '2026-11-20').expect(200);
     expect(res.body.activeUsers).toBe(1);
 
-    clock.at = vn('2026-11-18', '13:00');
-    await as('Lan')(http().post(`/api/matches/${m.id}/leave`)).expect(200);
+    await oracleClock.set(vn('2026-11-18', '13:00'));
+    await as('Lan')(nest().post(`/api/matches/${m.id}/leave`)).expect(200);
     res = await getStats('Quản trị', '2026-11-20').expect(200);
     expect(res.body.activeUsers).toBe(1);
   });
@@ -280,11 +281,11 @@ describe('Admin stats API (F-016 / UC-13)', () => {
       },
     });
 
-    clock.at = vn('2026-11-18', '10:00');
-    await as('Lan')(http().post(`/api/matches/${m.id}/join`)).expect(200);
-    clock.at = vn('2026-11-18', '11:00');
-    await as('Lan')(http().post(`/api/matches/${m.id}/leave`)).expect(200);
-    await as('Mai')(http().post(`/api/matches/${m.id}/leave`)).expect(200);
+    await oracleClock.set(vn('2026-11-18', '10:00'));
+    await as('Lan')(nest().post(`/api/matches/${m.id}/join`)).expect(200);
+    await oracleClock.set(vn('2026-11-18', '11:00'));
+    await as('Lan')(nest().post(`/api/matches/${m.id}/leave`)).expect(200);
+    await as('Mai')(nest().post(`/api/matches/${m.id}/leave`)).expect(200);
 
     const res = await getStats('Quản trị', '2026-11-20').expect(200);
     expect(res.body.activeUsers).toBe(0);
@@ -361,6 +362,8 @@ describe('Admin stats API (F-016 / UC-13)', () => {
       const res = await getStats('Quản trị', date).expect(400);
       expect(res.body.message).toBe('Tham số truy vấn không hợp lệ');
     }
+    const ignored = await as('Quản trị')(http().get('/api/admin/stats?date%5Ba%5D=1')).expect(200);
+    expect(ignored.body.date).toBe('2026-11-20');
   });
 
   it('AC-10: opening the dashboard writes nothing, and an overdue pending booking stays PENDING', async () => {
@@ -403,7 +406,7 @@ describe('Admin stats API (F-016 / UC-13)', () => {
   });
 
   it('AC-12: with no date, the default is today in Vietnam, not in UTC', async () => {
-    clock.at = new Date('2026-11-22T17:30:00Z'); // 00:30 Monday 23/11 in Vietnam.
+    await oracleClock.set(new Date('2026-11-22T17:30:00Z')); // 00:30 Monday 23/11 in Vietnam.
     const res = await getStats('Quản trị').expect(200);
     expect(res.body.date).toBe('2026-11-23');
     expect(res.body.weekStart).toBe('2026-11-23');

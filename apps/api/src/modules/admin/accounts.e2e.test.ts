@@ -2,24 +2,24 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
-import request from 'supertest';
+import { AccountView } from '@monsport/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { ORACLE_BASE_URL, oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 // Data of brief F-003: the admin, owners Bình and Dũng, and the user An.
 const NOW = new Date('2026-10-17T10:00:00+07:00');
-const clock = { now: () => NOW };
 const PASSWORD = 'test-password';
 
-let app: INestApplication;
-let db: PrismaService;
+let app: INestApplication | undefined;
+let db: PrismaClient;
 const ids: Record<string, string> = {};
 const cookie = (who: string) => `session=${issueSession(ids[who], NOW)}`;
-const http = () => request(app.getHttpServer());
+const http = () => oracleHttp(app)();
 const as = (who: string) => ({
   get: (path: string) => http().get(path).set('Cookie', cookie(who)),
   post: (path: string, body?: object) => http().post(path).set('Cookie', cookie(who)).send(body),
@@ -27,17 +27,21 @@ const as = (who: string) => ({
 const login = (phone: string, password = PASSWORD) => http().post('/api/auth/login').send({ phone, password });
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  db = oracleDb();
+  if (ORACLE_BASE_URL) return;
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 beforeEach(async () => {
+  await oracleClock.set(NOW);
   await db.$executeRawUnsafe('TRUNCATE "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   const passwordHash = await hash(PASSWORD);
   const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
@@ -62,6 +66,7 @@ describe('admin accounts', () => {
 
   it('AC-7: the admin creates an owner who can sign in', async () => {
     const res = await as('admin').post('/api/admin/owners', { name: 'Giang', phone: '0912345681', password: 'san-cau-long-2026' }).expect(201);
+    expect(AccountView.parse(res.body)).toEqual(res.body);
     expect(res.body).toEqual({ id: expect.any(String), name: 'Giang', phone: '0912345681', role: 'OWNER', lockedAt: null, createdAt: NOW.toISOString() });
     expect((await login('0912345681', 'san-cau-long-2026').expect(200)).body.role).toBe('OWNER');
   });

@@ -1,6 +1,7 @@
 use utoipa::OpenApi;
 
 use super::account::{ConsentInput, RegisterRequest, SkillLevel};
+use super::admin_views::{AccountView, AdminStatsView, AdminVenueView, StaffView, VenueStat};
 use super::availability::{Availability, FreeRange};
 use super::booking::{CourtView, LoginRequest, Role, SessionUser, Sport, VenueView};
 
@@ -16,6 +17,11 @@ use super::booking::{CourtView, LoginRequest, Role, SessionUser, Sport, VenueVie
     SessionUser,
     LoginRequest,
     RegisterRequest,
-    ConsentInput
+    ConsentInput,
+    StaffView,
+    AccountView,
+    AdminVenueView,
+    VenueStat,
+    AdminStatsView
 )))]
 pub struct ApiDoc;

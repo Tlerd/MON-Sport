@@ -10,10 +10,22 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - lib.rs: app, config, error, modules, shared
 - main.rs
 
+## apps/api-rs/src/modules/admin/
+- accounts_db.rs: create_owner, list_owners, find_by_phone, lock_account, unlock_account, load_account
+- accounts_handlers.rs: create_owner, owners, find, lock, unlock, router
+- db_errors.rs: is_hours_violation, hours_to_bad_request
+- mod.rs: accounts_db, accounts_handlers, db_errors, staff_cascade, stats_handlers, stats_queries, …
+- staff_cascade.rs: cascade_lock_staff
+- stats_handlers.rs: get_stats
+- stats_queries.rs: Week, new_users, active_users, avg_confirm_minutes, count_expired, count_decided, …
+- stats_service.rs: expiry_rate, build
+- venues_db.rs: list, create, update, add_court, update_court
+- venues_handlers.rs: list, create, update, add_court, update_court, router
+
 ## apps/api-rs/src/modules/auth/
 - accounts.rs: create_user
 - extract.rs: MAX_JSON_BYTES, ClientIp, JsonBody
-- guard.rs: AuthUser, compute_session_user, RolePolicy, OwnerUserStaff, RoleGuard
+- guard.rs: AuthUser, compute_session_user, RolePolicy, OwnerUserStaff, OwnerOnly, OwnerOrStaff, …
 - handlers.rs: register, login, logout, me, consent
 - mod.rs: accounts, extract, guard, handlers, passwords, session, …
 - passwords.rs: Passwords
@@ -30,7 +42,12 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - mod.rs: get
 
 ## apps/api-rs/src/modules/
-- mod.rs: auth, database, health, test_hooks, venues
+- mod.rs: admin, auth, database, health, staff, test_hooks, …
+
+## apps/api-rs/src/modules/staff/
+- handlers.rs: create_staff, list_staff, lock_staff, router
+- mod.rs: handlers, service
+- service.rs: create_staff, list_staff, lock_staff
 
 ## apps/api-rs/src/modules/test_hooks/
 - mod.rs: TestClock, ClockBody, set_clock, router
@@ -38,18 +55,26 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/api-rs/src/modules/venues/
 - availability_service.rs: AVAILABILITY_SQL, get_availability
 - handlers.rs: list_venues, get_availability
-- mod.rs: availability_service, handlers, venues_service
+- mod.rs: availability_service, handlers, owner_handlers, owner_service, venue_store, venues_service
+- owner_handlers.rs: mine, update_venue, update_court, router
+- owner_service.rs: VenueScope, scope_of, list_mine, update_venue, update_court
+- venue_store.rs: VENUE_COLUMNS, COURT_COLUMNS, VenueRecord, CourtRecord, court_views, venue_views, …
 - venues_service.rs: list_venues
 
 ## apps/api-rs/src/shared/
 - account.rs: SkillLevel, RegisterRequest, ConsentInput, js_trim, is_valid_phone, validate_register, …
+- account_input.rs: NewAccount, as_object, phone_field, validate_create_owner, validate_create_staff, validate_user_search
+- admin_views.rs: StaffView, AccountView, OwnerInfo, AdminVenueView, Accounts, VenueStat, …
 - availability.rs: BusyRange, FreeRange, Availability, is_valid_nestjs_uuid, parse_availability_query, free_ranges
 - booking.rs: Role, Sport, BookingStatus, LoginRequest, SessionUser, CourtView, …
 - booking_time.rs: MINUTE_MS, SLOT_MS, HOUR_MS, DAY_MS, VN_OFFSET_MS, USER_CANCEL_WINDOW_MS, …
 - common_passwords.rs: COMMON_PASSWORDS, is_weak_password
+- convert.rs: instant_ms, iso_from_ms, iso_from_ms_opt, path_uuid, db_uuid, js_len
 - messages.rs: LEGAL_DOCS_VERSION, MSG_INVALID, MSG_COURT_NOT_FOUND, MSG_CONSENT, MSG_PASSWORD_LENGTH, MSG_PASSWORD_MAX, …
-- mod.rs: account, availability, booking, booking_time, common_passwords, messages, …
+- mod.rs: account, account_input, admin_views, availability, booking, booking_time, …
 - openapi.rs: ApiDoc
+- user_row.rs: USER_COLUMNS, UserRow
+- venue_input.rs: VenuePatch, VenueFields, CourtFields, CourtPatch, validate_venue_input, validate_venue_update, …
 
 ## apps/api/
 - prisma.config.ts

@@ -9,18 +9,18 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 // Data of brief F-005: Bình runs "Cầu lông A" (06:00-23:00, "Sân 1" and "Sân 2" at 80.000đ and 120.000đ),
 // Dũng runs "Cầu lông B" with its own "Sân 1". Bookings are on 20/11/2026.
 const NOW = new Date('2026-10-17T10:00:00+07:00');
-const clock = { now: () => NOW };
 const vn = (hhmm: string) => `2026-11-20T${hhmm}:00+07:00`;
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
+const http = () => oracleHttp(app)();
 const as = (who: string | null) => {
   const auth = (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], NOW)}`) : r);
   return {
@@ -31,7 +31,12 @@ const as = (who: string | null) => {
 };
 const editVenue = (who: string | null, venue: string, body: object) => as(who).patch(`/api/owner/venues/${ids[venue] ?? venue}`, body);
 const editCourt = (who: string | null, court: string, body: object) => as(who).patch(`/api/owner/courts/${ids[court] ?? court}`, body);
-const ask = (start: string, end: string, court = 'A1') => as('An').post('/api/bookings', { courtId: ids[court], startAt: vn(start), endAt: vn(end) });
+// Booking routes are not in Rust yet: they stay on the in-process app, over the same database.
+const ask = (start: string, end: string, court = 'A1') =>
+  request(app.getHttpServer())
+    .post('/api/bookings')
+    .set('Cookie', `session=${issueSession(ids.An, NOW)}`)
+    .send({ courtId: ids[court], startAt: vn(start), endAt: vn(end) });
 const MISSING = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
 /** The stored hours and prices, to show that a refused request changed nothing. */
@@ -41,17 +46,20 @@ const snapshot = async () => ({
 });
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  db = oracleDb();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 beforeEach(async () => {
+  await oracleClock.set(NOW);
   await db.$executeRawUnsafe('TRUNCATE "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   const passwordHash = await hash('test-password');
   const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>

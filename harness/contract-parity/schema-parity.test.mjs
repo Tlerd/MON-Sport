@@ -3,6 +3,10 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import {
+  AccountView,
+  AdminStatsView,
+  AdminVenueStat,
+  AdminVenueView,
   Availability,
   ConsentInput,
   CourtView,
@@ -13,6 +17,7 @@ import {
   SessionUser,
   SkillLevel,
   Sport,
+  StaffView,
   VenueView,
 } from '../../packages/shared/src/index.ts';
 
@@ -72,6 +77,10 @@ function compareSchemas(rustNode, zodNode, path) {
 
 test('Rust utoipa DTO schemas match packages/shared Zod JSON Schemas', () => {
   const sharedSchemas = {
+    AccountView,
+    AdminStatsView,
+    AdminVenueStat,
+    AdminVenueView,
     Availability,
     ConsentInput,
     CourtView,
@@ -82,6 +91,7 @@ test('Rust utoipa DTO schemas match packages/shared Zod JSON Schemas', () => {
     SessionUser,
     SkillLevel,
     Sport,
+    StaffView,
     VenueView,
   };
   expect(Object.keys(rustSchemas).sort()).toEqual(Object.keys(sharedSchemas).sort());
