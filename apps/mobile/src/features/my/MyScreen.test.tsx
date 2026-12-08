@@ -1367,3 +1367,62 @@ describe('MyScreen open match (F-022)', () => {
     expect(screen.getByText('Phiên đăng nhập đã hết. Hãy đăng nhập lại.')).toBeDefined();
   });
 });
+
+describe('MyScreen rating sheet', () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('closes the rating sheet when the user changes', async () => {
+    const now = new Date('2026-11-02T15:00:00+07:00');
+    const ratedBooking = makeBooking({
+      id: '00000000-0000-4000-8000-0000000000a1',
+      status: 'CONFIRMED',
+      confirmedAt: '2026-11-02T09:00:00+07:00',
+      match: {
+        id: '00000000-0000-4000-8000-0000000000b1',
+        status: 'FULL',
+        capacity: 4,
+        joinedCount: 4,
+        pricePerSlot: 50_000,
+      },
+    });
+
+    let currentUser = { id: 'user-a', name: 'User A', role: 'USER' as const, consentRequired: false };
+    vi.mocked(clientModule.api).mockImplementation(async (path: string) => {
+      if (path === '/api/bookings/mine') return currentUser.id === 'user-a' ? [ratedBooking] : [];
+      if (path === '/api/matches/joined') return [];
+      if (path.endsWith('/ratings')) return [{ userId: 'user-c', name: 'Lan', stars: null, noShow: null }];
+      return {};
+    });
+    vi.spyOn(sessionModule, 'useSession').mockImplementation(() => ({
+      user: currentUser,
+      setUser: vi.fn(),
+      login: vi.fn(),
+      logout: vi.fn(),
+      refresh: vi.fn(),
+      loading: false,
+    }));
+
+    const tree = () => (
+      <MemoryRouter initialEntries={['/lich-cua-toi']}>
+        <Routes>
+          <Route path="/lich-cua-toi" element={<MyScreen now={now} />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(tree());
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Lịch sử' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Chấm điểm' }));
+    expect(await screen.findByText('Chấm điểm người chơi')).toBeDefined();
+    expect(await screen.findByText('Lan')).toBeDefined();
+
+    currentUser = { id: 'user-b', name: 'User B', role: 'USER', consentRequired: false };
+    rerender(tree());
+
+    await waitFor(() => expect(screen.queryByText('Chấm điểm người chơi')).toBeNull());
+    expect(screen.queryByText('Lan')).toBeNull();
+  });
+});

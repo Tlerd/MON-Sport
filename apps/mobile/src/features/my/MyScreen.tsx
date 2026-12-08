@@ -31,6 +31,12 @@ export function MyScreen({ now: nowProp }: MyScreenProps) {
   const { user } = useSession();
   const now = nowProp ?? new Date();
   const [rateMatchId, setRateMatchId] = useState<string | null>(null);
+  const userId = user?.id ?? null;
+  const [rateUserId, setRateUserId] = useState<string | null>(userId);
+  if (rateUserId !== userId) {
+    setRateUserId(userId);
+    setRateMatchId(null);
+  }
 
   const {
     tab,
