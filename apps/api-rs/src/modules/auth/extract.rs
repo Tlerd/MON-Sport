@@ -57,36 +57,57 @@ fn is_json_content_type(headers: &HeaderMap) -> bool {
             || (sub.len() > 5 && sub[sub.len() - 5..].eq_ignore_ascii_case("+json")))
 }
 
+async fn read_json<S: Send + Sync>(req: Request, state: &S) -> Result<Option<Value>, AppError> {
+    let is_json = is_json_content_type(req.headers());
+    let is_framed = req.headers().contains_key(header::CONTENT_LENGTH)
+        || req.headers().contains_key(header::TRANSFER_ENCODING);
+    let bytes = Bytes::from_request(req, state).await.map_err(|rej| {
+        if rej.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            AppError::nestjs(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "Payload Too Large",
+                "request entity too large",
+            )
+        } else {
+            AppError::bad_request(MSG_INVALID)
+        }
+    })?;
+    if bytes.len() > MAX_JSON_BYTES {
+        return Err(AppError::nestjs(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Payload Too Large",
+            "request entity too large",
+        ));
+    }
+    if !is_json || (bytes.is_empty() && !is_framed) {
+        return Ok(None);
+    }
+    if bytes.is_empty() {
+        return Ok(Some(Value::Object(Map::new())));
+    }
+    serde_json::from_slice::<Value>(&bytes)
+        .map(Some)
+        .map_err(|_| AppError::bad_request(MSG_INVALID))
+}
+
 pub struct JsonBody(pub Value);
 
 impl<S: Send + Sync> FromRequest<S> for JsonBody {
     type Rejection = AppError;
 
     async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
-        let is_json = is_json_content_type(req.headers());
-        let bytes = Bytes::from_request(req, state).await.map_err(|rej| {
-            if rej.status() == StatusCode::PAYLOAD_TOO_LARGE {
-                AppError::nestjs(
-                    StatusCode::PAYLOAD_TOO_LARGE,
-                    "Payload Too Large",
-                    "request entity too large",
-                )
-            } else {
-                AppError::bad_request(MSG_INVALID)
-            }
-        })?;
-        if bytes.len() > MAX_JSON_BYTES {
-            return Err(AppError::nestjs(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "Payload Too Large",
-                "request entity too large",
-            ));
-        }
-        if !is_json || bytes.is_empty() {
-            return Ok(Self(Value::Object(Map::new())));
-        }
-        let value = serde_json::from_slice::<Value>(&bytes)
-            .map_err(|_| AppError::bad_request(MSG_INVALID))?;
-        Ok(Self(value))
+        let value = read_json(req, state).await?;
+        Ok(Self(value.unwrap_or_else(|| Value::Object(Map::new()))))
+    }
+}
+
+pub struct SentJsonBody(pub Value);
+
+impl<S: Send + Sync> FromRequest<S> for SentJsonBody {
+    type Rejection = AppError;
+
+    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+        let value = read_json(req, state).await?;
+        Ok(Self(value.unwrap_or(Value::Null)))
     }
 }

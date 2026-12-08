@@ -3,46 +3,45 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
 import { STAFF_PHONE_TAKEN, StaffView } from '@monsport/shared';
-import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { ORACLE_BASE_URL, oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 const NOW = new Date('2026-11-12T10:00:00+07:00');
 const LATER = new Date('2026-11-12T11:00:00+07:00');
-let currentTime = NOW;
-const clock = {
-  now: () => currentTime,
-};
 const PASSWORD = 'test-password-123';
 
-let app: INestApplication;
-let db: PrismaService;
+let app: INestApplication | undefined;
+let db: PrismaClient;
 const ids: Record<string, string> = {};
-const cookie = (who: string, at = currentTime) => `session=${issueSession(ids[who], at)}`;
-const http = () => request(app.getHttpServer());
-const as = (who: string, at = currentTime) => ({
+const cookie = (who: string, at = oracleClock.now()) => `session=${issueSession(ids[who], at)}`;
+const http = () => oracleHttp(app)();
+const as = (who: string, at = oracleClock.now()) => ({
   get: (path: string) => http().get(path).set('Cookie', cookie(who, at)),
   post: (path: string, body?: object) => http().post(path).set('Cookie', cookie(who, at)).send(body),
   patch: (path: string, body?: object) => http().patch(path).set('Cookie', cookie(who, at)).send(body),
 });
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  db = oracleDb();
+  if (ORACLE_BASE_URL) return;
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 beforeEach(async () => {
-  currentTime = NOW;
+  await oracleClock.set(NOW);
   await db.$executeRawUnsafe('TRUNCATE "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   const passwordHash = await hash(PASSWORD);
   const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER' | 'STAFF', staffVenueId?: string) =>
@@ -209,7 +208,7 @@ describe('Staff module (F-031)', () => {
     expect(meBefore.body.role).toBe('STAFF');
 
     // Advance clock, lock staff
-    currentTime = LATER;
+    await oracleClock.set(LATER);
     const lockRes = await as('Bình').post(`/api/owner/staff/${anId}/lock`).expect(200);
     expect(lockRes.body.lockedAt).toBe(LATER.toISOString());
 
@@ -265,7 +264,7 @@ describe('Staff module (F-031)', () => {
       .expect(201);
     const staffDũngId = staffDũngRes.body.id;
 
-    currentTime = LATER;
+    await oracleClock.set(LATER);
 
     // 1. Admin changes venueBình ownerId to Dũng
     await as('admin').patch(`/api/admin/venues/${ids.venueBình}`, { ownerId: ids.Dũng }).expect(200);
@@ -280,7 +279,7 @@ describe('Staff module (F-031)', () => {
 
     // 2. Admin locks owner Dũng
     const EVEN_LATER = new Date('2026-11-12T12:00:00+07:00');
-    currentTime = EVEN_LATER;
+    await oracleClock.set(EVEN_LATER);
     await as('admin').post(`/api/admin/users/${ids.Dũng}/lock`).expect(200);
 
     const staffDũngAfter = await db.user.findUniqueOrThrow({ where: { id: staffDũngId } });

@@ -20,6 +20,15 @@ pub enum Sport {
     Badminton,
 }
 
+impl Sport {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Football => "FOOTBALL",
+            Self::Badminton => "BADMINTON",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[sqlx(type_name = "BookingStatus", rename_all = "SCREAMING_SNAKE_CASE")]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]

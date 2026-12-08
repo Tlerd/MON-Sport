@@ -129,6 +129,30 @@ impl RolePolicy for OwnerUserStaff {
     }
 }
 
+pub struct OwnerOnly;
+
+impl RolePolicy for OwnerOnly {
+    fn allows(role: Role) -> bool {
+        matches!(role, Role::Owner)
+    }
+}
+
+pub struct OwnerOrStaff;
+
+impl RolePolicy for OwnerOrStaff {
+    fn allows(role: Role) -> bool {
+        matches!(role, Role::Owner | Role::Staff)
+    }
+}
+
+pub struct AdminOnly;
+
+impl RolePolicy for AdminOnly {
+    fn allows(role: Role) -> bool {
+        matches!(role, Role::Admin)
+    }
+}
+
 pub struct RoleGuard<P>(pub AuthUser, pub PhantomData<P>);
 
 impl<P: RolePolicy> FromRequestParts<AppState> for RoleGuard<P> {

@@ -2,24 +2,24 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
-import type { VenueView } from '@monsport/shared';
+import { AdminVenueView, type VenueView } from '@monsport/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { ORACLE_BASE_URL, oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 import { isHoursViolation } from './db-errors.js';
 
 // Data of brief F-003: Bình runs "Cầu lông A" (06:00-23:00, "Sân 1" and "Sân 2" at 80.000đ and 120.000đ), Dũng runs "Cầu lông B".
 const NOW = new Date('2026-10-17T10:00:00+07:00');
-const clock = { now: () => NOW };
 
-let app: INestApplication;
-let db: PrismaService;
+let app: INestApplication | undefined;
+let db: PrismaClient;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
+const http = () => oracleHttp(app)();
 const as = (who: string | null) => {
   const auth = (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], NOW)}`) : r);
   return {
@@ -33,17 +33,21 @@ const cauLongC = () => ({ ownerId: ids.Giang, name: 'Cầu lông C', address: '1
 const court = (name: string) => ({ name, sport: 'BADMINTON', priceNormal: 80_000, pricePeak: 120_000 });
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  db = oracleDb();
+  if (ORACLE_BASE_URL) return;
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 beforeEach(async () => {
+  await oracleClock.set(NOW);
   await db.$executeRawUnsafe('TRUNCATE "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   const passwordHash = await hash('test-password');
   const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
@@ -65,6 +69,7 @@ beforeEach(async () => {
 describe('admin venues and courts', () => {
   it('AC-15: the admin creates a venue with 2 courts, and the public list shows it', async () => {
     const venue = await as('admin').post('/api/admin/venues', cauLongC()).expect(201);
+    expect(AdminVenueView.parse(venue.body)).toEqual(venue.body);
     expect(venue.body).toMatchObject({ name: 'Cầu lông C', opensAt: 360, closesAt: 1380, courts: [], owner: { id: ids.Giang, name: 'Giang', phone: '0912345681' } });
     for (const name of ['Sân 1', 'Sân 2']) {
       const res = await as('admin').post(`/api/admin/venues/${venue.body.id}/courts`, court(name)).expect(201);
