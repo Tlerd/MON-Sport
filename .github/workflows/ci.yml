@@ -197,6 +197,25 @@ jobs:
         run: node .agents/skills/verify-flow/scripts/run.mjs --app mobile --base-url http://localhost:8080
         env:
           VERIFY_BROWSER: chrome
+      - name: The Rust side answers through the proxy
+        run: |
+          docker rm --force monsport-ci-app
+          docker run --detach --name monsport-ci-rust --network host \
+            --env DATABASE_URL=postgresql://monsport:monsport@localhost:55442/monsport_prod \
+            --env SESSION_SECRET=ci-only-secret-0123456789abcdefghijklmnop \
+            --env RUST_ROUTES=/api/health,/api/venues,/api/courts \
+            --env RUST_POOL_MAX=2 \
+            monsport
+          for i in $(seq 1 30); do
+            if [ "$(curl --silent --output /dev/null --write-out '%{http_code}' localhost:8080/api/health)" = "200" ] \
+              && [ "$(curl --silent --output /dev/null --write-out '%{http_code}' localhost:8080/api/venues)" = "200" ] \
+              && docker exec monsport-ci-rust sh -c 'grep --text --quiet "[m]onsport-api" /proc/[0-9]*/cmdline 2>/dev/null'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs monsport-ci-rust
+          exit 1
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
