@@ -124,3 +124,17 @@ The "Blocks" column lists work stopped by the question. "No" means work continue
 |---|---|---|
 | 98 | "tôi muốn chuyển BE sang rust", then "đọc rồi lên plan trước khi code, dùng agy để lên plan rồi check lại, chú ý limit tuần", then "làm bước 1 để theo kế hoạch mới". In English: move the backend to Rust. Read first and plan before code, let agy write the plan and then check it, and watch the weekly limit. Do step 1 of the new plan (ADR 0011) | 07/12/2026 |
 | 99 | "các tài liệu trong doc nhớ gom theo folder và đặt theo ngày rồi gom vô folder tháng rồi năm, rồi cụ thể tài liệu đó lại loại gì rồi chia đúng folder". The owner then chose "type > year > month". In English: group the documents in folders, name each by date, put it in a month folder inside a year folder, and sort it into the folder of its type | 07/12/2026 |
+
+## Original words from 09/12/2026
+
+| # | Owner words (verbatim, then in English) | Date |
+|---|---|---|
+| 100 | "thế này đi, gom phần code cũ riêng, rust thì code riêng xong ráp vào là được, không phải thay thế chỗ cũ", then "để nestjs vào nhánh cũ không xóa là ok, lỡ có backup". In English: keep the old code apart, write Rust apart and plug it in. Keep NestJS on an old branch as a backup and do not delete it | 09/12/2026 |
+
+## Closed row moved on 09/12/2026
+
+Row 97 is done: the service `monsport-rs-pilot` was measured and deleted on 08/12/2026.
+
+| # | Câu hỏi | Mặc định đang chạy | Chặn | Nguồn |
+|---|---|---|---|---|
+| 97 | Cho tạo tạm service riêng tư `monsport-rs-pilot` (`--no-allow-unauthenticated`) ở bước 5 để đo cold start và RAM của Rust, rồi xóa trong tuần đó? | Có | Bước 5 | ADR 0011 |
