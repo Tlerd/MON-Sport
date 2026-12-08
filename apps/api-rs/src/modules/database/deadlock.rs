@@ -6,6 +6,7 @@ use crate::error::AppError;
 
 const DEADLOCK: &str = "40P01";
 const EXCLUSION: &str = "23P01";
+const UNIQUE: &str = "23505";
 
 fn has_state(error: &Error, state: &str) -> bool {
     matches!(error, Error::Database(db) if db.code().as_deref() == Some(state))
@@ -17,6 +18,14 @@ pub fn is_deadlock(error: &Error) -> bool {
 
 pub fn is_exclusion_violation(error: &Error) -> bool {
     has_state(error, EXCLUSION)
+}
+
+pub fn is_unique_violation(error: &Error) -> bool {
+    has_state(error, UNIQUE)
+}
+
+pub fn is_app_unique_violation(error: &AppError) -> bool {
+    matches!(error, AppError::Db(db) if is_unique_violation(db))
 }
 
 fn is_app_deadlock(error: &AppError) -> bool {

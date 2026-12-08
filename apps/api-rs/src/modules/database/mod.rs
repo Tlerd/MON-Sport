@@ -6,5 +6,8 @@ mod pool;
 mod deadlock_test;
 
 pub use clock::{Clock, SystemClock};
-pub use deadlock::{conflict_on_deadlock, is_deadlock, is_exclusion_violation, retry_on_deadlock};
+pub use deadlock::{
+    conflict_on_deadlock, is_app_unique_violation, is_deadlock, is_exclusion_violation,
+    is_unique_violation, retry_on_deadlock,
+};
 pub use pool::{HEALTH_TIMEOUT, health_pool, main_pool};

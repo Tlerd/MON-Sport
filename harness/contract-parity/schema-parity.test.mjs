@@ -2,7 +2,19 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { Availability, CourtView, FreeRange, Sport, VenueView } from '../../packages/shared/src/index.ts';
+import {
+  Availability,
+  ConsentInput,
+  CourtView,
+  FreeRange,
+  LoginRequest,
+  RegisterRequest,
+  Role,
+  SessionUser,
+  SkillLevel,
+  Sport,
+  VenueView,
+} from '../../packages/shared/src/index.ts';
 
 const { z } = createRequire(new URL('../../packages/shared/package.json', import.meta.url))('zod');
 const rustSchemas = JSON.parse(readFileSync(join(import.meta.dirname, 'rust-schemas.json'), 'utf8'));
@@ -59,7 +71,19 @@ function compareSchemas(rustNode, zodNode, path) {
 }
 
 test('Rust utoipa DTO schemas match packages/shared Zod JSON Schemas', () => {
-  const sharedSchemas = { Availability, CourtView, FreeRange, Sport, VenueView };
+  const sharedSchemas = {
+    Availability,
+    ConsentInput,
+    CourtView,
+    FreeRange,
+    LoginRequest,
+    RegisterRequest,
+    Role,
+    SessionUser,
+    SkillLevel,
+    Sport,
+    VenueView,
+  };
   expect(Object.keys(rustSchemas).sort()).toEqual(Object.keys(sharedSchemas).sort());
   for (const [name, zodSchema] of Object.entries(sharedSchemas)) {
     compareSchemas(rustSchemas[name], z.toJSONSchema(zodSchema), name);

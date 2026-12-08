@@ -3,6 +3,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 pub const DEFAULT_PORT: u16 = 3001;
 pub const DEFAULT_POOL_MAX: u32 = 2;
 pub const DEFAULT_HEALTH_POOL_MAX: u32 = 1;
+pub const DEV_SESSION_SECRET: &str = "local-development-only";
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -10,6 +11,8 @@ pub struct Config {
     pub addr: SocketAddr,
     pub pool_max: u32,
     pub health_pool_max: u32,
+    pub session_secret: String,
+    pub is_production: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -18,6 +21,7 @@ pub enum ConfigError {
     BadPort(String),
     BadHost(String),
     BadPool(String),
+    InvalidSessionSecret,
 }
 
 impl std::fmt::Display for ConfigError {
@@ -27,11 +31,29 @@ impl std::fmt::Display for ConfigError {
             Self::BadPort(v) => write!(f, "RUST_PORT is not a port number: {v}"),
             Self::BadHost(v) => write!(f, "RUST_HOST is not an IP address: {v}"),
             Self::BadPool(v) => write!(f, "pool size is not a number from 1 to 6: {v}"),
+            Self::InvalidSessionSecret => write!(
+                f,
+                "SESSION_SECRET must be set to a random value of 32 characters or more in production."
+            ),
         }
     }
 }
 
 impl std::error::Error for ConfigError {}
+
+pub fn assert_session_secret(
+    is_production: bool,
+    raw_secret: Option<&str>,
+) -> Result<(), ConfigError> {
+    if !is_production {
+        return Ok(());
+    }
+    let value = raw_secret.unwrap_or("");
+    if value.encode_utf16().count() < 32 || value == DEV_SESSION_SECRET {
+        return Err(ConfigError::InvalidSessionSecret);
+    }
+    Ok(())
+}
 
 impl Config {
     pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
@@ -53,11 +75,19 @@ impl Config {
             },
             None => Ok(default),
         };
+        let is_production = matches!(get("NODE_ENV").as_deref(), Some("production"));
+        let raw_secret = get("SESSION_SECRET");
+        assert_session_secret(is_production, raw_secret.as_deref())?;
+        let session_secret = raw_secret
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| DEV_SESSION_SECRET.to_owned());
         Ok(Self {
             database_url,
             addr: SocketAddr::new(host, port),
             pool_max: pool("RUST_POOL_MAX", DEFAULT_POOL_MAX)?,
             health_pool_max: pool("RUST_HEALTH_POOL_MAX", DEFAULT_HEALTH_POOL_MAX)?,
+            session_secret,
+            is_production,
         })
     }
 

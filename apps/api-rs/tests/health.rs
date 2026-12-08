@@ -17,11 +17,11 @@ fn local_url() -> String {
 }
 
 fn app(url: &str) -> axum::Router {
-    let state = AppState {
-        db: main_pool(url, 2).expect("pool"),
-        health_pool: health_pool(url, 1).expect("pool"),
-        clock: Arc::new(SystemClock),
-    };
+    let state = AppState::new(
+        main_pool(url, 2).expect("pool"),
+        health_pool(url, 1).expect("pool"),
+        Arc::new(SystemClock),
+    );
     build_router(state)
 }
 

@@ -1,14 +1,17 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, unsafe_code)]
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 
-use monsport_api::app::{AppState, api_router};
+use monsport_api::app::{AppState, AuthState, api_router};
 use monsport_api::config::Config;
 use monsport_api::modules::database::{Clock, health_pool, main_pool};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
+    let auth = AuthState::from_config(&config);
+    auth.passwords.warm()?;
     let db = main_pool(&config.database_url, config.pool_max)?;
     let health = health_pool(&config.database_url, config.health_pool_max)?;
 
@@ -31,11 +34,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         db,
         health_pool: health,
         clock,
+        auth,
     });
     let listener = tokio::net::TcpListener::bind(config.addr).await?;
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown())
-        .await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown())
+    .await?;
     Ok(())
 }
 

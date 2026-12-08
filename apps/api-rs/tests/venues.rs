@@ -93,11 +93,7 @@ async fn setup() -> Result<Fixtures, Box<dyn Error>> {
     let pool = main_pool(&url, 2)?;
     let health = health_pool(&url, 1)?;
     let clock = Arc::new(FixedClock::new(vn("20", "10:00")?));
-    let app = build_router(AppState {
-        db: pool.clone(),
-        health_pool: health,
-        clock: clock.clone(),
-    });
+    let app = build_router(AppState::new(pool.clone(), health, clock.clone()));
 
     sqlx::query(r#"TRUNCATE "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE"#)
         .execute(&pool)
