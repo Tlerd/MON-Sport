@@ -58,7 +58,6 @@ Cột "Chặn" ghi việc dừng lại vì câu hỏi. "Không" nghĩa là việ
 | 94 | Sau khi bỏ NestJS (bước 16), giữ tên `apps/api-rs` hay đổi lại thành `apps/api`? | Dùng `apps/api-rs` khi chạy song song, đổi lại `apps/api` ở bước 16 | Không | ADR 0011 |
 | 95 | Sau bước 16, `packages/shared` vẫn viết tay (có test đối chiếu với Rust), hay sinh kiểu TypeScript từ OpenAPI của Rust? | Viết tay, có test đối chiếu trong `harness/contract-parity/` | Không | ADR 0011 |
 | 96 | Hạ Cloud Run từ `--memory=512Mi` xuống `--memory=256Mi` sau khi chỉ còn Rust (bước 15)? | Hạ, nếu số đo ở bước 5 cho RSS `<= 128 MiB` khi có tải | Bước 15 | ADR 0011 |
-| 97 | Cho tạo tạm service riêng tư `monsport-rs-pilot` (`--no-allow-unauthenticated`) ở bước 5 để đo cold start và RAM của Rust, rồi xóa trong tuần đó? | Có | Bước 5 | ADR 0011 |
 
 Các câu hỏi chi tiết giao diện có mặc định đã làm xong (dòng 10, 12 đến 25, 28 đến 44, 47, 48, 51 đến 53) nằm ở `docs/en/quyet-dinh/2026/12/2026-12-03-quyet-dinh-luu-tru.md`. Bạn vẫn trả lời được bất kỳ lúc nào.
 
@@ -76,6 +75,7 @@ Quy tắc còn hiệu lực. Lời gốc ở `docs/en/quyet-dinh/2026/12/2026-12
 
 | # | Quyết định | Ngày |
 |---|---|---|
+| 100 | Không xóa hẳn NestJS. Ở bước 16, giữ code cũ trên nhánh `archive/nestjs-api` kèm tag để làm backup, rồi mới gỡ khỏi `main`. Code Rust nằm riêng, ráp với NestJS qua proxy | 09/12/2026 |
 | 99 | Tài liệu trong `docs/en/` và `docs/vi/` xếp theo loại, rồi năm, rồi tháng: `docs/<en\|vi>/<loại>/<YYYY>/<MM>/<YYYY-MM-DD>-<tên>.md`. Ngày là ngày tạo tài liệu. Hai bản en và vi giữ cùng đường dẫn. `README.md` của một loại nằm ngay trong thư mục loại | 07/12/2026 |
 | 98 | Chuyển backend sang Rust (Axum + SQLx) theo cách strangler: Rust chạy cạnh NestJS trên cùng database, chuyển từng module. Làm bản thử (bước 1 đến 5) trước, rồi xét cổng đi tiếp hay dừng (ADR 0011) | 07/12/2026 |
 | 92 | Tài liệu chia hai phần: `docs/en/` là bản gốc tiếng Anh, agent chỉ đọc và sửa bản này. `docs/vi/` là bản dịch tiếng Việt cho người dùng, do Hydrogen hoặc Haiku dịch (`pnpm docs:vi`). Sửa phần nguồn sự thật của ADR 0002 (ADR 0010) | 05/12/2026 |
