@@ -1,12 +1,19 @@
 use std::error::Error;
 
+use monsport_api::config::DEV_SESSION_SECRET;
+use monsport_api::modules::auth::session::issue_session;
+use monsport_api::shared::account::{
+    RegisterRequest, SkillLevel, validate_consent, validate_login, validate_register,
+};
 use monsport_api::shared::availability::{BusyRange, FreeRange, free_ranges};
 use monsport_api::shared::booking::BookingStatus;
 use monsport_api::shared::booking_time::{
     CancelDecision, add_days_ymd, booking_price, confirm_deadline, format_iso_ms, is_long_enough,
-    is_on_grid, is_real_date, minute_of_day_vn, start_of_day_vn, user_cancel_decision,
+    is_on_grid, is_real_date, minute_of_day_vn, start_of_day_vn, to_unix_ms, user_cancel_decision,
     vn_date_string, vn_week_range,
 };
+use monsport_api::shared::common_passwords::is_weak_password;
+use monsport_api::shared::messages::{LEGAL_DOCS_VERSION, MSG_CONSENT, MSG_LOGIN_INVALID};
 use monsport_api::shared::openapi::ApiDoc;
 use serde::Deserialize;
 use time::OffsetDateTime;
@@ -33,6 +40,71 @@ struct Vectors {
     is_real_date: Vec<IsRealDateCase>,
     add_days_ymd: Vec<AddDaysCase>,
     vn_week_range: Vec<VnWeekCase>,
+    legal_docs_version: String,
+    is_weak_password: Vec<WeakPasswordCase>,
+    register_request: Vec<RegisterCase>,
+    login_request: Vec<LoginCase>,
+    consent_input: Vec<ConsentCase>,
+    session_cookie: SessionCookieCase,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionCookieCase {
+    user_id: String,
+    now: String,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct WeakPasswordCase {
+    password: String,
+    phone: String,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct RegisterCase {
+    name: String,
+    input: serde_json::Value,
+    expected: RegisterExpected,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RegisterExpected {
+    Ok { ok: bool, data: RegisterData },
+    Err { ok: bool, message: String },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RegisterData {
+    name: String,
+    phone: String,
+    password: String,
+    skill_level: Option<SkillLevel>,
+    consent: bool,
+}
+
+#[derive(Deserialize)]
+struct LoginCase {
+    name: String,
+    input: serde_json::Value,
+    expected: SimpleExpected,
+}
+
+#[derive(Deserialize)]
+struct ConsentCase {
+    name: String,
+    input: serde_json::Value,
+    expected: SimpleExpected,
+}
+
+#[derive(Deserialize)]
+struct SimpleExpected {
+    ok: bool,
+    message: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -206,7 +278,7 @@ fn golden_vectors_match_rust_shared() -> Result<(), Box<dyn Error>> {
                 parse_dt(&item.start_at)?,
                 parse_dt(&item.end_at)?,
                 item.price_normal,
-                item.price_peak
+                item.price_peak,
             ),
             item.expected
         );
@@ -251,6 +323,84 @@ fn golden_vectors_match_rust_shared() -> Result<(), Box<dyn Error>> {
         assert_eq!(format_iso_ms(r.from), item.expected.from);
         assert_eq!(format_iso_ms(r.to), item.expected.to);
     }
+
+    assert_eq!(LEGAL_DOCS_VERSION, vectors.legal_docs_version);
+
+    for item in &vectors.is_weak_password {
+        assert_eq!(
+            is_weak_password(&item.password, &item.phone),
+            item.expected,
+            "isWeakPassword {}",
+            item.password
+        );
+    }
+
+    for item in &vectors.register_request {
+        let actual = validate_register(&item.input);
+        match &item.expected {
+            RegisterExpected::Ok { ok, data } => {
+                assert!(*ok);
+                let parsed = actual.map_err(|e| format!("{}: unexpected err {e}", item.name))?;
+                assert_eq!(
+                    parsed,
+                    RegisterRequest {
+                        name: data.name.clone(),
+                        phone: data.phone.clone(),
+                        password: data.password.clone(),
+                        skill_level: data.skill_level,
+                        consent: data.consent,
+                    },
+                    "register {}",
+                    item.name
+                );
+            }
+            RegisterExpected::Err { ok, message } => {
+                assert!(!*ok);
+                let err = actual
+                    .err()
+                    .ok_or_else(|| format!("{}: expected err", item.name))?;
+                assert_eq!(err, message, "register {}", item.name);
+            }
+        }
+    }
+
+    for item in &vectors.login_request {
+        let actual = validate_login(&item.input);
+        if item.expected.ok {
+            assert!(actual.is_ok(), "login {}", item.name);
+        } else {
+            let err = actual
+                .err()
+                .ok_or_else(|| format!("{}: expected err", item.name))?;
+            assert_eq!(err, MSG_LOGIN_INVALID, "login {}", item.name);
+            assert_eq!(item.expected.message.as_deref(), Some(MSG_LOGIN_INVALID));
+        }
+    }
+
+    for item in &vectors.consent_input {
+        let actual = validate_consent(&item.input);
+        if item.expected.ok {
+            assert!(actual.is_ok(), "consent {}", item.name);
+        } else {
+            let err = actual
+                .err()
+                .ok_or_else(|| format!("{}: expected err", item.name))?;
+            assert_eq!(err, MSG_CONSENT, "consent {}", item.name);
+            assert_eq!(item.expected.message.as_deref(), Some(MSG_CONSENT));
+        }
+    }
+
+    let session_now_ms = i64::try_from(to_unix_ms(parse_dt(&vectors.session_cookie.now)?))?;
+    let actual_session = issue_session(
+        DEV_SESSION_SECRET,
+        &vectors.session_cookie.user_id,
+        session_now_ms,
+    )
+    .ok_or("issue_session None")?;
+    assert_eq!(
+        actual_session, vectors.session_cookie.expected,
+        "sessionCookie actual={actual_session}"
+    );
 
     Ok(())
 }

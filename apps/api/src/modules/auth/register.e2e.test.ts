@@ -3,36 +3,39 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
 import { Messages } from '@monsport/shared';
-import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
 import { setupApp } from '../../setup-app.js';
+import { ORACLE_BASE_URL, oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
 
 // Data of brief F-003: An has 0901234567. Now is 17/10/2026 10:00 in Asia/Ho_Chi_Minh.
 const NOW = new Date('2026-10-17T10:00:00+07:00');
-const clock = { now: () => NOW };
 const lan = { name: 'Lan', phone: '0901112233', password: 'san-cau-long-2026', consent: true };
 const TAKEN = 'Số điện thoại này đã có tài khoản';
 
-let app: INestApplication;
-let db: PrismaService;
-const http = () => request(app.getHttpServer());
+let app: INestApplication | undefined;
+let db: PrismaClient;
+const http = () => oracleHttp(app)();
 const register = (body: object) => http().post('/api/auth/register').send(body);
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  db = oracleDb();
+  if (ORACLE_BASE_URL) return;
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 beforeEach(async () => {
+  await oracleClock.set(NOW);
   await db.$executeRawUnsafe('TRUNCATE "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   await db.user.create({ data: { name: 'An', phone: '0901234567', passwordHash: await hash('test-password') } });
 });

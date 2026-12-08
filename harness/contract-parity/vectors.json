@@ -552,5 +552,235 @@
         "to": "2028-03-05T17:00:00.000Z"
       }
     }
-  ]
+  ],
+  "legalDocsVersion": "2026-12-03",
+  "isWeakPassword": [
+    { "password": "matkhau123", "phone": "0901112233", "expected": true },
+    { "password": "PASSWORD123", "phone": "0901112233", "expected": true },
+    { "password": "12345678", "phone": "0901112233", "expected": true },
+    { "password": "mon-sport", "phone": "0901112233", "expected": true },
+    { "password": "mon sport", "phone": "0901112233", "expected": true },
+    { "password": "aaaaaaaaaa", "phone": "0901112233", "expected": true },
+    { "password": "😀😀😀😀😀😀😀😀", "phone": "0901112233", "expected": true },
+    { "password": "😀😃😄😁", "phone": "0901112233", "expected": false },
+    { "password": "0901112233x", "phone": "0901112233", "expected": true },
+    { "password": "abc901112233", "phone": "0901112233", "expected": true },
+    { "password": "0901112233", "phone": "", "expected": false },
+    { "password": "san-cau-long-2026", "phone": "0901112233", "expected": false },
+    { "password": "0901112234x", "phone": "0901112233", "expected": false }
+  ],
+  "registerRequest": [
+    {
+      "name": "valid minimal with spaces and unknown field",
+      "input": {
+        "name": "  Lan  ",
+        "phone": "0901112233",
+        "password": "san-cau-long-2026",
+        "consent": true,
+        "role": "ADMIN"
+      },
+      "expected": {
+        "ok": true,
+        "data": {
+          "name": "Lan",
+          "phone": "0901112233",
+          "password": "san-cau-long-2026",
+          "skillLevel": null,
+          "consent": true
+        }
+      }
+    },
+    {
+      "name": "valid with BOM trim and skillLevel",
+      "input": {
+        "name": "\ufeffLan\n",
+        "phone": "0901112234",
+        "password": "san-cau-long-2026",
+        "skillLevel": "INTERMEDIATE",
+        "consent": true
+      },
+      "expected": {
+        "ok": true,
+        "data": {
+          "name": "Lan",
+          "phone": "0901112234",
+          "password": "san-cau-long-2026",
+          "skillLevel": "INTERMEDIATE",
+          "consent": true
+        }
+      }
+    },
+    {
+      "name": "8 UTF-16 code unit (4 code point) emoji password",
+      "input": {
+        "name": "Lan",
+        "phone": "0901112233",
+        "password": "😀😃😄😁",
+        "consent": true
+      },
+      "expected": { "ok": false, "message": "Mật khẩu có ít nhất 8 ký tự" }
+    },
+    {
+      "name": "valid 8 code point emoji password",
+      "input": {
+        "name": "Lan",
+        "phone": "0901112233",
+        "password": "😀😃😄😁😀😃😄😁",
+        "consent": true
+      },
+      "expected": {
+        "ok": true,
+        "data": {
+          "name": "Lan",
+          "phone": "0901112233",
+          "password": "😀😃😄😁😀😃😄😁",
+          "skillLevel": null,
+          "consent": true
+        }
+      }
+    },
+    {
+      "name": "weak repeated surrogate pair password",
+      "input": {
+        "name": "Lan",
+        "phone": "0901112233",
+        "password": "😀😀😀😀😀😀😀😀",
+        "consent": true
+      },
+      "expected": { "ok": false, "message": "Mật khẩu này quá dễ đoán. Hãy chọn mật khẩu khác" }
+    },
+    {
+      "name": "non-object body",
+      "input": null,
+      "expected": { "ok": false, "message": "Dữ liệu không hợp lệ" }
+    },
+    {
+      "name": "blank trimmed name",
+      "input": { "name": "   ", "phone": "0901112233", "password": "san-cau-long-2026", "consent": true },
+      "expected": { "ok": false, "message": "Tên có từ 1 tới 100 ký tự" }
+    },
+    {
+      "name": "missing name",
+      "input": { "phone": "0901112233", "password": "san-cau-long-2026", "consent": true },
+      "expected": { "ok": false, "message": "Tên có từ 1 tới 100 ký tự" }
+    },
+    {
+      "name": "name 100 code points (101 UTF-16 code units)",
+      "input": {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
+        "phone": "0901112233",
+        "password": "san-cau-long-2026",
+        "consent": true
+      },
+      "expected": {
+        "ok": true,
+        "data": {
+          "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
+          "phone": "0901112233",
+          "password": "san-cau-long-2026",
+          "skillLevel": null,
+          "consent": true
+        }
+      }
+    },
+    {
+      "name": "name 101 code points (102 UTF-16 code units)",
+      "input": {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
+        "phone": "0901112233",
+        "password": "san-cau-long-2026",
+        "consent": true
+      },
+      "expected": { "ok": false, "message": "Tên có từ 1 tới 100 ký tự" }
+    },
+    {
+      "name": "missing phone",
+      "input": { "name": "Lan", "password": "san-cau-long-2026", "consent": true },
+      "expected": { "ok": false, "message": "Dữ liệu không hợp lệ" }
+    },
+    {
+      "name": "bad phone format",
+      "input": { "name": "Lan", "phone": "090111223", "password": "san-cau-long-2026", "consent": false },
+      "expected": { "ok": false, "message": "Số điện thoại có 10 chữ số và bắt đầu bằng 0" }
+    },
+    {
+      "name": "7 UTF-16 code unit password",
+      "input": { "name": "Lan", "phone": "0901112233", "password": "😀😃😄a", "consent": true },
+      "expected": { "ok": false, "message": "Mật khẩu có ít nhất 8 ký tự" }
+    },
+    {
+      "name": "129 char password",
+      "input": {
+        "name": "Lan",
+        "phone": "0901112233",
+        "password": "ababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababa",
+        "consent": true
+      },
+      "expected": { "ok": false, "message": "Mật khẩu dài tối đa 128 ký tự" }
+    },
+    {
+      "name": "null skillLevel",
+      "input": { "name": "Lan", "phone": "0901112233", "password": "san-cau-long-2026", "skillLevel": null, "consent": false },
+      "expected": { "ok": false, "message": "Dữ liệu không hợp lệ" }
+    },
+    {
+      "name": "consent false",
+      "input": { "name": "Lan", "phone": "0901112233", "password": "san-cau-long-2026", "consent": false },
+      "expected": { "ok": false, "message": "Bạn cần đồng ý với thông báo bảo vệ dữ liệu cá nhân" }
+    },
+    {
+      "name": "weak password",
+      "input": { "name": "Lan", "phone": "0901112233", "password": "matkhau123", "consent": true },
+      "expected": { "ok": false, "message": "Mật khẩu này quá dễ đoán. Hãy chọn mật khẩu khác" }
+    }
+  ],
+  "loginRequest": [
+    {
+      "name": "valid with unknown field",
+      "input": { "phone": "0901234567", "password": "x", "extra": 1 },
+      "expected": { "ok": true }
+    },
+    {
+      "name": "bad phone",
+      "input": { "phone": "123", "password": "test-password" },
+      "expected": { "ok": false, "message": "Số điện thoại hoặc mật khẩu không hợp lệ" }
+    },
+    {
+      "name": "empty password",
+      "input": { "phone": "0901234567", "password": "" },
+      "expected": { "ok": false, "message": "Số điện thoại hoặc mật khẩu không hợp lệ" }
+    },
+    {
+      "name": "non-object",
+      "input": null,
+      "expected": { "ok": false, "message": "Số điện thoại hoặc mật khẩu không hợp lệ" }
+    }
+  ],
+  "consentInput": [
+    {
+      "name": "valid with unknown field",
+      "input": { "consent": true, "extra": "ignored" },
+      "expected": { "ok": true }
+    },
+    {
+      "name": "empty object",
+      "input": {},
+      "expected": { "ok": false, "message": "Bạn cần đồng ý với thông báo bảo vệ dữ liệu cá nhân" }
+    },
+    {
+      "name": "consent false",
+      "input": { "consent": false },
+      "expected": { "ok": false, "message": "Bạn cần đồng ý với thông báo bảo vệ dữ liệu cá nhân" }
+    },
+    {
+      "name": "consent string true",
+      "input": { "consent": "true" },
+      "expected": { "ok": false, "message": "Bạn cần đồng ý với thông báo bảo vệ dữ liệu cá nhân" }
+    }
+  ],
+  "sessionCookie": {
+    "userId": "0199a1b2-0000-7000-8000-000000000001",
+    "now": "2026-11-20T10:00:00+07:00",
+    "expected": "0199a1b2-0000-7000-8000-000000000001.1797735600000.K3CEDb2iGqtzSmoPgDJjmskVx2VOBUjOim4Qe6NQDIE"
+  }
 }

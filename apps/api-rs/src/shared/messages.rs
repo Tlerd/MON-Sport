@@ -1,2 +1,16 @@
+pub const LEGAL_DOCS_VERSION: &str = "2026-12-03";
 pub const MSG_INVALID: &str = "Dữ liệu không hợp lệ";
 pub const MSG_COURT_NOT_FOUND: &str = "Không tìm thấy sân";
+pub const MSG_CONSENT: &str = "Bạn cần đồng ý với thông báo bảo vệ dữ liệu cá nhân";
+pub const MSG_PASSWORD_LENGTH: &str = "Mật khẩu có ít nhất 8 ký tự";
+pub const MSG_PASSWORD_MAX: &str = "Mật khẩu dài tối đa 128 ký tự";
+pub const MSG_NAME: &str = "Tên có từ 1 tới 100 ký tự";
+pub const MSG_PHONE: &str = "Số điện thoại có 10 chữ số và bắt đầu bằng 0";
+pub const MSG_WEAK_PASSWORD: &str = "Mật khẩu này quá dễ đoán. Hãy chọn mật khẩu khác";
+pub const MSG_TOO_MANY_ATTEMPTS: &str = "Bạn đã thử quá nhiều lần. Hãy thử lại sau ít phút";
+pub const MSG_UNAUTHORIZED: &str = "Bạn cần đăng nhập";
+pub const MSG_FORBIDDEN: &str = "Bạn không có quyền làm việc này";
+pub const MSG_LOGIN_INVALID: &str = "Số điện thoại hoặc mật khẩu không hợp lệ";
+pub const MSG_BAD_CREDENTIALS: &str = "Sai số điện thoại hoặc mật khẩu";
+pub const MSG_ACCOUNT_LOCKED: &str = "Tài khoản đã bị khóa. Liên hệ admin của MONSPORT";
+pub const MSG_PHONE_TAKEN: &str = "Số điện thoại này đã có tài khoản";

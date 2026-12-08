@@ -37,6 +37,17 @@
     ],
     "type": "object"
   },
+  "ConsentInput": {
+    "properties": {
+      "consent": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "consent"
+    ],
+    "type": "object"
+  },
   "CourtView": {
     "properties": {
       "id": {
@@ -85,6 +96,88 @@
       "endAt"
     ],
     "type": "object"
+  },
+  "LoginRequest": {
+    "properties": {
+      "password": {
+        "type": "string"
+      },
+      "phone": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "phone",
+      "password"
+    ],
+    "type": "object"
+  },
+  "RegisterRequest": {
+    "properties": {
+      "consent": {
+        "type": "boolean"
+      },
+      "name": {
+        "type": "string"
+      },
+      "password": {
+        "type": "string"
+      },
+      "phone": {
+        "type": "string"
+      },
+      "skillLevel": {
+        "$ref": "#/components/schemas/SkillLevel"
+      }
+    },
+    "required": [
+      "name",
+      "phone",
+      "password",
+      "consent"
+    ],
+    "type": "object"
+  },
+  "Role": {
+    "enum": [
+      "ADMIN",
+      "OWNER",
+      "USER",
+      "STAFF"
+    ],
+    "type": "string"
+  },
+  "SessionUser": {
+    "properties": {
+      "consentRequired": {
+        "type": "boolean"
+      },
+      "id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "role": {
+        "$ref": "#/components/schemas/Role"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "role",
+      "consentRequired"
+    ],
+    "type": "object"
+  },
+  "SkillLevel": {
+    "enum": [
+      "BEGINNER",
+      "INTERMEDIATE",
+      "ADVANCED"
+    ],
+    "type": "string"
   },
   "Sport": {
     "enum": [

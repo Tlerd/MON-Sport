@@ -3,42 +3,43 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
 import { LEGAL_DOCS_VERSION, Messages, SessionUser } from '@monsport/shared';
-import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
 import { setupApp } from '../../setup-app.js';
+import { ORACLE_BASE_URL, oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
 import { issueSession } from './session.js';
 
 const SIGN_UP_AT = new Date('2026-12-03T09:00:00+07:00');
 const LATER = new Date('2026-12-03T10:30:00+07:00');
-let now = SIGN_UP_AT;
-const clock = { now: () => now };
 const PASSWORD = 'san-cau-long-2026';
 const OLD_VERSION = '2026-10-17';
 
-let app: INestApplication;
-let db: PrismaService;
+let app: INestApplication | undefined;
+let db: PrismaClient;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const cookie = (who: string) => `session=${issueSession(ids[who], now)}`;
+const http = () => oracleHttp(app)();
+const cookie = (who: string) => `session=${issueSession(ids[who], oracleClock.now())}`;
 const me = (who: string) => http().get('/api/auth/me').set('Cookie', cookie(who));
 const consent = (who: string, body?: object) => http().post('/api/auth/consent').set('Cookie', cookie(who)).send(body);
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  db = oracleDb();
+  if (ORACLE_BASE_URL) return;
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 beforeEach(async () => {
-  now = SIGN_UP_AT;
+  await oracleClock.set(SIGN_UP_AT);
   await db.$executeRawUnsafe('TRUNCATE "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   const passwordHash = await hash(PASSWORD);
   const accounts = [
@@ -80,7 +81,7 @@ describe('brief F-044: consent with a document version', () => {
   });
 
   it('AC-5: POST /api/auth/consent stores the call time and LEGAL_DOCS_VERSION, and returns consentRequired false', async () => {
-    now = LATER;
+    await oracleClock.set(LATER);
     for (const who of ['An', 'Bình', 'Hà']) {
       const res = await consent(who, { consent: true }).expect(200);
       expect(res.body).toEqual({ id: ids[who], name: who, role: expect.any(String), consentRequired: false });
@@ -92,9 +93,9 @@ describe('brief F-044: consent with a document version', () => {
   });
 
   it('AC-5: a repeat call for the current version keeps the first consentAt', async () => {
-    now = LATER;
+    await oracleClock.set(LATER);
     await consent('An', { consent: true }).expect(200);
-    now = new Date('2026-12-03T11:00:00+07:00');
+    await oracleClock.set(new Date('2026-12-03T11:00:00+07:00'));
     const res = await consent('An', { consent: true }).expect(200);
     expect(res.body.consentRequired).toBe(false);
     const stored = await db.user.findUniqueOrThrow({ where: { id: ids.An } });
@@ -103,7 +104,7 @@ describe('brief F-044: consent with a document version', () => {
   });
 
   it('AC-6: a body without consent true gets 400 with Messages.consent and leaves the database unchanged', async () => {
-    now = LATER;
+    await oracleClock.set(LATER);
     for (const body of [undefined, {}, { consent: false }, { consent: 'true' }]) {
       const res = await consent('An', body).expect(400);
       expect(res.body.message).toBe(Messages.consent);
@@ -118,7 +119,7 @@ describe('brief F-044: consent with a document version', () => {
   });
 
   it('AC-8: an admin gets 403 and the database stays unchanged', async () => {
-    now = LATER;
+    await oracleClock.set(LATER);
     await consent('admin', { consent: true }).expect(403);
     const stored = await db.user.findUniqueOrThrow({ where: { id: ids.admin } });
     expect(stored.consentAt).toBeNull();
