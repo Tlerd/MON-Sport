@@ -121,4 +121,47 @@ describe('RatingSheet', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Trận chưa bắt đầu, chưa chấm điểm được');
   });
+
+  it('shows a preloaded no-show as checked, with star buttons disabled and none pressed', async () => {
+    api().mockResolvedValueOnce([{ userId: LAN_ID, name: 'Lan', stars: null, noShow: true }]);
+
+    renderSheet();
+    await screen.findByText('Lan');
+
+    const checkbox = screen.getByRole('checkbox', { name: 'Vắng mặt' }) as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
+    for (let n = 1; n <= 5; n++) {
+      const btn = screen.getByRole('button', { name: `Lan ${n} sao` }) as HTMLButtonElement;
+      expect(btn.disabled).toBe(true);
+      expect(btn.getAttribute('aria-pressed')).toBe('false');
+    }
+    expect((screen.getByRole('button', { name: 'Lưu' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('shows the API error with role alert and no player list when loading players fails', async () => {
+    api().mockRejectedValueOnce(new ApiError(403, 'Bạn không ở trong trận này'));
+
+    renderSheet();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Bạn không ở trong trận này');
+    expect(screen.queryByText('Đang tải')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByText('Không có người chơi nào để chấm điểm')).toBeNull();
+  });
+
+  it('disables Lưu until a star or Vắng mặt is chosen', async () => {
+    api().mockResolvedValueOnce([{ userId: LAN_ID, name: 'Lan', stars: null, noShow: null }]);
+
+    renderSheet();
+    await screen.findByText('Lan');
+
+    const save = screen.getByRole('button', { name: 'Lưu' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(save);
+    expect(api()).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lan 3 sao' }));
+    expect(save.disabled).toBe(false);
+  });
 });
