@@ -5,10 +5,12 @@ use std::cell::Cell;
 use std::fmt;
 
 use axum::http::StatusCode;
+use serde_json::json;
 use sqlx::Error;
 use sqlx::error::{DatabaseError, ErrorKind};
 
 use super::{conflict_on_deadlock, is_deadlock, is_exclusion_violation, retry_on_deadlock};
+use crate::error::AppError;
 
 const BUSY: &str = "Yêu cầu đang được xử lý, hãy thử lại";
 
@@ -106,6 +108,39 @@ async fn ac_6b_retry_answers_409_after_two_deadlocks_and_runs_other_errors_once(
 async fn ac_6c_conflict_on_deadlock_answers_409_after_one_deadlock() {
     let out: Result<(), _> = conflict_on_deadlock(|| async { Err(state("40P01")) }, BUSY).await;
     assert_eq!(out.expect_err("409").status(), StatusCode::CONFLICT);
-    let ok = conflict_on_deadlock(|| async { Ok(1) }, BUSY).await;
+    let ok = conflict_on_deadlock(|| async { Ok::<_, Error>(1) }, BUSY).await;
     assert_eq!(ok.expect("ok"), 1);
+}
+
+#[tokio::test]
+async fn ac_6d_domain_app_error_passes_through_without_retry_or_conflict() {
+    let calls = Cell::new(0);
+    let retried: Result<(), AppError> = retry_on_deadlock(
+        || {
+            calls.set(calls.get() + 1);
+            async { Err(AppError::message(StatusCode::BAD_REQUEST, "domain")) }
+        },
+        Some(BUSY),
+    )
+    .await;
+    assert_eq!(calls.get(), 1);
+    let error = retried.expect_err("domain error");
+    assert!(matches!(
+        &error,
+        AppError::Http { status, body }
+            if *status == StatusCode::BAD_REQUEST && *body == json!({ "message": "domain" })
+    ));
+
+    let conflicted: Result<(), AppError> = conflict_on_deadlock(
+        || async { Err(AppError::message(StatusCode::UNPROCESSABLE_ENTITY, "other")) },
+        BUSY,
+    )
+    .await;
+    let error = conflicted.expect_err("domain error");
+    assert!(matches!(
+        &error,
+        AppError::Http { status, body }
+            if *status == StatusCode::UNPROCESSABLE_ENTITY
+                && *body == json!({ "message": "other" })
+    ));
 }

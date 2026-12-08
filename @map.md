@@ -35,7 +35,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/api/src/
 - app.module.ts: AppModule
 - main.ts
-- rust-proxy.ts: parseRustRoutes, matchesRoute, rustProxy, startRust
+- rust-proxy.ts: SignalSource, StartRustOptions, WaitForRustOptions, parseRustRoutes, matchesRoute, rustProxy, …
 - security-headers.ts: applySecurityHeaders, denyFraming
 - serve-web.ts: serveMobile, serveWeb
 - setup-app.ts: setupApp
@@ -154,7 +154,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/api/test/
 - database-url.ts: TEST_DATABASE_URL
 - migrate.ts: setup
-- oracle-target.ts: ORACLE_BASE_URL, oracleHttp, setOracleClock
+- oracle-target.ts: ORACLE_BASE_URL, oracleClock, oracleHttp, oracleDb
 
 ## apps/mobile/src/app/
 - App.tsx: ShellContextType, App

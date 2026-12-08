@@ -7,6 +7,7 @@ use axum::http::{Request, StatusCode};
 use monsport_api::app::{AppState, api_router};
 use monsport_api::modules::database::{Clock, health_pool, main_pool};
 use monsport_api::modules::test_hooks::{TestClock, router};
+use time::UtcOffset;
 use time::macros::datetime;
 use tower::ServiceExt;
 
@@ -43,9 +44,24 @@ async fn ac_4_test_hook_sets_and_resets_the_clock() {
     assert_eq!(clock.now(), fixed);
 
     let reset = router
+        .clone()
         .oneshot(post(r#"{"at":null}"#))
         .await
         .expect("response");
     assert_eq!(reset.status(), StatusCode::NO_CONTENT);
+    assert_ne!(clock.now(), fixed);
+
+    let plus_seven = router
+        .clone()
+        .oneshot(post(r#"{"at":"2026-12-08T10:00:00+07:00"}"#))
+        .await
+        .expect("response");
+    assert_eq!(plus_seven.status(), StatusCode::NO_CONTENT);
+    let now = clock.now();
+    assert_eq!(now.offset(), UtcOffset::UTC);
+    assert_eq!(now, fixed);
+
+    let empty = router.oneshot(post("{}")).await.expect("response");
+    assert_eq!(empty.status(), StatusCode::NO_CONTENT);
     assert_ne!(clock.now(), fixed);
 }

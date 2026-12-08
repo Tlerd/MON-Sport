@@ -4,6 +4,23 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
 const DEFAULT_TARGET = 'http://127.0.0.1:3001';
 
+export type SignalSource = Pick<NodeJS.EventEmitter, 'once' | 'off'>;
+
+export type StartRustOptions = {
+  args?: string[];
+  signals?: SignalSource;
+};
+
+export type WaitForRustOptions = {
+  timeoutMs?: number;
+  intervalMs?: number;
+  probeTimeoutMs?: number;
+};
+
+function resolveTarget(target?: string): URL {
+  return new URL(target && target.trim() !== '' ? target : DEFAULT_TARGET);
+}
+
 export function parseRustRoutes(value: string | undefined): string[] {
   return (value ?? '')
     .split(',')
@@ -16,7 +33,7 @@ export function matchesRoute(routes: readonly string[], path: string): boolean {
 }
 
 export function rustProxy(routes: readonly string[], target = DEFAULT_TARGET): RequestHandler {
-  const upstream = new URL(target);
+  const upstream = resolveTarget(target);
   return (req: Request, res: Response, next: NextFunction) => {
     if (!matchesRoute(routes, req.path)) return next();
     const forwarded = httpRequest(
@@ -25,25 +42,127 @@ export function rustProxy(routes: readonly string[], target = DEFAULT_TARGET): R
         port: upstream.port,
         method: req.method,
         path: req.originalUrl,
-        headers: { ...req.headers, host: req.headers.host, 'x-forwarded-for': req.ip ?? '' },
+        headers: { ...req.headers, 'x-forwarded-for': req.ip ?? '' },
       },
       (answer) => {
         res.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.on('error', () => res.destroy());
+        answer.on('aborted', () => res.destroy());
+        answer.on('close', () => {
+          if (!answer.complete && !res.destroyed) res.destroy();
+        });
         answer.pipe(res);
       },
     );
     forwarded.on('error', () => {
+      if (res.destroyed || res.writableEnded) return;
       if (res.headersSent) return res.destroy();
       res.status(502).json({ message: 'Bad Gateway' });
     });
+    res.on('close', () => {
+      if (!res.writableFinished) forwarded.destroy();
+    });
+    req.on('error', () => forwarded.destroy());
     req.pipe(forwarded);
   };
 }
 
-export function startRust(bin: string | undefined, onExit: (code: number) => void): ChildProcess | undefined {
+function probeHealthOnce(
+  url: URL,
+  timeoutMs: number,
+  onDone: (statusCode: number | null) => void,
+) {
+  let settled = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const finish = (statusCode: number | null) => {
+    if (settled) return;
+    settled = true;
+    if (timer) clearTimeout(timer);
+    onDone(statusCode);
+  };
+  const probe = httpRequest(url, { method: 'GET' }, (answer) => {
+    answer.resume();
+    finish(answer.statusCode ?? null);
+  });
+  timer = setTimeout(() => {
+    probe.destroy();
+    finish(null);
+  }, timeoutMs);
+  probe.on('error', () => finish(null));
+  probe.end();
+  return () => {
+    if (settled) return;
+    settled = true;
+    if (timer) clearTimeout(timer);
+    probe.destroy();
+  };
+}
+
+export function rustHealthGuard(target = DEFAULT_TARGET, timeoutMs = 3_000): RequestHandler {
+  const url = new URL('/api/health', resolveTarget(target));
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'GET' || req.path !== '/api/health') return next();
+    const cancel = probeHealthOnce(url, timeoutMs, (statusCode) => {
+      if (res.destroyed || res.writableEnded) return;
+      if (statusCode === 200) return next();
+      res.status(503).json({ status: 'error', db: 'down' });
+    });
+    res.on('close', () => {
+      if (!res.writableFinished) cancel();
+    });
+  };
+}
+
+export async function waitForRust(target = DEFAULT_TARGET, options: WaitForRustOptions = {}): Promise<void> {
+  const url = new URL('/api/health', resolveTarget(target));
+  const timeoutMs = options.timeoutMs ?? 10_000;
+  const intervalMs = options.intervalMs ?? 50;
+  const probeTimeoutMs = options.probeTimeoutMs ?? 1_000;
+  const deadline = Date.now() + timeoutMs;
+
+  while (true) {
+    const remaining = deadline - Date.now();
+    const status = await new Promise<number | null>((resolve) =>
+      probeHealthOnce(url, Math.max(1, Math.min(probeTimeoutMs, remaining)), resolve),
+    );
+    if (status !== null) return;
+    const waitMs = Math.min(intervalMs, deadline - Date.now());
+    if (waitMs <= 0) throw new Error('Rust backend did not start listening in time');
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  }
+}
+
+export function startRust(
+  bin: string | undefined,
+  onExit: (code: number) => void,
+  options: StartRustOptions = {},
+): ChildProcess | undefined {
   if (!bin) return undefined;
-  const child = spawn(bin, [], { stdio: 'inherit', env: process.env });
-  child.on('exit', (code) => onExit(code ?? 1));
-  child.on('error', () => onExit(1));
+  const signals = options.signals ?? process;
+  const child = spawn(bin, options.args ?? [], { stdio: 'inherit', env: process.env });
+  let stopping = false;
+  let settled = false;
+  const stop = () => {
+    stopping = true;
+    child.kill('SIGTERM');
+  };
+  const cleanup = () => {
+    signals.off('SIGTERM', stop);
+    signals.off('SIGINT', stop);
+  };
+  signals.once('SIGTERM', stop);
+  signals.once('SIGINT', stop);
+  child.on('exit', (code) => {
+    cleanup();
+    if (stopping || settled) return;
+    settled = true;
+    onExit(code || 1);
+  });
+  child.on('error', () => {
+    cleanup();
+    if (stopping || settled) return;
+    settled = true;
+    onExit(1);
+  });
   return child;
 }

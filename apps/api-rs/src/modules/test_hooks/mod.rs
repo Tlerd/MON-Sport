@@ -6,8 +6,8 @@ use axum::http::StatusCode;
 use axum::routing::post;
 use axum::{Json, Router};
 use serde::Deserialize;
-use time::OffsetDateTime;
 use time::serde::rfc3339;
+use time::{OffsetDateTime, UtcOffset};
 
 use super::database::Clock;
 use crate::app::AppState;
@@ -20,7 +20,7 @@ pub struct TestClock {
 impl TestClock {
     pub fn set(&self, value: Option<OffsetDateTime>) {
         if let Ok(mut guard) = self.at.lock() {
-            *guard = value;
+            *guard = value.map(|dt| dt.to_offset(UtcOffset::UTC));
         }
     }
 }
@@ -36,7 +36,7 @@ impl Clock for TestClock {
 
 #[derive(Deserialize)]
 pub struct ClockBody {
-    #[serde(with = "rfc3339::option")]
+    #[serde(default, with = "rfc3339::option")]
     pub at: Option<OffsetDateTime>,
 }
 

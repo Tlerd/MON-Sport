@@ -7,39 +7,44 @@ lang: en
 
 Source: `main` a2e2346 (2026-12-08). This closes the first gap of section 10 of the [migration plan](2026-12-07-rust-migration-plan.md). Counts are `it(` lines per file.
 
-Every suite except `health` and `lobby-stream-cap` boots `AppModule` in process. Two in-process uses are common to almost all suites and are NOT blockers:
+Every suite except `health` (when `ORACLE_BASE_URL` is set) and two blocks of `serve-web` boots `AppModule` in process. Two in-process uses are common to almost all suites and are NOT blockers:
 
-- `overrideProvider(Clock)` + `clock.at = ...`: replace with a `clock` object in `apps/api/test/oracle-target.ts` whose setter also calls `POST /api/__test/clock` on Rust (`test-hooks` feature only).
-- `app.get(PrismaService)` as `db`: used only for seed and DB assertions. Replace with a stand-alone Prisma client on the same `DATABASE_URL` when `ORACLE_BASE_URL` is set.
-- `issueSession(id, clock.now())` cookies work over HTTP as long as Rust shares `SESSION_SECRET` and the byte-for-byte HMAC (step 6).
+- `overrideProvider(Clock)` + `clock.at = ...`: replace with `oracleClock` in `apps/api/test/oracle-target.ts`. Its `now()` reads the in-process value, and its awaited `set(at: Date | null)` updates it and calls `POST /api/__test/clock` on Rust (`test-hooks` feature only) when `ORACLE_BASE_URL` is set.
+- `app.get(PrismaService)` as `db`: used only for seed and DB assertions. Replace with `oracleDb()`, which returns a stand-alone `PrismaClient` on `DATABASE_URL` built like `PrismaService`.
+- `oracleHttp(app)` targets `ORACLE_BASE_URL` (treating empty string as unset) or `app.getHttpServer()`.
+- `issueSession(id, oracleClock.now())` cookies work over HTTP as long as Rust shares `SESSION_SECRET` and the byte-for-byte HMAC (step 6).
 
-## A. HTTP oracle as is (27 suites, 311 tests)
+## A. HTTP oracle as is (22 suites, 241 tests)
 
 Only Clock + Prisma fixtures. Switch through `oracle-target.ts`, no assertion rewrite.
+
+Suites marked with `*` call routes that belong to later steps (`auth/sessions-revoke` calls `/api/admin/*` of step 7; `notifications` calls `/api/bookings/*` of step 9 and `/api/matches/*` of step 10). Those suites run through the NestJS proxy (`RUST_ROUTES`) until those routes move to Rust.
 
 | Suite | Tests | Rust step |
 |---|---|---|
 | health/health | 1 | 3 |
-| venues/availability | 13 | 4 |
-| auth/register, consent, sessions-revoke | 9, 8, 6 | 6 |
+| auth/register, consent, sessions-revoke* | 9, 8, 6 | 6 |
 | venues/owner-venues, staff/staff, admin/accounts, admin/stats, admin/venues | 12, 8, 11, 16, 16 | 7 |
-| notifications, finance | 10, 10 | 8 |
+| notifications*, finance | 10, 10 | 8 |
 | bookings/bookings, cancel-bookings, phone-bookings, recurring-bookings, staff-access | 20, 22, 15, 7, 4 | 9 |
-| matches/matches, approve-reject, join-leave, join-requests, ratings, lobby-stream-cap | 17, 9, 10, 9, 7, 2 | 10 |
-| push/push | 19 | 12 |
-| oauth/oauth, idor | 20, 14 | 13 |
-| serve-web | 16 | 14 |
+| matches/matches, approve-reject, join-leave, join-requests, ratings | 17, 9, 10, 9, 7 | 10 |
+| idor | 14 | 13 |
 
-## B. HTTP oracle after a small test rewrite (6 suites, 111 tests)
+## B. HTTP oracle after a small test rewrite (11 suites, 181 tests)
 
 | Suite | Tests | In-process call | Rewrite | Step |
 |---|---|---|---|---|
+| venues/availability | 13 | constructs `AvailabilityController` directly (`AC-10`, 1 test) | keep 12 HTTP tests as is; keep or port the 1 controller query test to `cargo test` (1) | 4 |
 | auth/throttle | 11 | `app.get(Passwords)` to hash seed passwords | hash with `@node-rs/argon2` in the test | 6 |
 | access-tokens | 8 | `AccessTokensService.authenticate()` x9 | assert via a bearer call (e.g. `POST /api/mcp`) or the DB hash | 8 |
 | matches/lobby-stream | 1 | two `AppModule` instances | start two Rust processes on two ports | 10 |
+| matches/lobby-stream-cap | 2 | `app.listen(0)` + `http.get`, mutates `LOBBY_STREAM_MAX` and `LOBBY_STREAM_MAX_PER_IP` mid-test | point `http.get` at `ORACLE_BASE_URL`; start one Rust process per env config or port the mid-test cap test (~1) | 10 |
 | auth/google-auth | 55 | `GOOGLE_OIDC_CONFIGURATION`, `GOOGLE_CONFIG`, `OTP_SENDER` overrides; `otpService.issue` x15, `consume` in tx x1, `verifyCode` spy x1 | mock OIDC issuer (`GOOGLE_OIDC_ISSUER`), eSMS mock (`ESMS_BASE_URL`), issue OTP through the HTTP route; port the tx-race and spy tests to `cargo test` (~3) | 11 |
+| push/push | 19 | mutates `VAPID_*` env mid-test (3 tests in `AC-1`), `Logger.prototype` spy (`AC-4`) | pass `VAPID_*` to Rust env; restart Rust per env case or port the env-toggle and logger-redaction tests (~4) | 12 |
+| oauth/oauth | 20 | sets `PUBLIC_ORIGIN` and `OAUTH_CIMD_HOSTS` env, `vi.spyOn(globalThis, 'fetch')` for CIMD | pass env to Rust; replace `fetchSpy` with a local HTTP CIMD server (`OAUTH_CIMD_ALLOW_HTTP`), port `redirect: 'error'` / signal check (~1) | 13 |
 | oauth/oauth-token | 27 | `AccessTokensService.create` x1, `vi.spyOn(BookingsService.request)` x1 | create the token through `POST /api/me/access-tokens`; port the spy test (1) | 13 |
 | mcp/mcp-http | 9 | `AccessTokensService.create`; spies on `BookingsService`, `VenuesService`, `MatchPlayersService` x5 | create tokens over HTTP; replace "not called" spies with DB-unchanged assertions or port (~4) | 13 |
+| serve-web | 16 | synthetic `TestModule` (`PingController` at `/api/ping`), temp `WEB_DIST` / `MOBILE_DIST`, second `AppModule` without `MOBILE_DIST` | start Rust with `WEB_DIST` and `MOBILE_DIST`; use `/api/health` instead of `/api/ping` and a second Rust process for `AC-19`, or port (~1) | 14 |
 
 ## C. Port to `cargo test` (3 suites, 45 tests)
 
@@ -51,10 +56,10 @@ Only Clock + Prisma fixtures. Switch through `oracle-target.ts`, no assertion re
 
 ## Effort impact
 
-About 53 tests need a Rust port (45 in C + about 8 in B) on top of the 513 oracle runs. Steps 11, 12, 13 carry most of it; steps 3 to 10 need no port.
+About 60 tests need a Rust port (45 in C + about 15 in B) on top of the 467 e2e HTTP oracle tests (513 total tests across 44 suites). Steps 11 to 14 carry most of it (plus 1 in step 4 and ~1 in step 10); steps 3, 6, 7, 8, and 9 need no port.
 
 ## Step 3 deliverables that follow from this
 
-1. `apps/api/test/oracle-target.ts`: `http()`, `clock`, `db` switch on `ORACLE_BASE_URL`.
+1. `apps/api/test/oracle-target.ts`: `ORACLE_BASE_URL`, `oracleHttp(app)`, `oracleClock` (`now()`, awaited `set(at)`), and `oracleDb()`.
 2. `apps/api-rs`: `POST /api/__test/clock` behind `#[cfg(feature = "test-hooks")]`; `Clock` trait in `modules/database`.
-3. Migrate `health.e2e.test.ts` to `oracle-target.ts` as the first user. Other suites move in their own step.
+3. Migrate `health.e2e.test.ts` to `oracle-target.ts` (skip `AppModule` boot when `ORACLE_BASE_URL` is set). Other suites move in their own step.

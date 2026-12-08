@@ -5,12 +5,13 @@ import { HealthResponse } from '@monsport/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
-import { oracleHttp } from '../../../test/oracle-target.js';
+import { ORACLE_BASE_URL, oracleHttp } from '../../../test/oracle-target.js';
 
 describe('GET /api/health', () => {
-  let app: INestApplication;
+  let app: INestApplication | undefined;
 
   beforeAll(async () => {
+    if (ORACLE_BASE_URL) return;
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = setupApp(moduleRef.createNestApplication());
     await app.init();
