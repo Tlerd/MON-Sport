@@ -1,6 +1,7 @@
 mod common;
 
-use axum::http::StatusCode;
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
 use common::{
     DB_LOCK, Harness, MISSING, Reply, TestResult, at, message, send_owned, session_cookie,
 };
@@ -9,6 +10,7 @@ use monsport_api::modules::admin::db_errors::is_hours_violation;
 use monsport_api::modules::database::Clock;
 use serde_json::{Value, json};
 use tokio::task::JoinSet;
+use tower::ServiceExt;
 use uuid::Uuid;
 
 struct World {
@@ -369,5 +371,60 @@ async fn ac_21_unknown_ids_fixed_sport_and_price_limit() -> TestResult {
     )
     .await?;
     refused(&res, StatusCode::BAD_REQUEST, "Dữ liệu không hợp lệ");
+    Ok(())
+}
+
+async fn raw_patch(w: &World, path: &str, headers: &[(&str, &str)]) -> TestResult<StatusCode> {
+    let cookie = session_cookie(w.admin, w.h.clock.now())?;
+    let mut builder = Request::builder()
+        .method("PATCH")
+        .uri(path)
+        .header("cookie", cookie);
+    for (name, value) in headers {
+        builder = builder.header(*name, *value);
+    }
+    let response =
+        w.h.app
+            .clone()
+            .oneshot(builder.body(Body::empty())?)
+            .await?;
+    Ok(response.status())
+}
+
+#[tokio::test]
+async fn ac_21_a_patch_without_a_json_body_is_refused() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let w = world().await?;
+    for path in [
+        format!("/api/admin/venues/{}", w.venue_a),
+        format!("/api/admin/courts/{}", w.court_1),
+    ] {
+        let res = admin(&w, "PATCH", &path, Value::Null).await?;
+        refused(&res, StatusCode::BAD_REQUEST, "Dữ liệu không hợp lệ");
+        let text = [("content-type", "text/plain"), ("content-length", "0")];
+        assert_eq!(raw_patch(&w, &path, &text).await?, StatusCode::BAD_REQUEST);
+        let bare = [("content-type", "application/json")];
+        assert_eq!(raw_patch(&w, &path, &bare).await?, StatusCode::BAD_REQUEST);
+        let framed = [
+            ("content-type", "application/json"),
+            ("content-length", "0"),
+        ];
+        assert_eq!(raw_patch(&w, &path, &framed).await?, StatusCode::OK);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_21_venue_and_court_names_count_code_points() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let w = world().await?;
+    let path = format!("/api/admin/venues/{}", w.venue_a);
+    let name = "\u{1F600}".repeat(100);
+    let res = admin(&w, "PATCH", &path, json!({ "name": name })).await?;
+    assert_eq!(res.status, StatusCode::OK);
+    let path = format!("/api/admin/courts/{}", w.court_1);
+    let name = "\u{1F600}".repeat(50);
+    let res = admin(&w, "PATCH", &path, json!({ "name": name })).await?;
+    assert_eq!(res.status, StatusCode::OK);
     Ok(())
 }

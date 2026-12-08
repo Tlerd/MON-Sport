@@ -2,7 +2,6 @@ use serde_json::{Map, Value};
 
 use super::account::{is_valid_phone, js_trim};
 use super::common_passwords::is_weak_password;
-use super::convert::js_len;
 use super::messages::{
     MSG_CONSENT, MSG_INVALID, MSG_NAME, MSG_PASSWORD_LENGTH, MSG_PASSWORD_MAX, MSG_PHONE,
     MSG_WEAK_PASSWORD,
@@ -24,7 +23,7 @@ fn name_field(obj: &Map<String, Value>) -> Result<String, &'static str> {
         return Err(MSG_NAME);
     };
     let name = js_trim(raw);
-    if !(1..=100).contains(&js_len(name)) {
+    if !(1..=100).contains(&name.chars().count()) {
         return Err(MSG_NAME);
     }
     Ok(name.to_owned())
@@ -44,7 +43,7 @@ fn password_field(obj: &Map<String, Value>) -> Result<String, &'static str> {
     let Some(password) = obj.get("password").and_then(Value::as_str) else {
         return Err(MSG_INVALID);
     };
-    let length = js_len(password);
+    let length = password.chars().count();
     if length < 8 {
         return Err(MSG_PASSWORD_LENGTH);
     }

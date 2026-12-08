@@ -375,3 +375,19 @@ async fn ac_3_a_new_staff_account_has_no_consent_record() -> TestResult {
     assert_eq!(count, 1);
     Ok(())
 }
+
+#[tokio::test]
+async fn ac_2_staff_text_lengths_count_code_points() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let w = world().await?;
+    let path = format!("/api/owner/venues/{}/staff", w.venue_binh);
+    let mut body = staff_body("A", "0988888881");
+    body["password"] = json!("\u{1F600}\u{1F601}\u{1F602}\u{1F603}");
+    let short = w.h.call("POST", &path, Some(w.binh), Some(body)).await?;
+    assert_eq!(short.status, StatusCode::BAD_REQUEST);
+    assert_eq!(message(&short), "Mật khẩu có ít nhất 8 ký tự");
+    let name = "\u{1F600}".repeat(100);
+    let long = create(&w, w.binh, w.venue_binh, &name, "0988888881").await?;
+    assert_eq!(long.status, StatusCode::CREATED);
+    Ok(())
+}

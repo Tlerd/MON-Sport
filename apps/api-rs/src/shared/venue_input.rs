@@ -4,7 +4,6 @@ use super::account::js_trim;
 use super::account_input::{as_object, phone_field};
 use super::availability::is_valid_nestjs_uuid;
 use super::booking::Sport;
-use super::convert::js_len;
 use super::messages::{MSG_GRID, MSG_HOURS, MSG_INVALID, MSG_PRICE, MSG_PRICE_MAX, MSG_RANGE};
 
 const SAFE_INT: f64 = 9_007_199_254_740_991.0;
@@ -91,7 +90,7 @@ fn text_field(
         return Err(MSG_INVALID);
     };
     let text = js_trim(raw);
-    if !(1..=max).contains(&js_len(text)) {
+    if !(1..=max).contains(&text.chars().count()) {
         return Err(MSG_INVALID);
     }
     Ok(Some(text.to_owned()))

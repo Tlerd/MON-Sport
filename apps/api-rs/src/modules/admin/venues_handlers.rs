@@ -6,7 +6,7 @@ use axum::routing::{get, patch, post};
 
 use crate::app::AppState;
 use crate::error::AppError;
-use crate::modules::auth::{AdminOnly, JsonBody, RoleGuard};
+use crate::modules::auth::{AdminOnly, JsonBody, RoleGuard, SentJsonBody};
 use crate::shared::admin_views::AdminVenueView;
 use crate::shared::booking::CourtView;
 use crate::shared::convert::path_uuid;
@@ -38,7 +38,7 @@ pub async fn update(
     RoleGuard(_, _): RoleGuard<AdminOnly>,
     State(state): State<AppState>,
     Path(raw_id): Path<String>,
-    JsonBody(body): JsonBody,
+    SentJsonBody(body): SentJsonBody,
 ) -> Result<Json<AdminVenueView>, AppError> {
     let id = path_uuid(&raw_id)?;
     let patch = validate_venue_update(&body).map_err(AppError::bad_request)?;
@@ -64,7 +64,7 @@ pub async fn update_court(
     RoleGuard(_, _): RoleGuard<AdminOnly>,
     State(state): State<AppState>,
     Path(raw_id): Path<String>,
-    JsonBody(body): JsonBody,
+    SentJsonBody(body): SentJsonBody,
 ) -> Result<Json<CourtView>, AppError> {
     let id = path_uuid(&raw_id)?;
     let patch = validate_court_update(&body).map_err(AppError::bad_request)?;

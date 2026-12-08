@@ -228,3 +228,19 @@ async fn ac_29_a_second_lock_keeps_the_first_time_and_an_unknown_account_is_404(
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn ac_8_owner_text_lengths_count_code_points() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let w = world().await?;
+    let mut body = giang("0912345681");
+    body["password"] = json!("\u{1F600}\u{1F601}\u{1F602}\u{1F603}");
+    let short = post(&w, "/api/admin/owners", Some(body)).await?;
+    assert_eq!(short.status, StatusCode::BAD_REQUEST);
+    assert_eq!(message(&short), "Mật khẩu có ít nhất 8 ký tự");
+    let mut body = giang("0912345681");
+    body["name"] = json!("\u{1F600}".repeat(100));
+    let long = post(&w, "/api/admin/owners", Some(body)).await?;
+    assert_eq!(long.status, StatusCode::CREATED);
+    Ok(())
+}

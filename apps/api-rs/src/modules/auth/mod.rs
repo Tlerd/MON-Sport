@@ -6,7 +6,7 @@ pub mod passwords;
 pub mod session;
 pub mod throttle;
 
-pub use extract::{ClientIp, JsonBody};
+pub use extract::{ClientIp, JsonBody, SentJsonBody};
 pub use guard::{
     AdminOnly, AuthUser, OwnerOnly, OwnerOrStaff, OwnerUserStaff, RoleGuard, RolePolicy,
     compute_session_user,

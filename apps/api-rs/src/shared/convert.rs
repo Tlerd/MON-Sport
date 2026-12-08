@@ -31,7 +31,3 @@ pub fn path_uuid(raw: &str) -> Result<Uuid, AppError> {
 pub fn db_uuid(raw: &str) -> Result<Uuid, AppError> {
     Uuid::parse_str(raw).map_err(|err| AppError::Db(sqlx::Error::Decode(Box::new(err))))
 }
-
-pub fn js_len(text: &str) -> usize {
-    text.encode_utf16().count()
-}
