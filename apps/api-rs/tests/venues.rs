@@ -8,6 +8,7 @@ use http_body_util::BodyExt;
 use monsport_api::app::{AppState, build_router};
 use monsport_api::modules::database::{Clock, health_pool, main_pool};
 use monsport_api::modules::venues::availability_service::BUSY_BOOKINGS_SQL;
+use monsport_api::shared::booking_time::to_unix_ms;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -112,9 +113,9 @@ async fn setup() -> Result<Fixtures, Box<dyn Error>> {
         (an_id, "An", "0901234567", "USER"),
     ] {
         sqlx::query(
-            r#"INSERT INTO "User" (id, name, phone, role) VALUES ($1, $2, $3, $4::"Role")"#,
+            r#"INSERT INTO "User" (id, name, phone, role) VALUES ($1::text::uuid, $2, $3, $4::"Role")"#,
         )
-        .bind(id)
+        .bind(id.to_string())
         .bind(name)
         .bind(phone)
         .bind(role)
@@ -125,10 +126,10 @@ async fn setup() -> Result<Fixtures, Box<dyn Error>> {
     let venue_a_id = Uuid::now_v7();
     let venue_b_id = Uuid::now_v7();
     sqlx::query(
-        r#"INSERT INTO "Venue" (id, "ownerId", name, address, phone, "opensAt", "closesAt") VALUES ($1, $2, $3, $4, $5, $6, $7)"#,
+        r#"INSERT INTO "Venue" (id, "ownerId", name, address, phone, "opensAt", "closesAt") VALUES ($1::text::uuid, $2::text::uuid, $3, $4, $5, $6, $7)"#,
     )
-    .bind(venue_a_id)
-    .bind(binh_id)
+    .bind(venue_a_id.to_string())
+    .bind(binh_id.to_string())
     .bind("Cầu lông A")
     .bind("A")
     .bind("0912345678")
@@ -138,10 +139,10 @@ async fn setup() -> Result<Fixtures, Box<dyn Error>> {
     .await?;
 
     sqlx::query(
-        r#"INSERT INTO "Venue" (id, "ownerId", name, address, phone, "opensAt", "closesAt") VALUES ($1, $2, $3, $4, $5, $6, $7)"#,
+        r#"INSERT INTO "Venue" (id, "ownerId", name, address, phone, "opensAt", "closesAt") VALUES ($1::text::uuid, $2::text::uuid, $3, $4, $5, $6, $7)"#,
     )
-    .bind(venue_b_id)
-    .bind(dung_id)
+    .bind(venue_b_id.to_string())
+    .bind(dung_id.to_string())
     .bind("Cầu lông B")
     .bind("B")
     .bind("0912345679")
@@ -159,10 +160,10 @@ async fn setup() -> Result<Fixtures, Box<dyn Error>> {
         (b1_id, venue_b_id, "Sân 1"),
     ] {
         sqlx::query(
-            r#"INSERT INTO "Court" (id, "venueId", name, sport, "priceNormal", "pricePeak") VALUES ($1, $2, $3, 'BADMINTON'::"Sport", 80000, 120000)"#,
+            r#"INSERT INTO "Court" (id, "venueId", name, sport, "priceNormal", "pricePeak") VALUES ($1::text::uuid, $2::text::uuid, $3, 'BADMINTON'::"Sport", 80000, 120000)"#,
         )
-        .bind(id)
-        .bind(venue_id)
+        .bind(id.to_string())
+        .bind(venue_id.to_string())
         .bind(name)
         .execute(&pool)
         .await?;
@@ -192,16 +193,21 @@ async fn insert_booking(
     confirm_deadline: Option<OffsetDateTime>,
 ) -> Result<Uuid, Box<dyn Error>> {
     let id = Uuid::now_v7();
+    let start_ms = i64::try_from(to_unix_ms(vn(day, from)?))?;
+    let end_ms = i64::try_from(to_unix_ms(vn(day, to)?))?;
+    let deadline_ms = confirm_deadline
+        .map(|dt| i64::try_from(to_unix_ms(dt)))
+        .transpose()?;
     sqlx::query(
-        r#"INSERT INTO "Booking" (id, "courtId", "startAt", "endAt", status, source, "createdById", "priceTotal", "confirmDeadline") VALUES ($1, $2, $3, $4, $5::"BookingStatus", 'APP'::"BookingSource", $6, 80000, $7)"#,
+        r#"INSERT INTO "Booking" (id, "courtId", "startAt", "endAt", status, source, "createdById", "priceTotal", "confirmDeadline") VALUES ($1::text::uuid, $2::text::uuid, to_timestamp($3::bigint::double precision / 1000)::timestamptz(3), to_timestamp($4::bigint::double precision / 1000)::timestamptz(3), $5::"BookingStatus", 'APP'::"BookingSource", $6::text::uuid, 80000, to_timestamp($7::bigint::double precision / 1000)::timestamptz(3))"#,
     )
-    .bind(id)
-    .bind(court_id)
-    .bind(vn(day, from)?)
-    .bind(vn(day, to)?)
+    .bind(id.to_string())
+    .bind(court_id.to_string())
+    .bind(start_ms)
+    .bind(end_ms)
     .bind(status)
-    .bind(f.an_id)
-    .bind(confirm_deadline)
+    .bind(f.an_id.to_string())
+    .bind(deadline_ms)
     .execute(&f.pool)
     .await?;
     Ok(id)
@@ -364,6 +370,21 @@ async fn ac_3_pending_holds_until_deadline_without_db_writes() -> Result<(), Box
         ])
     );
 
+    f.clock
+        .set(vn("20", "12:00")? + time::Duration::microseconds(500));
+    let (_, b_subms) = get_json(
+        &f.app,
+        &format!("/api/courts/{}/availability?date=2026-11-20", f.a1_id),
+    )
+    .await?;
+    assert_eq!(
+        b_subms["free"],
+        json!([
+            range_json("20", "12:30", "20:00")?,
+            range_json("20", "21:00", "23:00")?
+        ])
+    );
+
     f.clock.set(vn("20", "12:00")? + time::Duration::seconds(1));
     let (_, b3) = get_json(
         &f.app,
@@ -373,8 +394,8 @@ async fn ac_3_pending_holds_until_deadline_without_db_writes() -> Result<(), Box
     assert_eq!(b3["free"], json!([range_json("20", "12:30", "23:00")?]));
 
     let status_after: String =
-        sqlx::query_scalar(r#"SELECT status::text FROM "Booking" WHERE id = $1"#)
-            .bind(pending_id)
+        sqlx::query_scalar(r#"SELECT status::text FROM "Booking" WHERE id = $1::text::uuid"#)
+            .bind(pending_id.to_string())
             .fetch_one(&f.pool)
             .await?;
     assert_eq!(status_after, "PENDING");
@@ -538,13 +559,13 @@ async fn ac_10_availability_body_has_no_customer_data() -> Result<(), Box<dyn Er
     let _guard = DB_LOCK.lock().await;
     let f = setup().await?;
     sqlx::query(
-        r#"INSERT INTO "Booking" (id, "courtId", "startAt", "endAt", status, source, "createdById", "customerName", "customerPhone", "priceTotal") VALUES ($1, $2, $3, $4, 'CONFIRMED'::"BookingStatus", 'PHONE'::"BookingSource", $5, 'Chú Tư', '0987654321', 80000)"#,
+        r#"INSERT INTO "Booking" (id, "courtId", "startAt", "endAt", status, source, "createdById", "customerName", "customerPhone", "priceTotal") VALUES ($1::text::uuid, $2::text::uuid, to_timestamp($3::bigint::double precision / 1000)::timestamptz(3), to_timestamp($4::bigint::double precision / 1000)::timestamptz(3), 'CONFIRMED'::"BookingStatus", 'PHONE'::"BookingSource", $5::text::uuid, 'Chú Tư', '0987654321', 80000)"#,
     )
-    .bind(Uuid::now_v7())
-    .bind(f.a1_id)
-    .bind(vn("21", "19:00")?)
-    .bind(vn("21", "20:00")?)
-    .bind(f.binh_id)
+    .bind(Uuid::now_v7().to_string())
+    .bind(f.a1_id.to_string())
+    .bind(i64::try_from(to_unix_ms(vn("21", "19:00")?))?)
+    .bind(i64::try_from(to_unix_ms(vn("21", "20:00")?))?)
+    .bind(f.binh_id.to_string())
     .execute(&f.pool)
     .await?;
 
@@ -574,8 +595,11 @@ async fn ac_10_availability_body_has_no_customer_data() -> Result<(), Box<dyn Er
 fn ac_10a_availability_query_selects_only_start_at_and_end_at() {
     let upper = BUSY_BOOKINGS_SQL.to_ascii_uppercase();
     let select_idx = upper.find("SELECT ").unwrap_or(usize::MAX);
-    let from_idx = upper.find(" FROM ").unwrap_or(0);
+    let from_idx = upper.find(r#" FROM "BOOKING""#).unwrap_or(0);
     assert!(select_idx < from_idx);
     let projection = BUSY_BOOKINGS_SQL[select_idx + 7..from_idx].trim();
-    assert_eq!(projection, r#""startAt", "endAt""#);
+    assert_eq!(
+        projection,
+        r#"(EXTRACT(EPOCH FROM "startAt") * 1000)::bigint AS "startAt", (EXTRACT(EPOCH FROM "endAt") * 1000)::bigint AS "endAt""#
+    );
 }

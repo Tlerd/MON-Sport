@@ -8,7 +8,7 @@ use crate::shared::booking::{CourtView, Sport, VenueView};
 
 #[derive(sqlx::FromRow)]
 struct VenueRow {
-    id: Uuid,
+    id: String,
     name: String,
     address: String,
     phone: String,
@@ -20,9 +20,9 @@ struct VenueRow {
 
 #[derive(sqlx::FromRow)]
 struct CourtRow {
-    id: Uuid,
+    id: String,
     #[sqlx(rename = "venueId")]
-    venue_id: Uuid,
+    venue_id: String,
     name: String,
     sport: Sport,
     #[sqlx(rename = "priceNormal")]
@@ -31,9 +31,13 @@ struct CourtRow {
     price_peak: i32,
 }
 
+fn parse_uuid(raw: &str) -> Result<Uuid, AppError> {
+    Uuid::parse_str(raw).map_err(|err| AppError::Db(sqlx::Error::Decode(Box::new(err))))
+}
+
 pub async fn list_venues(pool: &PgPool) -> Result<Vec<VenueView>, AppError> {
     let venue_rows: Vec<VenueRow> = sqlx::query_as(
-        r#"SELECT id, name, address, phone, "opensAt", "closesAt" FROM "Venue" ORDER BY name ASC"#,
+        r#"SELECT id::text, name, address, phone, "opensAt", "closesAt" FROM "Venue" ORDER BY name ASC"#,
     )
     .fetch_all(pool)
     .await?;
@@ -42,9 +46,9 @@ pub async fn list_venues(pool: &PgPool) -> Result<Vec<VenueView>, AppError> {
         return Ok(Vec::new());
     }
 
-    let venue_ids: Vec<Uuid> = venue_rows.iter().map(|v| v.id).collect();
+    let venue_ids: Vec<String> = venue_rows.iter().map(|v| v.id.clone()).collect();
     let court_rows: Vec<CourtRow> = sqlx::query_as(
-        r#"SELECT id, "venueId", name, sport, "priceNormal", "pricePeak" FROM "Court" WHERE "venueId" = ANY($1) ORDER BY name ASC"#,
+        r#"SELECT id::text, "venueId"::text, name, sport, "priceNormal", "pricePeak" FROM "Court" WHERE "venueId" = ANY($1::text[]::uuid[]) ORDER BY name ASC"#,
     )
     .bind(&venue_ids)
     .fetch_all(pool)
@@ -53,10 +57,11 @@ pub async fn list_venues(pool: &PgPool) -> Result<Vec<VenueView>, AppError> {
     let mut venues: Vec<VenueView> = Vec::with_capacity(venue_rows.len());
     let mut index_by_id: HashMap<Uuid, usize> = HashMap::with_capacity(venue_rows.len());
     for row in venue_rows {
+        let id = parse_uuid(&row.id)?;
         let idx = venues.len();
-        index_by_id.insert(row.id, idx);
+        index_by_id.insert(id, idx);
         venues.push(VenueView {
-            id: row.id,
+            id,
             name: row.name,
             address: row.address,
             phone: row.phone,
@@ -67,9 +72,10 @@ pub async fn list_venues(pool: &PgPool) -> Result<Vec<VenueView>, AppError> {
     }
 
     for court in court_rows {
-        if let Some(&idx) = index_by_id.get(&court.venue_id) {
+        let venue_id = parse_uuid(&court.venue_id)?;
+        if let Some(&idx) = index_by_id.get(&venue_id) {
             venues[idx].courts.push(CourtView {
-                id: court.id,
+                id: parse_uuid(&court.id)?,
                 name: court.name,
                 sport: court.sport,
                 price_normal: court.price_normal,
