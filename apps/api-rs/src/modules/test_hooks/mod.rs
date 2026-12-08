@@ -1,0 +1,53 @@
+use std::sync::Arc;
+use std::sync::Mutex;
+
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::routing::post;
+use axum::{Json, Router};
+use serde::Deserialize;
+use time::serde::rfc3339;
+use time::{OffsetDateTime, UtcOffset};
+
+use super::database::Clock;
+use crate::app::AppState;
+
+#[derive(Default)]
+pub struct TestClock {
+    at: Mutex<Option<OffsetDateTime>>,
+}
+
+impl TestClock {
+    pub fn set(&self, value: Option<OffsetDateTime>) {
+        if let Ok(mut guard) = self.at.lock() {
+            *guard = value.map(|dt| dt.to_offset(UtcOffset::UTC));
+        }
+    }
+}
+
+impl Clock for TestClock {
+    fn now(&self) -> OffsetDateTime {
+        match self.at.lock() {
+            Ok(guard) => guard.unwrap_or_else(OffsetDateTime::now_utc),
+            Err(_) => OffsetDateTime::now_utc(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct ClockBody {
+    #[serde(default, with = "rfc3339::option")]
+    pub at: Option<OffsetDateTime>,
+}
+
+pub async fn set_clock(
+    State(clock): State<Arc<TestClock>>,
+    Json(body): Json<ClockBody>,
+) -> StatusCode {
+    clock.set(body.at);
+    StatusCode::NO_CONTENT
+}
+
+pub fn router(clock: Arc<TestClock>) -> Router<AppState> {
+    Router::new().route("/api/__test/clock", post(set_clock).with_state(clock))
+}
