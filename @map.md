@@ -24,7 +24,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - clock.rs: Clock, SystemClock
 - deadlock.rs: is_deadlock, is_exclusion_violation, is_unique_violation, is_app_unique_violation, retry_on_deadlock, conflict_on_deadlock
 - mod.rs
-- pool.rs: HEALTH_TIMEOUT, main_pool, health_pool
+- pool.rs: HEALTH_TIMEOUT, IDLE_PING_THRESHOLD, should_ping_idle, main_pool, health_pool
 
 ## apps/api-rs/src/modules/health/
 - mod.rs: get
@@ -36,7 +36,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - mod.rs: TestClock, ClockBody, set_clock, router
 
 ## apps/api-rs/src/modules/venues/
-- availability_service.rs: BUSY_BOOKINGS_SQL, get_availability
+- availability_service.rs: AVAILABILITY_SQL, get_availability
 - handlers.rs: list_venues, get_availability
 - mod.rs: availability_service, handlers, venues_service
 - venues_service.rs: list_venues

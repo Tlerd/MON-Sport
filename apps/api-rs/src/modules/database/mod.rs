@@ -10,4 +10,4 @@ pub use deadlock::{
     conflict_on_deadlock, is_app_unique_violation, is_deadlock, is_exclusion_violation,
     is_unique_violation, retry_on_deadlock,
 };
-pub use pool::{HEALTH_TIMEOUT, health_pool, main_pool};
+pub use pool::{HEALTH_TIMEOUT, IDLE_PING_THRESHOLD, health_pool, main_pool, should_ping_idle};

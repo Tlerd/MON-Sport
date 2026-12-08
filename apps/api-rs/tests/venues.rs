@@ -7,7 +7,7 @@ use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use monsport_api::app::{AppState, build_router};
 use monsport_api::modules::database::{Clock, health_pool, main_pool};
-use monsport_api::modules::venues::availability_service::BUSY_BOOKINGS_SQL;
+use monsport_api::modules::venues::availability_service::{AVAILABILITY_SQL, get_availability};
 use monsport_api::shared::booking_time::to_unix_ms;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -179,18 +179,17 @@ async fn setup() -> Result<Fixtures, Box<dyn Error>> {
     })
 }
 
-async fn insert_booking(
+async fn insert_booking_range(
     f: &Fixtures,
     court_id: Uuid,
-    day: &str,
-    from: &str,
-    to: &str,
+    start_at: OffsetDateTime,
+    end_at: OffsetDateTime,
     status: &str,
     confirm_deadline: Option<OffsetDateTime>,
 ) -> Result<Uuid, Box<dyn Error>> {
     let id = Uuid::now_v7();
-    let start_ms = i64::try_from(to_unix_ms(vn(day, from)?))?;
-    let end_ms = i64::try_from(to_unix_ms(vn(day, to)?))?;
+    let start_ms = i64::try_from(to_unix_ms(start_at))?;
+    let end_ms = i64::try_from(to_unix_ms(end_at))?;
     let deadline_ms = confirm_deadline
         .map(|dt| i64::try_from(to_unix_ms(dt)))
         .transpose()?;
@@ -207,6 +206,26 @@ async fn insert_booking(
     .execute(&f.pool)
     .await?;
     Ok(id)
+}
+
+async fn insert_booking(
+    f: &Fixtures,
+    court_id: Uuid,
+    day: &str,
+    from: &str,
+    to: &str,
+    status: &str,
+    confirm_deadline: Option<OffsetDateTime>,
+) -> Result<Uuid, Box<dyn Error>> {
+    insert_booking_range(
+        f,
+        court_id,
+        vn(day, from)?,
+        vn(day, to)?,
+        status,
+        confirm_deadline,
+    )
+    .await
 }
 
 async fn get_json(app: &Router, path: &str) -> Result<(StatusCode, Value), Box<dyn Error>> {
@@ -589,13 +608,118 @@ async fn ac_10_availability_body_has_no_customer_data() -> Result<(), Box<dyn Er
 
 #[test]
 fn ac_10a_availability_query_selects_only_start_at_and_end_at() {
-    let upper = BUSY_BOOKINGS_SQL.to_ascii_uppercase();
-    let select_idx = upper.find("SELECT ").unwrap_or(usize::MAX);
-    let from_idx = upper.find(r#" FROM "BOOKING""#).unwrap_or(0);
-    assert!(select_idx < from_idx);
-    let projection = BUSY_BOOKINGS_SQL[select_idx + 7..from_idx].trim();
+    let upper = AVAILABILITY_SQL.to_ascii_uppercase();
+    let outer_select = upper.find("SELECT ").unwrap_or(usize::MAX);
+    let outer_from = upper.find(r#" FROM "COURT""#).unwrap_or(0);
+    assert!(outer_select < outer_from);
+    let outer_projection = AVAILABILITY_SQL[outer_select + 7..outer_from].trim();
     assert_eq!(
-        projection,
-        r#"(EXTRACT(EPOCH FROM "startAt") * 1000)::bigint AS "startAt", (EXTRACT(EPOCH FROM "endAt") * 1000)::bigint AS "endAt""#
+        outer_projection,
+        r#"c.id::text, v."opensAt", v."closesAt", b."startAt", b."endAt""#
     );
+
+    let booking_from = upper.find(r#" FROM "BOOKING""#).unwrap_or(0);
+    let booking_select = upper[..booking_from].rfind("SELECT ").unwrap_or(usize::MAX);
+    assert!(booking_select < booking_from);
+    let booking_projection = AVAILABILITY_SQL[booking_select + 7..booking_from].trim();
+    assert_eq!(
+        booking_projection,
+        r#"(EXTRACT(EPOCH FROM bk."startAt") * 1000)::bigint AS "startAt", (EXTRACT(EPOCH FROM bk."endAt") * 1000)::bigint AS "endAt""#
+    );
+}
+
+#[tokio::test]
+async fn boundary_bookings_ending_at_open_or_starting_at_close_do_not_cut_day()
+-> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup().await?;
+    insert_booking(&f, f.a1_id, "21", "05:00", "06:00", "CONFIRMED", None).await?;
+    insert_booking_range(
+        &f,
+        f.a1_id,
+        vn("21", "23:00")?,
+        vn("22", "00:00")?,
+        "CONFIRMED",
+        None,
+    )
+    .await?;
+
+    let (status, body) = get_json(
+        &f.app,
+        &format!("/api/courts/{}/availability?date=2026-11-21", f.a1_id),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["free"], json!([range_json("21", "06:00", "23:00")?]));
+
+    insert_booking_range(
+        &f,
+        f.a1_id,
+        vn("22", "06:00")?,
+        vn("23", "07:00")?,
+        "CONFIRMED",
+        None,
+    )
+    .await?;
+    let (s2, b2) = get_json(
+        &f.app,
+        &format!("/api/courts/{}/availability?date=2026-11-23", f.a1_id),
+    )
+    .await?;
+    assert_eq!(s2, StatusCode::OK);
+    assert_eq!(b2["free"], json!([range_json("23", "07:00", "23:00")?]));
+    Ok(())
+}
+
+#[tokio::test]
+async fn expired_pending_booking_does_not_hold_time_while_deadline_at_now_does()
+-> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup().await?;
+    let now = f.clock.now();
+    insert_booking(
+        &f,
+        f.a1_id,
+        "21",
+        "14:00",
+        "15:00",
+        "PENDING",
+        Some(now - time::Duration::milliseconds(1)),
+    )
+    .await?;
+    insert_booking(&f, f.a1_id, "21", "16:00", "17:00", "PENDING", Some(now)).await?;
+
+    let (status, body) = get_json(
+        &f.app,
+        &format!("/api/courts/{}/availability?date=2026-11-21", f.a1_id),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body["free"],
+        json!([
+            range_json("21", "06:00", "16:00")?,
+            range_json("21", "17:00", "23:00")?
+        ])
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn availability_error_precedence_checks_court_before_date() -> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup().await?;
+    let missing_id = Uuid::parse_str(MISSING)?;
+    let missing_err = get_availability(&f.pool, f.clock.as_ref(), missing_id, "not-a-date")
+        .await
+        .err()
+        .ok_or("expected 404")?;
+    assert_eq!(missing_err.status(), StatusCode::NOT_FOUND);
+
+    let bad_date_err = get_availability(&f.pool, f.clock.as_ref(), f.a1_id, "not-a-date")
+        .await
+        .err()
+        .ok_or("expected 400")?;
+    assert_eq!(bad_date_err.status(), StatusCode::BAD_REQUEST);
+    Ok(())
 }

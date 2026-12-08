@@ -1,10 +1,13 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use monsport_api::app::{AppState, build_router};
-use monsport_api::modules::database::{SystemClock, health_pool, main_pool};
+use monsport_api::modules::database::{
+    IDLE_PING_THRESHOLD, SystemClock, health_pool, main_pool, should_ping_idle,
+};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -62,4 +65,30 @@ async fn ac_3_pools_force_utc_time_zone() {
         .await
         .expect("show");
     assert_eq!(zone, "UTC");
+}
+
+#[test]
+fn main_pool_idle_ping_threshold_is_30s_and_only_pings_above_threshold() {
+    assert_eq!(IDLE_PING_THRESHOLD, Duration::from_secs(30));
+    assert!(!should_ping_idle(Duration::ZERO));
+    assert!(!should_ping_idle(Duration::from_secs(29)));
+    assert!(!should_ping_idle(Duration::from_secs(30)));
+    assert!(should_ping_idle(
+        Duration::from_secs(30) + Duration::from_nanos(1)
+    ));
+    assert!(should_ping_idle(Duration::from_secs(31)));
+}
+
+#[tokio::test]
+async fn main_pool_reuses_recently_idle_connection_with_before_acquire_hook() {
+    let pool = main_pool(&local_url(), 1).expect("pool");
+    let first: i32 = sqlx::query_scalar("SELECT 1")
+        .fetch_one(&pool)
+        .await
+        .expect("first query");
+    let second: i32 = sqlx::query_scalar("SELECT 1")
+        .fetch_one(&pool)
+        .await
+        .expect("second query");
+    assert_eq!((first, second), (1, 1));
 }
