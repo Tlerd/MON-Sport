@@ -21,6 +21,25 @@ impl AppError {
         Self::message(StatusCode::CONFLICT, message)
     }
 
+    pub fn nestjs(status: StatusCode, error: &str, message: &str) -> Self {
+        Self::Http {
+            status,
+            body: json!({
+                "message": message,
+                "error": error,
+                "statusCode": status.as_u16(),
+            }),
+        }
+    }
+
+    pub fn bad_request(message: &str) -> Self {
+        Self::nestjs(StatusCode::BAD_REQUEST, "Bad Request", message)
+    }
+
+    pub fn not_found(message: &str) -> Self {
+        Self::nestjs(StatusCode::NOT_FOUND, "Not Found", message)
+    }
+
     pub fn status(&self) -> StatusCode {
         match self {
             Self::Http { status, .. } => *status,

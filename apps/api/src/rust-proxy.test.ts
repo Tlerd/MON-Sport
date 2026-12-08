@@ -202,6 +202,10 @@ describe('rustHealthGuard', () => {
       const res = await request(await mount(url)).get('/api/health');
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ status: 'ok', db: 'up' });
+
+      const trailing = await request(await mount(url)).get('/api/health/');
+      expect(trailing.status).toBe(200);
+      expect(trailing.body).toEqual({ status: 'ok', db: 'up' });
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
@@ -278,6 +282,12 @@ describe('health with guard and proxy on /api/health', () => {
       expect(res.status).toBe(503);
       expect(res.body).toEqual({ status: 'error', db: 'down' });
       expect(probes).toBe(1);
+      expect(proxied).toBe(0);
+
+      const trailing = await request(app.getHttpServer()).get('/api/health/');
+      expect(trailing.status).toBe(503);
+      expect(trailing.body).toEqual({ status: 'error', db: 'down' });
+      expect(probes).toBe(2);
       expect(proxied).toBe(0);
     } finally {
       await app.close();

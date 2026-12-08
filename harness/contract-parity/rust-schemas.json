@@ -1,0 +1,141 @@
+{
+  "Availability": {
+    "properties": {
+      "closesAt": {
+        "format": "int32",
+        "maximum": 1440,
+        "minimum": 30,
+        "type": "integer"
+      },
+      "courtId": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "date": {
+        "format": "date",
+        "type": "string"
+      },
+      "free": {
+        "items": {
+          "$ref": "#/components/schemas/FreeRange"
+        },
+        "type": "array"
+      },
+      "opensAt": {
+        "format": "int32",
+        "maximum": 1410,
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "courtId",
+      "date",
+      "opensAt",
+      "closesAt",
+      "free"
+    ],
+    "type": "object"
+  },
+  "CourtView": {
+    "properties": {
+      "id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "priceNormal": {
+        "exclusiveMinimum": 0,
+        "format": "int32",
+        "type": "integer"
+      },
+      "pricePeak": {
+        "exclusiveMinimum": 0,
+        "format": "int32",
+        "type": "integer"
+      },
+      "sport": {
+        "$ref": "#/components/schemas/Sport"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "sport",
+      "priceNormal",
+      "pricePeak"
+    ],
+    "type": "object"
+  },
+  "FreeRange": {
+    "properties": {
+      "endAt": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "startAt": {
+        "format": "date-time",
+        "type": "string"
+      }
+    },
+    "required": [
+      "startAt",
+      "endAt"
+    ],
+    "type": "object"
+  },
+  "Sport": {
+    "enum": [
+      "FOOTBALL",
+      "BADMINTON"
+    ],
+    "type": "string"
+  },
+  "VenueView": {
+    "properties": {
+      "address": {
+        "type": "string"
+      },
+      "closesAt": {
+        "format": "int32",
+        "maximum": 1440,
+        "minimum": 30,
+        "type": "integer"
+      },
+      "courts": {
+        "items": {
+          "$ref": "#/components/schemas/CourtView"
+        },
+        "type": "array"
+      },
+      "id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "opensAt": {
+        "format": "int32",
+        "maximum": 1410,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "phone": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "address",
+      "phone",
+      "opensAt",
+      "closesAt",
+      "courts"
+    ],
+    "type": "object"
+  }
+}

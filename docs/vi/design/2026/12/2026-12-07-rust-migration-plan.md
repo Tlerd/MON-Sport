@@ -2,7 +2,7 @@
 style: ste80
 lang: vi
 ---
-<!-- vi: translated from docs/en/design/2026/12/2026-12-07-rust-migration-plan.md sha256:cedbc50abb57. Edit the English file, then run pnpm docs:vi. -->
+<!-- vi: translated from docs/en/design/2026/12/2026-12-07-rust-migration-plan.md sha256:4f5d6a72b398. Edit the English file, then run pnpm docs:vi. -->
 
 # Kế hoạch chuyển đổi: Đưa Backend MONSPORT từ NestJS sang Rust
 
@@ -56,7 +56,7 @@ Mã nguồn hiện tại sử dụng SQL đặc thù của PostgreSQL ở hầu 
 | Thành phần | Crate / lựa chọn mục tiêu | Lý do |
 |---|---|---|
 | Framework web | `axum` 0.8 + `tokio` + `tower-http` | Khớp gọn gàng với định tuyến của Express/NestJS. Hỗ trợ SSE gốc, middleware Tower cho các header bảo mật, phục vụ SPA tĩnh (`ServeDir`) và các extractor có kiểu cho `SessionUser` và `Role`. |
-| Truy cập cơ sở dữ liệu | `sqlx` 0.8 (`postgres`, `runtime-tokio`, `tls-rustls`, `uuid`, `chrono`, `macros`) | Kiểm tra SQL tại thời điểm biên dịch với bộ nhớ đệm ngoại tuyến `.sqlx/` (`SQLX_OFFLINE=true`). Xử lý các truy vấn khóa thô, `PgListener` cho `LISTEN`/`NOTIFY` và `after_connect` (`SET TimeZone = 'UTC'`). |
+| Truy cập cơ sở dữ liệu | `sqlx` 0.8 (`postgres`, `runtime-tokio`, `tls-rustls`, `uuid`, `time`, `macros`) | Kiểm tra SQL tại thời điểm biên dịch với bộ nhớ đệm ngoại tuyến `.sqlx/` (`SQLX_OFFLINE=true`). Xử lý các truy vấn khóa thô, `PgListener` cho `LISTEN`/`NOTIFY` và `after_connect` (`SET TimeZone = 'UTC'`). |
 | Pool kết nối | 2 `PgPool` + 2 `PgListener` | Khớp với ngân sách 10 kết nối mỗi instance của ADR 0005 (`db-f1-micro` cho phép 25 kết nối trên 2 instance). Pool chính `max=6`, pool health `max=2`, listener `lobby` `1`, listener `push` `1`. |
 | Sinh UUID | `uuid` (`v7`, `serde`) | Prisma sinh UUIDv7 trong mã (`@default(uuid(7))`), nên các migration SQL không có `DEFAULT` trên khóa chính. Rust sinh `Uuid::now_v7()` trên mỗi lần chèn. |
 | Quyền sở hữu migration | Prisma trong giai đoạn strangler, sau đó `sqlx::migrate!` | Prisma tiếp tục sở hữu `apps/api/prisma/migrations/` và `_prisma_migrations` trong thời gian cùng tồn tại. Tại thời điểm chuyển giao (Bước 15), Rust tiếp quản bằng `sqlx::migrate!`, một bước baseline lũy đẳng và một khóa tư vấn Postgres khi khởi động. |

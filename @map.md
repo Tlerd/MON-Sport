@@ -7,7 +7,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - app.rs: AppState, api_router, build_router
 - config.rs: DEFAULT_PORT, DEFAULT_POOL_MAX, DEFAULT_HEALTH_POOL_MAX, Config, ConfigError
 - error.rs: AppError
-- lib.rs: app, config, error, modules
+- lib.rs: app, config, error, modules, shared
 - main.rs
 
 ## apps/api-rs/src/modules/database/
@@ -20,10 +20,24 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - mod.rs: get
 
 ## apps/api-rs/src/modules/
-- mod.rs: database, health, test_hooks
+- mod.rs: database, health, test_hooks, venues
 
 ## apps/api-rs/src/modules/test_hooks/
 - mod.rs: TestClock, ClockBody, set_clock, router
+
+## apps/api-rs/src/modules/venues/
+- availability_service.rs: BUSY_BOOKINGS_SQL, get_availability
+- handlers.rs: list_venues, get_availability
+- mod.rs: availability_service, handlers, venues_service
+- venues_service.rs: list_venues
+
+## apps/api-rs/src/shared/
+- availability.rs: BusyRange, FreeRange, Availability, is_valid_nestjs_uuid, parse_availability_query, free_ranges
+- booking.rs: Sport, BookingStatus, CourtView, VenueView
+- booking_time.rs: MINUTE_MS, SLOT_MS, HOUR_MS, DAY_MS, VN_OFFSET_MS, USER_CANCEL_WINDOW_MS, …
+- messages.rs: MSG_INVALID, MSG_COURT_NOT_FOUND
+- mod.rs: availability, booking, booking_time, messages, openapi
+- openapi.rs: ApiDoc
 
 ## apps/api/
 - prisma.config.ts
