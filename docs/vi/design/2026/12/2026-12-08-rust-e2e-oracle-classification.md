@@ -2,7 +2,7 @@
 style: ste80
 lang: vi
 ---
-<!-- vi: translated from docs/en/design/2026/12/2026-12-08-rust-e2e-oracle-classification.md sha256:f72a31fef3e2. Edit the English file, then run pnpm docs:vi. -->
+<!-- vi: translated from docs/en/design/2026/12/2026-12-08-rust-e2e-oracle-classification.md sha256:8274521799b7. Edit the English file, then run pnpm docs:vi. -->
 
 # Bước 3 chuyển Rust: Phân loại bộ e2e làm chuẩn so sánh
 
@@ -19,14 +19,14 @@ Mọi bộ test, trừ `health` (khi đặt `ORACLE_BASE_URL`) và hai khối c�
 
 Chỉ dùng Clock và dữ liệu Prisma. Chuyển qua `oracle-target.ts`, không sửa assertion.
 
-Các bộ đánh dấu `*` gọi route thuộc các bước sau (`auth/sessions-revoke` gọi `/api/admin/*` của bước 7; `notifications` gọi `/api/bookings/*` của bước 9 và `/api/matches/*` của bước 10; `venues/owner-venues` gọi `/api/bookings` của bước 9 và `/api/venues` của bước 4; `admin/stats` gọi `/api/matches/*` của bước 10). Những bộ này chạy qua proxy NestJS (`RUST_ROUTES`) cho đến khi các route đó chuyển sang Rust.
+Các bộ đánh dấu `*` gọi route thuộc các bước sau (`auth/sessions-revoke` gọi `/api/admin/*` của bước 7; `notifications` gọi `/api/bookings/*` của bước 9 và `/api/matches/*` của bước 10; `venues/owner-venues` gọi `/api/bookings` của bước 9; `finance` gọi `PATCH /api/owner/bookings/:id/paid` của bước 9; `admin/stats` gọi `/api/matches/*` của bước 10). Những bộ này chạy qua proxy NestJS (`RUST_ROUTES`) cho đến khi các route đó chuyển sang Rust.
 
 | Bộ test | Số test | Bước Rust |
 |---|---|---|
 | health/health | 1 | 3 |
 | auth/register, consent, sessions-revoke* | 9, 8, 6 | 6 |
 | venues/owner-venues*, staff/staff, admin/accounts, admin/stats*, admin/venues | 12, 8, 11, 16, 16 | 7 |
-| notifications*, finance | 10, 10 | 8 |
+| notifications*, finance* | 10, 10 | 8 |
 | bookings/bookings, phone-bookings, recurring-bookings, staff-access | 20, 15, 7, 4 | 9 |
 | matches/approve-reject, join-requests, ratings | 9, 9, 7 | 10 |
 | idor | 14 | 13 |

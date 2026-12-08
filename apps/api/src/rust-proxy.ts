@@ -35,7 +35,7 @@ export function matchesRoute(routes: readonly string[], path: string): boolean {
 export type RustProxyOptions = { skipHealth?: boolean };
 
 function isHealthRead(req: Request): boolean {
-  return (req.method === 'GET' || req.method === 'HEAD') && req.path === '/api/health';
+  return (req.method === 'GET' || req.method === 'HEAD') && (req.path === '/api/health' || req.path === '/api/health/');
 }
 
 export function rustProxy(routes: readonly string[], target = DEFAULT_TARGET, options: RustProxyOptions = {}): RequestHandler {

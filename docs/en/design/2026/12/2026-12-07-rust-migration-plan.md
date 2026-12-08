@@ -55,7 +55,7 @@ The codebase uses PostgreSQL-specific SQL in almost every heavy module (`FOR UPD
 | Concern | Target crate / choice | Reason |
 |---|---|---|
 | Web framework | `axum` 0.8 + `tokio` + `tower-http` | Matches Express/NestJS routing cleanly. Supports native SSE, Tower middleware for security headers, static SPA serving (`ServeDir`), and typed extractors for `SessionUser` and `Role`. |
-| Database access | `sqlx` 0.8 (`postgres`, `runtime-tokio`, `tls-rustls`, `uuid`, `chrono`, `macros`) | Checks SQL at compile time with offline `.sqlx/` cache (`SQLX_OFFLINE=true`). Handles raw locking queries, `PgListener` for `LISTEN`/`NOTIFY`, and `after_connect` (`SET TimeZone = 'UTC'`). |
+| Database access | `sqlx` 0.8 (`postgres`, `runtime-tokio`, `tls-rustls`, `uuid`, `time`, `macros`) | Checks SQL at compile time with offline `.sqlx/` cache (`SQLX_OFFLINE=true`). Handles raw locking queries, `PgListener` for `LISTEN`/`NOTIFY`, and `after_connect` (`SET TimeZone = 'UTC'`). |
 | Connection pools | 2 `PgPool` + 2 `PgListener` | Matches the 10-connection per-instance budget of ADR 0005 (`db-f1-micro` allows 25 connections across 2 instances). Main pool `max=6`, health pool `max=2`, `lobby` listener `1`, `push` listener `1`. |
 | UUID generation | `uuid` (`v7`, `serde`) | Prisma generates UUIDv7 in code (`@default(uuid(7))`), so the SQL migrations have no `DEFAULT` on primary keys. Rust generates `Uuid::now_v7()` on every insert. |
 | Migrations ownership | Prisma during strangler, then `sqlx::migrate!` | Prisma keeps owning `apps/api/prisma/migrations/` and `_prisma_migrations` during coexistence. At cutover (Step 15), Rust takes over with `sqlx::migrate!`, an idempotent baseline step, and a Postgres advisory lock on startup. |

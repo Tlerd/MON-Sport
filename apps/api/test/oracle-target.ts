@@ -31,9 +31,11 @@ export function oracleHttp(app?: INestApplication) {
   };
 }
 
+let sharedDb: PrismaClient | undefined;
+
 export function oracleDb(): PrismaClient {
-  return new PrismaClient({
+  return (sharedDb ??= new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL, options: '-c TimeZone=UTC', max: POOL_MAX }),
     transactionOptions: { maxWait: 10_000, timeout: 10_000 },
-  });
+  }));
 }

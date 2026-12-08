@@ -5,7 +5,7 @@ use axum::routing::get;
 use sqlx::PgPool;
 
 use crate::modules::database::Clock;
-use crate::modules::health;
+use crate::modules::{health, venues};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -15,7 +15,13 @@ pub struct AppState {
 }
 
 pub fn api_router() -> Router<AppState> {
-    Router::new().route("/api/health", get(health::get))
+    Router::new()
+        .route("/api/health", get(health::get))
+        .route("/api/venues", get(venues::list_venues))
+        .route(
+            "/api/courts/{id}/availability",
+            get(venues::get_availability),
+        )
 }
 
 pub fn build_router(state: AppState) -> Router {

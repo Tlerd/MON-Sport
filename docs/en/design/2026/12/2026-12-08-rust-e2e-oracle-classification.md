@@ -18,14 +18,14 @@ Every suite except `health` (when `ORACLE_BASE_URL` is set) and two blocks of `s
 
 Only Clock + Prisma fixtures. Switch through `oracle-target.ts`, no assertion rewrite.
 
-Suites marked with `*` call routes that belong to later steps (`auth/sessions-revoke` calls `/api/admin/*` of step 7; `notifications` calls `/api/bookings/*` of step 9 and `/api/matches/*` of step 10; `venues/owner-venues` calls `/api/bookings` of step 9 and `/api/venues` of step 4; `admin/stats` calls `/api/matches/*` of step 10). Those suites run through the NestJS proxy (`RUST_ROUTES`) until those routes move to Rust.
+Suites marked with `*` call routes that belong to later steps (`auth/sessions-revoke` calls `/api/admin/*` of step 7; `notifications` calls `/api/bookings/*` of step 9 and `/api/matches/*` of step 10; `venues/owner-venues` calls `/api/bookings` of step 9; `finance` calls `PATCH /api/owner/bookings/:id/paid` of step 9; `admin/stats` calls `/api/matches/*` of step 10). Those suites run through the NestJS proxy (`RUST_ROUTES`) until those routes move to Rust.
 
 | Suite | Tests | Rust step |
 |---|---|---|
 | health/health | 1 | 3 |
 | auth/register, consent, sessions-revoke* | 9, 8, 6 | 6 |
 | venues/owner-venues*, staff/staff, admin/accounts, admin/stats*, admin/venues | 12, 8, 11, 16, 16 | 7 |
-| notifications*, finance | 10, 10 | 8 |
+| notifications*, finance* | 10, 10 | 8 |
 | bookings/bookings, phone-bookings, recurring-bookings, staff-access | 20, 15, 7, 4 | 9 |
 | matches/approve-reject, join-requests, ratings | 9, 9, 7 | 10 |
 | idor | 14 | 13 |

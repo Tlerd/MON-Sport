@@ -1,0 +1,268 @@
+use std::error::Error;
+
+use monsport_api::shared::availability::{BusyRange, FreeRange, free_ranges};
+use monsport_api::shared::booking::BookingStatus;
+use monsport_api::shared::booking_time::{
+    CancelDecision, add_days_ymd, booking_price, confirm_deadline, format_iso_ms, is_long_enough,
+    is_on_grid, is_real_date, minute_of_day_vn, start_of_day_vn, user_cancel_decision,
+    vn_date_string, vn_week_range,
+};
+use monsport_api::shared::openapi::ApiDoc;
+use serde::Deserialize;
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
+use utoipa::OpenApi;
+
+const VECTORS_JSON: &str = include_str!("../../../harness/contract-parity/vectors.json");
+const SCHEMAS_JSON: &str = include_str!("../../../harness/contract-parity/rust-schemas.json");
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Vectors {
+    free_ranges: Vec<FreeRangesCase>,
+    #[serde(rename = "startOfDayVN")]
+    start_of_day_vn: Vec<StartOfDayCase>,
+    #[serde(rename = "minuteOfDayVN")]
+    minute_of_day_vn: Vec<MinuteOfDayCase>,
+    is_on_grid: Vec<BoolAtCase>,
+    is_long_enough: Vec<LongEnoughCase>,
+    booking_price: Vec<BookingPriceCase>,
+    confirm_deadline: Vec<ConfirmDeadlineCase>,
+    user_cancel_decision: Vec<CancelDecisionCase>,
+    vn_date_string: Vec<VnDateCase>,
+    is_real_date: Vec<IsRealDateCase>,
+    add_days_ymd: Vec<AddDaysCase>,
+    vn_week_range: Vec<VnWeekCase>,
+}
+
+#[derive(Deserialize)]
+struct FreeRangesCase {
+    name: String,
+    input: FreeRangesInput,
+    expected: Vec<FreeRange>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FreeRangesInput {
+    date: String,
+    opens_at: i32,
+    closes_at: i32,
+    now: String,
+    busy: Vec<BusyInput>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BusyInput {
+    start_at: String,
+    end_at: String,
+}
+
+#[derive(Deserialize)]
+struct StartOfDayCase {
+    date: String,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct MinuteOfDayCase {
+    at: String,
+    expected: i32,
+}
+
+#[derive(Deserialize)]
+struct BoolAtCase {
+    at: String,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LongEnoughCase {
+    start_at: String,
+    end_at: String,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BookingPriceCase {
+    start_at: String,
+    end_at: String,
+    price_normal: i32,
+    price_peak: i32,
+    expected: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ConfirmDeadlineCase {
+    requested_at: String,
+    start_at: String,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CancelDecisionCase {
+    status: BookingStatus,
+    start_at: String,
+    now: String,
+    expected: CancelDecision,
+}
+
+#[derive(Deserialize)]
+struct VnDateCase {
+    at: String,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct IsRealDateCase {
+    ymd: String,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct AddDaysCase {
+    ymd: String,
+    days: i64,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct VnWeekCase {
+    ymd: String,
+    expected: VnWeekExpected,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct VnWeekExpected {
+    week_start: String,
+    week_end: String,
+    from: String,
+    to: String,
+}
+
+fn parse_dt(s: &str) -> Result<OffsetDateTime, Box<dyn Error>> {
+    Ok(OffsetDateTime::parse(s, &Rfc3339)?)
+}
+
+#[test]
+fn golden_vectors_match_rust_shared() -> Result<(), Box<dyn Error>> {
+    let vectors: Vectors = serde_json::from_str(VECTORS_JSON)?;
+
+    for item in &vectors.free_ranges {
+        let now = parse_dt(&item.input.now)?;
+        let mut busy = Vec::with_capacity(item.input.busy.len());
+        for b in &item.input.busy {
+            busy.push(BusyRange {
+                start_at: parse_dt(&b.start_at)?,
+                end_at: parse_dt(&b.end_at)?,
+            });
+        }
+        let actual = free_ranges(
+            &item.input.date,
+            item.input.opens_at,
+            item.input.closes_at,
+            now,
+            &busy,
+        )
+        .ok_or_else(|| format!("free_ranges returned None for {}", item.name))?;
+        assert_eq!(actual, item.expected, "freeRanges case: {}", item.name);
+    }
+
+    for item in &vectors.start_of_day_vn {
+        let dt = start_of_day_vn(&item.date)
+            .ok_or_else(|| format!("start_of_day_vn None for {}", item.date))?;
+        assert_eq!(
+            format_iso_ms(dt),
+            item.expected,
+            "startOfDayVN {}",
+            item.date
+        );
+    }
+
+    for item in &vectors.minute_of_day_vn {
+        assert_eq!(minute_of_day_vn(parse_dt(&item.at)?), item.expected);
+    }
+
+    for item in &vectors.is_on_grid {
+        assert_eq!(is_on_grid(parse_dt(&item.at)?), item.expected);
+    }
+
+    for item in &vectors.is_long_enough {
+        assert_eq!(
+            is_long_enough(parse_dt(&item.start_at)?, parse_dt(&item.end_at)?),
+            item.expected
+        );
+    }
+
+    for item in &vectors.booking_price {
+        assert_eq!(
+            booking_price(
+                parse_dt(&item.start_at)?,
+                parse_dt(&item.end_at)?,
+                item.price_normal,
+                item.price_peak
+            ),
+            item.expected
+        );
+    }
+
+    for item in &vectors.confirm_deadline {
+        let dl = confirm_deadline(parse_dt(&item.requested_at)?, parse_dt(&item.start_at)?)
+            .ok_or("confirm_deadline None")?;
+        assert_eq!(format_iso_ms(dl), item.expected);
+    }
+
+    for item in &vectors.user_cancel_decision {
+        assert_eq!(
+            user_cancel_decision(item.status, parse_dt(&item.start_at)?, parse_dt(&item.now)?),
+            item.expected
+        );
+    }
+
+    for item in &vectors.vn_date_string {
+        let s = vn_date_string(parse_dt(&item.at)?).ok_or("vn_date_string None")?;
+        assert_eq!(s, item.expected);
+    }
+
+    for item in &vectors.is_real_date {
+        assert_eq!(
+            is_real_date(&item.ymd),
+            item.expected,
+            "isRealDate {}",
+            item.ymd
+        );
+    }
+
+    for item in &vectors.add_days_ymd {
+        let s = add_days_ymd(&item.ymd, item.days).ok_or("add_days_ymd None")?;
+        assert_eq!(s, item.expected);
+    }
+
+    for item in &vectors.vn_week_range {
+        let r = vn_week_range(&item.ymd).ok_or("vn_week_range None")?;
+        assert_eq!(r.week_start, item.expected.week_start);
+        assert_eq!(r.week_end, item.expected.week_end);
+        assert_eq!(format_iso_ms(r.from), item.expected.from);
+        assert_eq!(format_iso_ms(r.to), item.expected.to);
+    }
+
+    Ok(())
+}
+
+#[test]
+fn openapi_schemas_match_committed_json() -> Result<(), Box<dyn Error>> {
+    let doc = serde_json::to_value(ApiDoc::openapi())?;
+    let actual = doc
+        .get("components")
+        .and_then(|c| c.get("schemas"))
+        .ok_or("missing components.schemas")?;
+    let expected: serde_json::Value = serde_json::from_str(SCHEMAS_JSON)?;
+    assert_eq!(actual, &expected);
+    Ok(())
+}
