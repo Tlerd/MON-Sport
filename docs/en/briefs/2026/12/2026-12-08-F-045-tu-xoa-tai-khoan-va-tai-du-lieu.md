@@ -5,7 +5,7 @@ lang: en
 
 # F-045: Users delete their own account and download their data
 
-Status: draft, waiting for the project owner
+Status: ready to build
 Source: `docs/en/phap-ly/2026/12/2026-12-03-kiem-tra-ra-mat.md`, criteria C8, C17, and V2, and the section "What Agents Can Do in Code", row 3. Deletion rules: intake V1, section "Data", BR-26, and BR-38.
 
 ## Goal
@@ -17,8 +17,8 @@ A player (role `USER`) can download a copy of their personal data and delete the
 | Non-goal | Why it is out | When it comes back |
 |---|---|---|
 | Delete and download on the app (`apps/mobile`) | Build web first (`docs/en/design/2026/11/2026-11-10-ke-hoach-v2.md`) | Step 3 of this brief |
-| Self-service deletion for venue owners and staff | A venue owner holds venues, courts, staff, and bookings of other people. A venue owner signs a contract with the platform (Decree 248/2026 Art. 18). Staff belong to a venue owner, who already locks them (brief F-031) | Open question 1 |
-| Download for venue owners and staff | Their data is mostly business data of the venue. One player flow first | Open question 1 |
+| Self-service deletion for venue owners and staff | A venue owner holds venues, courts, staff, and bookings of other people. A venue owner signs a contract with the platform (Decree 248/2026 Art. 18). Staff belong to a venue owner, who already locks them (brief F-031) | "Decisions", row 1 |
+| Download for venue owners and staff | Their data is mostly business data of the venue. One player flow first | "Decisions", row 1 |
 | Self-service edit of name and phone number (Law 91/2025 Art. 13) | Phone number is the login and the OTP target. A change needs OTP (brief F-048) | Brief after F-048 |
 | Separate "withdraw consent" and "restrict processing" buttons (Law 91/2025 Art. 10) | Without consent the app cannot run the account, so withdrawing consent equals deletion here. Restriction needs a new account state | Later brief. Until then, the contact point handles it |
 | Deleting customer data that a venue owner typed for a phone booking (`Booking.customerName`, `customerPhone`) | The customer has no account, so the app cannot prove who asks | Brief F-046 (complaint channel) |
@@ -194,14 +194,14 @@ Step 1 changes the schema, personal data, and concurrency: strongest model, Neon
 | Download is a JSON file | A machine-readable format that the user can also open. Decree 356/2025 does not set a format |
 | Changing the legal text bumps `LEGAL_DOCS_VERSION` | F-044 assumption: any document change makes every user consent again |
 
-## Open questions
+## Decisions
 
-Step 1 adds these rows to `HUMAN_DECISIONS.md` with the next numbers (100, 101).
+The agent decided both questions by the "Autonomy" section of `AGENTS.md`: it chose the safer option. Neither blocks a step. The owner can change either one later in a new brief.
 
-| Question | Default | Blocks |
+| Question | Decision | Why |
 |---|---|---|
-| Venue owners and staff: self-service delete and download, or only through the contact point? | Contact point. The owner of the platform handles it by hand within 20 days | No |
-| Should deletion also cancel the user's future bookings and leave their matches, instead of blocking? | Block (AC-13) | No |
+| Venue owners and staff: self-service delete and download, or only through the contact point? | Contact point. The platform owner handles a request by hand within 20 days (Decree 356/2025 Art. 5 Cl. 4). `HUMAN_DECISIONS.md` row 6 already holds this default, so no new row | A venue owner holds venues, courts, staff, and bookings of other people, and has a contract with the platform (Decree 248/2026 Art. 18). Self-service deletion could break the bookings of players |
+| Should deletion cancel the user's future bookings and leave their matches, instead of blocking? | Block with 409 (AC-13) | Blocking changes no other person's data. Cancelling for the user can harm the venue owner and other players (Law 91/2025 Art. 4 Cl. 3 c). The user can cancel or leave with the existing functions |
 
 ## Done when
 
