@@ -2,7 +2,7 @@
 style: ste80
 lang: vi
 ---
-<!-- vi: translated from docs/en/design/2026/12/2026-12-08-rust-e2e-oracle-classification.md sha256:277e00e187b7. Edit the English file, then run pnpm docs:vi. -->
+<!-- vi: translated from docs/en/design/2026/12/2026-12-08-rust-e2e-oracle-classification.md sha256:f72a31fef3e2. Edit the English file, then run pnpm docs:vi. -->
 
 # Bước 3 chuyển Rust: Phân loại bộ e2e làm chuẩn so sánh
 
@@ -15,28 +15,28 @@ Mọi bộ test, trừ `health` (khi đặt `ORACLE_BASE_URL`) và hai khối c�
 - `oracleHttp(app)` trỏ tới `ORACLE_BASE_URL` (chuỗi rỗng được xem là chưa đặt) hoặc `app.getHttpServer()`.
 - Cookie `issueSession(id, oracleClock.now())` chạy được qua HTTP nếu Rust dùng chung `SESSION_SECRET` và HMAC giống từng byte (bước 6).
 
-## A. Chạy qua HTTP nguyên trạng (22 bộ, 241 test)
+## A. Chạy qua HTTP nguyên trạng (19 bộ, 192 test)
 
 Chỉ dùng Clock và dữ liệu Prisma. Chuyển qua `oracle-target.ts`, không sửa assertion.
 
-Các bộ đánh dấu `*` gọi route thuộc các bước sau (`auth/sessions-revoke` gọi `/api/admin/*` của bước 7; `notifications` gọi `/api/bookings/*` của bước 9 và `/api/matches/*` của bước 10). Những bộ này chạy qua proxy NestJS (`RUST_ROUTES`) cho đến khi các route đó chuyển sang Rust.
+Các bộ đánh dấu `*` gọi route thuộc các bước sau (`auth/sessions-revoke` gọi `/api/admin/*` của bước 7; `notifications` gọi `/api/bookings/*` của bước 9 và `/api/matches/*` của bước 10; `venues/owner-venues` gọi `/api/bookings` của bước 9 và `/api/venues` của bước 4; `admin/stats` gọi `/api/matches/*` của bước 10). Những bộ này chạy qua proxy NestJS (`RUST_ROUTES`) cho đến khi các route đó chuyển sang Rust.
 
 | Bộ test | Số test | Bước Rust |
 |---|---|---|
 | health/health | 1 | 3 |
 | auth/register, consent, sessions-revoke* | 9, 8, 6 | 6 |
-| venues/owner-venues, staff/staff, admin/accounts, admin/stats, admin/venues | 12, 8, 11, 16, 16 | 7 |
+| venues/owner-venues*, staff/staff, admin/accounts, admin/stats*, admin/venues | 12, 8, 11, 16, 16 | 7 |
 | notifications*, finance | 10, 10 | 8 |
-| bookings/bookings, cancel-bookings, phone-bookings, recurring-bookings, staff-access | 20, 22, 15, 7, 4 | 9 |
-| matches/matches, approve-reject, join-leave, join-requests, ratings | 17, 9, 10, 9, 7 | 10 |
+| bookings/bookings, phone-bookings, recurring-bookings, staff-access | 20, 15, 7, 4 | 9 |
+| matches/approve-reject, join-requests, ratings | 9, 9, 7 | 10 |
 | idor | 14 | 13 |
 
-## B. Chạy qua HTTP sau khi sửa nhẹ test (11 bộ, 181 test)
+## B. Chạy qua HTTP sau khi sửa nhẹ test (14 bộ, 230 test)
 
 | Bộ test | Số test | Lệnh gọi trong tiến trình | Cách sửa | Bước |
 |---|---|---|---|---|
 | venues/availability | 13 | khởi tạo trực tiếp `AvailabilityController` (`AC-10`, 1 test) | giữ nguyên 12 test HTTP; giữ hoặc chuyển 1 test truy vấn của controller sang `cargo test` (1) | 4 |
-| auth/throttle | 11 | `app.get(Passwords)` để băm mật khẩu mẫu | băm bằng `@node-rs/argon2` ngay trong test | 6 |
+| auth/throttle | 11 | `app.get(Passwords)` để băm mật khẩu mẫu; `vi.spyOn(passwords, 'verify')` (`AC-1`) và `vi.spyOn(passwords, 'hash')` (`AC-6`) | băm bằng `@node-rs/argon2` ngay trong test; chuyển 2 test spy sang `cargo test` (2) | 6 |
 | access-tokens | 8 | `AccessTokensService.authenticate()` x9 | kiểm tra bằng một lệnh gọi bearer (ví dụ `POST /api/mcp`) hoặc hash trong DB | 8 |
 | matches/lobby-stream | 1 | hai instance `AppModule` | chạy hai tiến trình Rust trên hai cổng | 10 |
 | matches/lobby-stream-cap | 2 | `app.listen(0)` + `http.get`, đổi `LOBBY_STREAM_MAX` và `LOBBY_STREAM_MAX_PER_IP` giữa chừng trong test | trỏ `http.get` tới `ORACLE_BASE_URL`; chạy mỗi cấu hình env một tiến trình Rust hoặc chuyển test đổi giới hạn sang `cargo test` (~1) | 10 |
@@ -46,6 +46,9 @@ Các bộ đánh dấu `*` gọi route thuộc các bước sau (`auth/sessions-
 | oauth/oauth-token | 27 | `AccessTokensService.create` x1, `vi.spyOn(BookingsService.request)` x1 | tạo token qua `POST /api/me/access-tokens`; chuyển test spy (1) | 13 |
 | mcp/mcp-http | 9 | `AccessTokensService.create`; spy trên `BookingsService`, `VenuesService`, `MatchPlayersService` x5 | tạo token qua HTTP; thay spy "không được gọi" bằng kiểm tra DB không đổi, hoặc chuyển sang Rust (~4) | 13 |
 | serve-web | 16 | `TestModule` giả (`PingController` tại `/api/ping`), thư mục tạm `WEB_DIST` / `MOBILE_DIST`, `AppModule` thứ hai không có `MOBILE_DIST` | chạy Rust với `WEB_DIST` và `MOBILE_DIST`; dùng `/api/health` thay cho `/api/ping` và chạy tiến trình Rust thứ hai cho `AC-19`, hoặc chuyển sang Rust (~1) | 14 |
+| bookings/cancel-bookings | 22 | khởi tạo `BookingsService` và `OwnerBookingsService` với Prisma giả (5 test `AC-14`, "a transaction that Postgres ends") | giữ nguyên 17 test HTTP; chuyển 5 test Prisma giả sang `cargo test` (5) | 9 |
+| matches/matches | 17 | khởi tạo `MatchesService` với Prisma giả (1 test, "a transaction that Postgres ends") | giữ nguyên 16 test HTTP; chuyển 1 test Prisma giả (1) | 10 |
+| matches/join-leave | 10 | khởi tạo `MatchesService` và `MatchPlayersService` với Prisma giả (1 test) | giữ nguyên 9 test HTTP; chuyển 1 test Prisma giả (1) | 10 |
 
 ## C. Chuyển sang `cargo test` (3 bộ, 45 test)
 
@@ -57,7 +60,7 @@ Các bộ đánh dấu `*` gọi route thuộc các bước sau (`auth/sessions-
 
 ## Ảnh hưởng đến công sức
 
-Khoảng 60 test cần chuyển sang Rust (45 ở nhóm C và khoảng 15 ở nhóm B), cộng thêm 467 test e2e chạy chuẩn so sánh HTTP (tổng 513 test trên 44 bộ). Các bước 11 đến 14 gánh phần lớn (thêm 1 ở bước 4 và ~1 ở bước 10); các bước 3, 6, 7, 8 và 9 không cần chuyển test nào.
+Khoảng 70 test cần chuyển sang Rust: 45 ở nhóm C và khoảng 25 ở nhóm B (25 test này nằm trong 230 test của nhóm B nên không đếm hai lần). 467 test e2e trên 36 bộ gồm 192 ở nhóm A, 230 ở nhóm B và 45 ở nhóm C (cùng các test đơn vị là 513 test). Số test chuyển theo bước: 4 (1), 6 (2), 9 (5), 10 (3), 11 (17), 12 (19), 13 (22), 14 (1). Các bước 11 đến 13 gánh phần lớn. Các bước 3, 7 và 8 không cần chuyển test nào.
 
 ## Việc của bước 3 theo kết quả này
 

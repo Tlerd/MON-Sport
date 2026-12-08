@@ -32,10 +32,17 @@ export function matchesRoute(routes: readonly string[], path: string): boolean {
   return routes.some((route) => path === route || path.startsWith(`${route}/`));
 }
 
-export function rustProxy(routes: readonly string[], target = DEFAULT_TARGET): RequestHandler {
+export type RustProxyOptions = { skipHealth?: boolean };
+
+function isHealthRead(req: Request): boolean {
+  return (req.method === 'GET' || req.method === 'HEAD') && req.path === '/api/health';
+}
+
+export function rustProxy(routes: readonly string[], target = DEFAULT_TARGET, options: RustProxyOptions = {}): RequestHandler {
   const upstream = resolveTarget(target);
   return (req: Request, res: Response, next: NextFunction) => {
     if (!matchesRoute(routes, req.path)) return next();
+    if (options.skipHealth && isHealthRead(req)) return next();
     const forwarded = httpRequest(
       {
         host: upstream.hostname,
@@ -101,7 +108,7 @@ function probeHealthOnce(
 export function rustHealthGuard(target = DEFAULT_TARGET, timeoutMs = 3_000): RequestHandler {
   const url = new URL('/api/health', resolveTarget(target));
   return (req: Request, res: Response, next: NextFunction) => {
-    if (req.method !== 'GET' || req.path !== '/api/health') return next();
+    if (!isHealthRead(req)) return next();
     const cancel = probeHealthOnce(url, timeoutMs, (statusCode) => {
       if (res.destroyed || res.writableEnded) return;
       if (statusCode === 200) return next();

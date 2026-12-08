@@ -35,7 +35,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/api/src/
 - app.module.ts: AppModule
 - main.ts
-- rust-proxy.ts: SignalSource, StartRustOptions, WaitForRustOptions, parseRustRoutes, matchesRoute, rustProxy, …
+- rust-proxy.ts: SignalSource, StartRustOptions, WaitForRustOptions, parseRustRoutes, matchesRoute, RustProxyOptions, …
 - security-headers.ts: applySecurityHeaders, denyFraming
 - serve-web.ts: serveMobile, serveWeb
 - setup-app.ts: setupApp

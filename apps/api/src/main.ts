@@ -26,7 +26,7 @@ if (rustRoutes.length > 0) {
     }
   }
   app.use(rustHealthGuard(rustTarget));
-  app.use(rustProxy(rustRoutes, rustTarget));
+  app.use(rustProxy(rustRoutes, rustTarget, { skipHealth: true }));
 }
 if (process.env.MOBILE_DIST) serveMobile(app, process.env.MOBILE_DIST);
 if (process.env.WEB_DIST) serveWeb(app, process.env.WEB_DIST);

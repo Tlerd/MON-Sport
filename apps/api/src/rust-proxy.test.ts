@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { createServer, get as httpGet, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import 'reflect-metadata';
-import { Controller, Get, type INestApplication, Module } from '@nestjs/common';
+import { Controller, Get, HttpException, type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -240,6 +240,47 @@ describe('rustHealthGuard', () => {
       expect(res.status).toBe(503);
       expect(res.body).toEqual({ status: 'error', db: 'down' });
     } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
+@Controller('api/health')
+class UnhealthyController {
+  @Get()
+  get() {
+    throw new HttpException({ status: 'error', db: 'down' }, 503);
+  }
+}
+
+@Module({ controllers: [UnhealthyController] })
+class UnhealthyModule {}
+
+describe('health with guard and proxy on /api/health', () => {
+  it('checks Rust once and lets NestJS answer 503', async () => {
+    let probes = 0;
+    let proxied = 0;
+    const server = createServer((req, res) => {
+      if (req.headers['x-forwarded-for'] !== undefined) proxied += 1;
+      probes += 1;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ status: 'ok', db: 'up' }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const moduleRef = await Test.createTestingModule({ imports: [UnhealthyModule] }).compile();
+    const app = moduleRef.createNestApplication();
+    app.use(rustHealthGuard(url));
+    app.use(rustProxy(['/api/health'], url, { skipHealth: true }));
+    await app.init();
+    try {
+      const res = await request(app.getHttpServer()).get('/api/health');
+      expect(res.status).toBe(503);
+      expect(res.body).toEqual({ status: 'error', db: 'down' });
+      expect(probes).toBe(1);
+      expect(proxied).toBe(0);
+    } finally {
+      await app.close();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
