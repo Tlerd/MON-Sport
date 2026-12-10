@@ -170,7 +170,7 @@ Each step is one pull request that passes `pnpm check` on its own. The legal tex
 
 ## Review
 
-Step 1 changes the schema, personal data, and concurrency: strongest model, Neon Reviewer, a Carbon pass, `security-auditor`, and the skill `rule-review` (`AGENTS.md`, "Autonomy"). Step 2 changes legal text and a screen: Neon Reviewer, `rule-review`, and `verify-flow` locally.
+Step 1 changes the schema, personal data, and concurrency: strongest model, Neon Reviewer, `security-auditor`, and the skill `rule-review` (`AGENTS.md`, "Autonomy"). Step 2 changes legal text and a screen: Neon Reviewer, `rule-review`, and `verify-flow` locally.
 
 | Risk | Where | Control |
 |---|---|---|

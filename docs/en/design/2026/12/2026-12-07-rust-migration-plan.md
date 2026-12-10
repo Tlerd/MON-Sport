@@ -228,7 +228,7 @@ Figure 2. Four migration phases with the Step 5 Go/No-Go gate.
 
 ### Step-by-step PR plan
 
-Each step gets one branch (`feat/<issue>-<step>-<slug>` or `chore/<slug>`), one pull request, allowed paths in `## Allowed paths`, a Reviewer round (`agent-workflow` skill), and merge through `node scripts/merge.mjs <n>`. Steps marked **Heavy** also run Carbon beside Neon and the `rule-review` skill (`HUMAN_DECISIONS.md` row 79).
+Each step gets one branch (`feat/<issue>-<step>-<slug>` or `chore/<slug>`), one pull request, allowed paths in `## Allowed paths`, a Reviewer round (`agent-workflow` skill), and merge through `node scripts/merge.mjs <n>`. Steps marked **Heavy** also run the `rule-review` skill.
 
 | Step | Branch | Review tier | Allowed paths | Scope & acceptance tests (AC-n oracle) |
 |---|---|---|---|---|
@@ -288,7 +288,7 @@ Write ADR 0011 before Step 2 and link it from `docs/en/adr/2026/10/2026-10-16-00
 | Windows Defender + Rust cold compile exceeds `STEP_TIMEOUT_MS` (8 min) in `scripts/check.mjs:46` | `pnpm check` timeouts block agents | High | Document Defender exclusion for `apps/api-rs/target/`, use `sccache` optionally, and run `cargo` incrementally. |
 | `agy` Windows terminal sandbox blocks `cargo.exe` (`docs/en/van-hanh/2026/11/2026-11-02-known-issues.md:43-49`) | Coder cannot self-check compiler errors | High | Run `agy` coders in file-only mode (`agent-workflow` skill). Planner runs `pnpm check` and returns concise compiler errors. |
 | Wire or Vietnamese message drift between Rust DTOs and `packages/shared` | Web, mobile, or `verify-flow` breaks | Medium | Enforce Zod 4 `z.toJSONSchema()` parity tests, golden domain vectors, and existing Vitest e2e oracle tests on every PR. |
-| Deadlock or double-booking regression in `bookings` / `matches` | Corrupt bookings or `40P01` errors | Medium | Preserve exact `Venue FOR SHARE` -> `Court FOR UPDATE` -> `ORDER BY id FOR UPDATE` lock order, keep Neon + Carbon + `db-engineer` + `rule-review`, and keep existing concurrency e2e tests. |
+| Deadlock or double-booking regression in `bookings` / `matches` | Corrupt bookings or `40P01` errors | Medium | Preserve exact `Venue FOR SHARE` -> `Court FOR UPDATE` -> `ORDER BY id FOR UPDATE` lock order, keep Neon + `db-engineer` + `rule-review`, and keep existing concurrency e2e tests. |
 | `rmcp` crate lags MCP 2026-07-28 (`structuredContent`) or forces stateful sessions | Claude.ai connector breaks | Medium | Spike `rmcp` in Step 13 first. Fall back to a ~180-line typed JSON-RPC 2.0 Axum handler if `rmcp` lacks stateless `structuredContent`. |
 | Prisma -> `sqlx::migrate!` table cutover on live `monsport-db` | Startup crash on deploy | Medium | Keep Prisma migrations through Step 14. In Step 15, test the idempotent baseline script against a cloned local Postgres 18 dump containing `_prisma_migrations` before merging. |
 | Cloud Build 10-minute timeout on Rust release builds | Deploy fails on `main` | Medium | Use `cargo-chef` layer caching in `Dockerfile`. If Cloud Build exceeds 7 minutes in Step 5, switch `deploy.yml` to build in GitHub Actions with Artifact Registry cache. |
@@ -306,7 +306,7 @@ Write ADR 0011 before Step 2 and link it from `docs/en/adr/2026/10/2026-10-16-00
 
 ### Rough effort per step
 
-Estimates assume the MONSPORT agent workflow (Planner + Hydrogen coder + Neon/Carbon Reviewer + `pnpm check`), accounting for Rust compile times on Windows and 1 to 2 review rounds per PR.
+Estimates assume the MONSPORT agent workflow (Planner + Hydrogen coder + Neon Reviewer + `pnpm check`), accounting for Rust compile times on Windows and 1 to 2 review rounds per PR.
 
 | Phase | Steps | Rough effort (agent time) | Wall-clock sessions |
 |---|---|---|---|
