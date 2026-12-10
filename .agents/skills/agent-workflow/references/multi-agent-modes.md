@@ -28,9 +28,3 @@ agy 1.5.20 and later has five ways to run more than one agent. Pick one by the s
 - A brief check over many briefs (AC count, missing contract, paths): `/run-workflow`.
 - A business rule check over several modules before `rule-review`: `/run-workflow`, one agent for each module.
 - A QA pass of the intake against code, one agent for each feature: `/run-workflow`.
-
-## Trial, 2026-12-03
-
-- `agy --mode plan -p "/run-workflow ..."`: 3 `flash` agents counted the AC labels of briefs F-030, F-031, and F-032 in parallel. 36 s. The counts 10, 14, and 9 matched `grep`.
-- `agy --mode plan -p "/boost ..."`: the booking confirm race question above. 119 s, with a `DeepInvestigator`. Answer "no", with correct evidence: the `FOR UPDATE` on `Court` in `owner-bookings.service.ts`, and the `Booking_no_overlap` constraint.
-- `/swarm`: the trial of 2026-11-12 is in `references/swarm.md`. `/teamwork`: not run, because it needs the interview.

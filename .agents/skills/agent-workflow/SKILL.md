@@ -29,7 +29,7 @@ Before you use `/boost`, `/swarm`, `/teamwork`, or `/run-workflow`, read `refere
 
 ## Fix ladder
 
-When `pnpm check` fails after the coder says the step is done, or a Reviewer round leaves a finding of medium or higher, read `references/fix-ladder.md`. It holds the rungs, the attempts, and when to stop.
+When `pnpm check` fails after the coder says the step is done, or a Reviewer round leaves a finding of medium or higher, read `references/fix-ladder.md`. It holds the attempts and when to stop.
 
 ## Reviewer rounds
 
