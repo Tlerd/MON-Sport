@@ -2,7 +2,7 @@
 
 Part of the skill `agent-workflow`. Paths such as `scripts/agy-run.mjs` are from the repo root.
 
-agy 1.5.20 and later has five ways to run more than one agent. Pick one by the shape of the task. The default is one coder and one Reviewer, by the sections "Roles" and "Reviewer rounds" of `SKILL.md`. Use a mode below only when its row fits.
+agy 1.5.20 and later has four ways to run more than one agent. Pick one by the shape of the task. The default is one coder and one Reviewer, by the sections "Roles" and "Reviewer rounds" of `SKILL.md`. Use a mode below only when its row fits.
 
 | Mode | How it works | Use it for | Do not use it for |
 |---|---|---|---|
