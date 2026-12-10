@@ -64,7 +64,7 @@ Report each item as PASS, FAIL, or N/A, with the file and line:
 - A `CREATE INDEX CONCURRENTLY` cannot run inside that transaction. Until the project decides how to run one, keep a new index on a large table out of the migration and record it in `HUMAN_DECISIONS.md`.
 - Check a plan or a lock on the local database only: `pnpm db:sql "<sql>" --db <name>`. Never point it at Cloud SQL.
 - A change to a booking write path also follows the lock order and the `EXCLUDE` rule of `REVIEW.md`, and runs through `retryOnDeadlock` or `conflictOnDeadlock`.
-- A schema change is a heavy step in `AGENTS.md`: it gets the strongest model, a Carbon pass, and the skill `rule-review`.
+- A schema change is a heavy step in `AGENTS.md`: it gets the strongest model and the skill `rule-review`.
 
 Evals: `evals/README.md` holds two planted migrations and their answer key. Run it after you edit this skill.
 
