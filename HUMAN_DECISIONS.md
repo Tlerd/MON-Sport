@@ -4,7 +4,7 @@ File này đi cùng `PROGRESS.md`. `PROGRESS.md` giữ bước tiếp theo. File
 
 ## Quy tắc cho agent
 
-- Đọc file này ngay sau `PROGRESS.md` khi bắt đầu phiên.
+- Đọc file này khi bước đang làm chạm tới một dòng của nó (tìm theo số dòng hoặc chủ đề). Không đọc cả file đầu phiên.
 - Không dừng việc để hỏi. Làm theo cột "Mặc định" và ghi quyết định ở brief hoặc PR, theo mục "Autonomy" của `AGENTS.md`.
 - Khi một việc mới cần người chốt, thêm một dòng vào "Đang mở" trong cùng PR với việc đó.
 - Khi người dùng trả lời, chuyển dòng sang "Đã chốt" với ngày trả lời. Ghi lời gốc của người dùng vào `docs/en/quyet-dinh/2026/12/2026-12-03-quyet-dinh-luu-tru.md`, và chỉ ghi quyết định ngắn ở đây.
@@ -21,28 +21,8 @@ Cột "Chặn" ghi việc dừng lại vì câu hỏi. "Không" nghĩa là việ
 | 2 | Ngày thử nghiệm | Chưa có | Thử nghiệm thật | intake |
 | 3 | Số booking mỗi ngày sau 6 tháng | Chưa có | Cỡ hạ tầng | intake |
 | 4 | Luật 91/2025 có đòi nhiều hơn ô đồng ý và thông báo của F-003 không? Văn bản cuối của `PRIVACY_NOTICE` (`packages/shared/src/account.ts`). Cần người tư vấn pháp lý | Ô đồng ý và thông báo hiện có | Thử nghiệm thật | F-003 |
-| 5 | Bản dùng thử Google Cloud có thành bản chạy thật không (ADR 0003)? Giữ `--no-cpu-throttling` cho Web Push (ADR 0005)? | Giữ cờ này | Không | F-014 |
-| 6 | Dữ liệu chủ sân có cần đồng ý riêng không? Tới khi có chức năng xóa tài khoản, admin xóa tay khi được yêu cầu | Admin xóa tay | Không | F-003 |
-| 8 | Giới hạn của BR-30 có hợp với đơn vị mà người chơi dùng chung một Wi-Fi không? Kiểm sau tuần thử nghiệm đầu | Giới hạn hiện có | Không | F-006 |
-| 9 | (a) Tìm kiếm có chọn sẵn sân khi chỉ một sân khớp không? (b) Hủy có báo bên kia không? Chủ sân có được hủy sau giờ bắt đầu không? (c) Người chơi khác có cần số của host không? | (a) không (b) không báo, không hủy sau giờ bắt đầu (c) không | Không | F-009, F-010, F-012 |
 | 11 | Chọn nhà cung cấp SMS và đăng ký brandname. Làm các bước Google console của brief F-004, rồi gửi client ID | Chưa có | F-004 bước 4 (live), rồi F-018 | F-004 |
-| 27 | Chủ sân và admin có công cụ MCP không? | Không. Chỉ công cụ cho người dùng | Không | `docs/en/design/2026/11/2026-11-03-ke-hoach-mcp.md` |
-| 45 | Đăng ký bằng số điện thoại và mật khẩu có cần OTP xác minh số không? Có phí SMS | Không cần OTP | Không | QA F-027 |
-| 46 | Đăng xuất có cần hủy phiên ở server không? Cookie bị chép dùng được 30 ngày | Chỉ xóa cookie | Không | QA F-027 |
 | 54 | Duyệt intake V2 (`proposed`) và thứ tự W1 đến W7 của `docs/en/design/2026/11/2026-11-10-ke-hoach-v2.md`. W6 (thanh toán) chưa làm khi bạn chưa duyệt | Agent làm theo thứ tự của kế hoạch | W6 | V2 |
-| 55 | Tên ba mức trình độ | Mới chơi, Trung bình, Khá | Không | F-029 |
-| 56 | Luồng Google có bắt chọn trình độ khi đăng ký không? | Không | Không | F-029 |
-| 57 | Đặt cố định: buổi trùng giờ bỏ và báo, hay hủy cả chuỗi? | Bỏ và báo | Không | F-030 |
-| 58 | Số tuần tối đa của đặt cố định | 12 | Không | F-030 |
-| 59 | Nhân viên có hủy booking và đánh dấu đã thu tiền không? | Không | Không | F-031 |
-| 60 | Luật tính điểm uy tín và vắng mặt | 1 đến 5 sao, hoặc Vắng mặt. Điểm là trung bình sao và số lần vắng | Không | F-032 |
-| 61 | Ai thấy điểm uy tín? | Chỉ host, trong hàng chờ | Không | F-032 |
-| 69 | Mã truy cập cá nhân cho MCP: tối đa bao nhiêu mã, hạn bao lâu? | 5 mã còn hiệu lực, hạn 30 hoặc 90 ngày (BR-59) | Không | F-037 |
-| 70 | Có cần lệnh stdio (cầu nối cục bộ) cho MCP không? | Không làm | Không | F-037 |
-| 71 | Kết nối OAuth cho MCP: tối đa bao nhiêu, token sống bao lâu? | 10 kết nối. Access token 1 giờ. Refresh token xoay vòng, hết hạn sau 30 ngày không dùng. Kết nối sống tối đa 90 ngày (BR-60) | Không | F-038 |
-| 72 | Máy chủ cấp phép nhận `client_id` (CIMD) từ host nào? | Chỉ `claude.ai`, thêm bằng `OAUTH_CIMD_HOSTS`. Không mở DCR | Không | F-038 |
-| 76 | Thêm `ANTHROPIC_API_KEY` vào GitHub để chạy vòng Maintain trên GitHub không? | Chạy trên máy dev qua Task Scheduler | Không | `docs/en/design/2026/11/2026-11-10-ke-hoach-maintain.md` |
-| 77 | Ngoài email GitHub khi có issue `maintain` mới, có cần báo qua Telegram không? | Chỉ email GitHub | Không | `docs/en/design/2026/11/2026-11-10-ke-hoach-maintain.md` |
 | 78 | Khi nào chuyển `.github/approval-policy.json` từ `observe` sang `enforce`? Ở `enforce`, PR đổi harness chỉ merge bằng `node scripts/merge.mjs <n> --human`, và PR đổi schema, đặt sân, trận, tài chính, đăng nhập, quản trị, MCP hoặc dữ liệu cá nhân cần marker `rule-review` sạch | `observe`: `merge.mjs` chỉ in `POLICY (observe)` | Không | issue #323 |
 | 82 | Lập pháp nhân cho MONSPORT. Luật 122/2025/QH15, Điều 14 khoản 2 bắt chủ quản nền tảng trung gian là pháp nhân | Chưa có. Agent không làm thay | Thử nghiệm thật | `docs/en/phap-ly/2026/12/2026-12-03-kiem-tra-ra-mat.md` |
 | 83 | Đăng ký nền tảng thương mại điện tử trung gian với Bộ Công Thương (Nghị định 248/2026, Điều 25 đến 27). Cần dòng 82 trước | Chưa đăng ký. Bản live chỉ chạy dữ liệu demo | Thử nghiệm thật | `docs/en/phap-ly/2026/12/2026-12-03-kiem-tra-ra-mat.md` |
@@ -59,7 +39,7 @@ Cột "Chặn" ghi việc dừng lại vì câu hỏi. "Không" nghĩa là việ
 | 95 | Sau bước 16, `packages/shared` vẫn viết tay (có test đối chiếu với Rust), hay sinh kiểu TypeScript từ OpenAPI của Rust? | Viết tay, có test đối chiếu trong `harness/contract-parity/` | Không | ADR 0011 |
 | 96 | Hạ Cloud Run từ `--memory=512Mi` xuống `--memory=256Mi` sau khi chỉ còn Rust (bước 15)? | Hạ, nếu số đo ở bước 5 cho RSS `<= 128 MiB` khi có tải | Bước 15 | ADR 0011 |
 
-Các câu hỏi chi tiết giao diện có mặc định đã làm xong (dòng 10, 12 đến 25, 28 đến 44, 47, 48, 51 đến 53) nằm ở `docs/en/quyet-dinh/2026/12/2026-12-03-quyet-dinh-luu-tru.md`. Bạn vẫn trả lời được bất kỳ lúc nào.
+Dòng 5, 6, 8, 9, 27, 45, 46, 55, 56, 57, 58, 59, 60, 61, 69, 70, 71, 72, 76, 77 (chặn: Không, mặc định đang chạy) lưu trữ ngày 10/12/2026. Các câu hỏi chi tiết giao diện có mặc định đã làm xong (dòng 10, 12 đến 25, 28 đến 44, 47, 48, 51 đến 53) nằm ở `docs/en/quyet-dinh/2026/12/2026-12-03-quyet-dinh-luu-tru.md`. Bạn vẫn trả lời được bất kỳ lúc nào.
 
 ## Việc chỉ người dùng làm được
 

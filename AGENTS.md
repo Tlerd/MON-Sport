@@ -57,7 +57,7 @@ Read/edit only `docs/en/`, never `docs/vi/` (owner copy). Port owner edits from 
 
 The user starts work with "tiếp tục", "continue", or a goal. Take it to a ready-to-merge PR: plan, build, review, checks green; decide instead of stopping on questions. Merge ready PRs with `node scripts/merge.mjs <n>` only, in merge order (`HUMAN_DECISIONS.md` row 50). It blocks red checks/missing markers, applies `.github/approval-policy.json` from base (row 78), and deploys; never pass `--human` (owner only). Fix deploy failures in a new PR.
 
-- Start with `git status`, `PROGRESS.md`, and `HUMAN_DECISIONS.md`. Finish work in progress first. Without a goal, do the steps in `PROGRESS.md` in order, then the next slice by the launch order in the intake.
+- Start with `git status` and `PROGRESS.md`. Read `HUMAN_DECISIONS.md` only when the step touches one of its rows. Finish work in progress first. Without a goal, do the steps in `PROGRESS.md` in order, then the next slice by the launch order in the intake.
 - Keep a task list and mark items done. Stop only when the next item needs the user or a rule blocks you (never end with a summary, offer to continue, or non-blocking decisions). Put user-only steps in `PROGRESS.md` and go on.
 - End each run with a short report: what is done, the pull requests merged, each one still open with the reason, the assumptions, the service URL, what is next.
 - When the intake or a brief leaves a decision open, choose what the intake supports best, or else the safer option. Write it under "Assumptions" with the reason. Record a decision that is costly to reverse in `docs/en/adr/`.
