@@ -2,7 +2,7 @@
 
 The Reviewer in `AGENTS.md` reads this file first. Review against `docs/en/requirements/2026/10/2026-10-16-intake-monsport-v1.md`, the brief, and `docs/en/requirements/2026/10/2026-10-16-business-rules.md`.
 
-Run the Reviewer in plan mode. The Stop hook skips a plan-mode session, so the review never runs `pnpm check` on the shared test database.
+Run the Reviewer in plan mode, read only. It never runs `pnpm check` on the shared test database.
 
 ## What failure looks like
 
