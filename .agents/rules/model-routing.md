@@ -7,8 +7,7 @@ AGENTS.md defines the roles. This file maps them to Antigravity models.
 - Orchestrator is one agent that hands off between two models in one turn. It is not a subagent mode. A headless coder run of `agy-run.mjs` gets a plan, so it stays on Hydrogen.
 - A step that changes money, concurrency, the schema, or personal data: get the plan from `node scripts/agy-run.mjs --strong-only --mode plan -p "<task>. Plan only: list each file to change and each test to write. Do not edit."` before you code.
 - Reader: `invoke_subagent` with TypeName `research` and Model `flash`.
-- Tester: `invoke_subagent` with Model `gemini-4-hydrogen-high`. It runs `pnpm check` and verify-flow, and reports. It never writes code. Code always runs on the session model.
-- Swarm: `/swarm` runs only on `gemini-4-hydrogen-high`, for every worker and the verifier (the task text sets it; check the run output), and only as `.agents/skills/agent-workflow/references/swarm.md` says.
+- Tester: run `pnpm check` and verify-flow yourself, or give them to a subagent on `gemini-4-hydrogen-high` that reports and never writes code.
 - `/boost`, `/run-workflow`, and `/teamwork`: only as `.agents/skills/agent-workflow/references/multi-agent-modes.md` says. Never start `/teamwork` in an unattended run.
 - Usage: run `node scripts/agy-run.mjs --check-usage` at the start of each task and before each new branch. Past the weekly Claude line, `agy-run.mjs` runs on the Gemini models only (`HUMAN_DECISIONS.md`, row 75).
 - Plan mode keeps the planner and the reviewer read only. Never give them `--dangerously-skip-permissions`.

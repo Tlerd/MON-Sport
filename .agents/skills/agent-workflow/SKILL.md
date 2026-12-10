@@ -13,19 +13,17 @@ Paths such as `scripts/agy-run.mjs` and `scripts/merge.mjs` are from the repo ro
 
 Coder order: run `node scripts/agy-run.mjs --check-usage`, then `node scripts/agy-run.mjs --mode accept-edits -p "<plan>"` (the default agy list starts with `gemini-4-hydrogen-high`, then the Claude models). The coder gets your plan, so it runs on Hydrogen, not on Orchestrator: a second planning pass would spend the Neon quota that the Reviewer needs. Exit code 4 means every agy model is out of quota. Then use the subagent `backend` or `frontend` (Sonnet). When Sonnet is out of quota, run it with `model: haiku`.
 
+The session model may make a small change itself, with no coder: a docs or config edit, or a fix in a few files. Send larger work to a coder.
+
 The agy terminal sandbox can have no Node (`docs/en/van-hanh/2026/11/2026-11-02-known-issues.md`, "agy cannot run `node`"). Then agy is a file-only coder: tell it in the task to run no command, and run `pnpm map`, `pnpm check`, and `verify-flow` yourself after each run. Send each failure back in a new run. Never turn the sandbox off and never tell agy to bypass it.
 
-Claude Code runs a subagent on the `model` in its `.claude/agents/` file, unless the call sets `model`, or on the session model when neither sets one. One coder does a step. Run `backend` and `frontend` together only when the contract in `packages/shared` is on the branch and their paths do not overlap. Then run `tester`, then a Reviewer round (below). The `qa` agent lists questions for the owner after the last step. `deployer` checks a deploy.
+Claude Code runs a subagent on the `model` in its `.claude/agents/` file, unless the call sets `model`, or on the session model when neither sets one. One coder does a step. Run `backend` and `frontend` together only when the contract in `packages/shared` is on the branch and their paths do not overlap. Then run `pnpm check` yourself (and `verify-flow` for a screen change), then a Reviewer round (below). The `qa` agent lists questions for the owner after the last step. `deployer` checks a deploy.
 
 Specialist subagents read their skill in `.agents/skills/` first. `db-engineer` (`db-migration-safety`) reviews a schema or migration change. `security-auditor` (`security-scan`) reviews a change to auth, tokens, logs, or personal data. Run them beside the Reviewer round of such a step; their findings join that round, and they never replace the Reviewer. `sre` (`sre-ops`) triages a `maintain` issue or an incident (section "Maintain").
 
-## Swarm step (agy Hydrogen)
-
-When a change to a shared part (`packages/shared`, `packages/client`, a shared component or hook) needs edits at many call sites, read `references/swarm.md` before you pick the coder.
-
 ## Multi-agent modes (agy)
 
-Before you use `/boost`, `/swarm`, `/teamwork`, or `/run-workflow`, read `references/multi-agent-modes.md`. It says which mode fits which task, and which mode never runs unattended.
+Before you use `/boost`, `/teamwork`, or `/run-workflow`, read `references/multi-agent-modes.md`. It says which mode fits which task, and which mode never runs unattended.
 
 ## Fix ladder
 

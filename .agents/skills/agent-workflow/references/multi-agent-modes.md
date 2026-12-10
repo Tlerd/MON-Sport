@@ -2,19 +2,18 @@
 
 Part of the skill `agent-workflow`. Paths such as `scripts/agy-run.mjs` are from the repo root.
 
-agy 1.5.20 and later has five ways to run more than one agent. Pick one by the shape of the task. The default is one coder and one Reviewer, by the sections "Roles" and "Reviewer rounds" of `SKILL.md`. Use a mode below only when its row fits.
+agy 1.5.20 and later has four ways to run more than one agent. Pick one by the shape of the task. The default is one coder and one Reviewer, by the sections "Roles" and "Reviewer rounds" of `SKILL.md`. Use a mode below only when its row fits.
 
 | Mode | How it works | Use it for | Do not use it for |
 |---|---|---|---|
 | Subagent (`invoke_subagent`) | One agent in its own context, in the background | A Reader search, a side check, a test run (`.agents/rules/model-routing.md`) | Work that needs several agents to share results |
 | `/boost <task>` | Strategy, then workers that challenge the answer, then an independent check | One hard question: a race, a deadlock, a lock order, a tricky migration | Work that splits into independent parts |
-| `/swarm <task>` | A coordinator, workers on a shared board, a `@verifier` | A shared part with edits in 3 or more feature folders, only by `references/swarm.md` | Fewer than 3 folders, or import changes only |
 | `/teamwork <goal>` | An interview with the user, milestones, an Auditor at each milestone | Nothing in an unattended run | Any run without the owner present |
 | `/run-workflow <task>` | A Python script that runs agents in `parallel` or `pipeline` and returns JSON | The same read-only check over many files | Agents that must talk to each other |
 
 ## Rules
 
-- A subagent is a tool call in the session (`invoke_subagent`), not a CLI run. Run `/boost` and `/run-workflow` as `node scripts/agy-run.mjs --mode plan -p "/<mode> <task>"`. Run `/swarm` with the command in `references/swarm.md` only.
+- A subagent is a tool call in the session (`invoke_subagent`), not a CLI run. Run `/boost` and `/run-workflow` as `node scripts/agy-run.mjs --mode plan -p "/<mode> <task>"`.
 - Tell `/boost` and `/run-workflow` to edit no file. They find and report. A coder makes the change.
 - `/boost` needs a paid plan. A run can take seconds or hours. Give it `--print-timeout 30m`. For a step on money, concurrency, the schema, or personal data, add `--strong-only`, as for the plan of that step.
 - `/boost` output is a finding, not a review. It never replaces the Reviewer round or the `rule-review` skill.
