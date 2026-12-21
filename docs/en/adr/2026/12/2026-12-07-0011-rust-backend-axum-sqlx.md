@@ -1,6 +1,6 @@
 # 0011: Move the backend to Rust (Axum + SQLx) one module at a time
 
-Status: Accepted for the pilot (steps 1 to 5). Phase 2 waits for the step 5 gate.
+Status: Amended on 2026-12-22. The full migration is stopped. See "Amendment".
 Date: 2026-12-07
 Amends: 0002, 0003
 
@@ -37,3 +37,7 @@ Choose option 2.
 - The agy sandbox may block `cargo`. The agy coder then edits files only, and the Planner runs `pnpm check` and sends the errors back.
 - When the step 5 gate fails, the owner can stop. Then a pull request deletes `apps/api-rs` and the proxy, and NestJS stays.
 - Open owner decisions: `HUMAN_DECISIONS.md`, rows 93 to 97.
+
+## Amendment (2026-12-22)
+
+The owner stopped the full migration (`HUMAN_DECISIONS.md`, row 101). NestJS stays the backend. An endpoint moves to Rust only when a measurement shows that it is slow because of server CPU or memory, and the owner approves it. No endpoint meets this rule today. The step 5 data shows that the database sets the time of the measured endpoint. The merged Rust code stays, with the proxy off. Prisma keeps the migrations. Details: "Scope change" in the migration plan.

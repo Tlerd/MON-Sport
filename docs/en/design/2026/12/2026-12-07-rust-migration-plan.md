@@ -5,6 +5,30 @@ lang: en
 
 # Migration Plan: Move the MONSPORT Backend from NestJS to Rust
 
+## Scope change (2026-12-22)
+
+The owner stopped the full migration on 2026-12-22 (`HUMAN_DECISIONS.md`, row 101). This section replaces every section below that conflicts with it. Sections 1 to 10 stay as the record of the old plan.
+
+**Rule.** NestJS stays the backend. Move one endpoint to Rust only when all three statements are true:
+
+1. A measurement shows that the endpoint is slow.
+2. The measurement shows that server CPU or memory causes the delay, not the database or the network.
+3. The owner approves that endpoint.
+
+**Slow endpoints today: none meets the rule.** The only endpoint measurement is in `docs/en/design/2026/12/2026-12-09-rust-pilot-report.md`, for `GET /api/courts/:id/availability`:
+
+| Metric | NestJS | Rust |
+|---|---|---|
+| Server time, median | 13.3 ms | 12.7 to 13.5 ms |
+| Client p95 at 60 concurrent | 1.06 s | 1.26 to 1.48 s |
+| Throughput | 158 req/s | 153 to 157 req/s |
+
+The database sets the time on this endpoint. No other endpoint has a measurement.
+
+**Not covered by a port.** NestJS starts in 8.7 s and Rust in 0.13 s. A partial port does not remove this delay, because NestJS stays the front process.
+
+**State of the work.** Steps 1 to 4, 6, and 7 are merged and stay. The proxy stays off (`RUST_ROUTES` unset), so the live service runs NestJS only. Steps 8 to 16 are stopped. The owner deferred a new measurement.
+
 ## Goal
 
 This plan moves the MONSPORT backend in `apps/api` from NestJS 12, Prisma 7, and Zod 4 to Rust. The web app (`apps/web`), the mobile PWA (`apps/mobile`), and the shared packages (`packages/shared`, `packages/client`) stay on TypeScript. The backend moves one module at a time beside NestJS on one PostgreSQL 18 database.
