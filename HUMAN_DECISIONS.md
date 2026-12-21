@@ -34,10 +34,7 @@ Cột "Chặn" ghi việc dừng lại vì câu hỏi. "Không" nghĩa là việ
 | 89 | Đóng đăng ký công khai tới khi có pháp nhân và đăng ký Bộ Công Thương? Nguồn: Luật 122/2025 Đ14 K2, NĐ 248/2026 Đ25 K1 | Giữ mở, vì bản live chỉ có dữ liệu demo | Không | F-043 |
 | 90 | Đầu mối liên hệ và thời hạn giải quyết khiếu nại | Kênh chưa mở. Khi mở: 2 ngày làm việc phản hồi đầu, 7 ngày làm việc thương lượng | Không | F-043 |
 | 91 | Người dùng dưới 16 tuổi: hỏi tuổi và xin đồng ý của người đại diện khi đăng ký? Mặc định an toàn: có. Nguồn: Luật 91/2025 Điều 24. Tuổi 16 cần đối chiếu Luật Trẻ em | Chưa làm, văn bản nói app chưa xác minh tuổi | Thử nghiệm thật | F-043 |
-| 93 | Làm bản thử Rust (bước 1 đến 5 của kế hoạch Rust) trước brief F-045, hay làm F-045 trước? | Bản thử Rust trước, trừ khi đã có ngày thử nghiệm thật (dòng 2) | Không | ADR 0011 |
-| 94 | Sau khi bỏ NestJS (bước 16), giữ tên `apps/api-rs` hay đổi lại thành `apps/api`? | Dùng `apps/api-rs` khi chạy song song, đổi lại `apps/api` ở bước 16 | Không | ADR 0011 |
-| 95 | Sau bước 16, `packages/shared` vẫn viết tay (có test đối chiếu với Rust), hay sinh kiểu TypeScript từ OpenAPI của Rust? | Viết tay, có test đối chiếu trong `harness/contract-parity/` | Không | ADR 0011 |
-| 96 | Hạ Cloud Run từ `--memory=512Mi` xuống `--memory=256Mi` sau khi chỉ còn Rust (bước 15)? | Hạ, nếu số đo ở bước 5 cho RSS `<= 128 MiB` khi có tải | Bước 15 | ADR 0011 |
+| 102 | Code Rust đã merge (proxy tắt): giữ lại, hay gỡ khỏi `main` và Docker image để build và `pnpm check` nhanh hơn? | Giữ lại | Không | ADR 0011 |
 
 Dòng 5, 6, 8, 9, 27, 45, 46, 55, 56, 57, 58, 59, 60, 61, 69, 70, 71, 72, 76, 77 (chặn: Không, mặc định đang chạy) lưu trữ ngày 10/12/2026. Các câu hỏi chi tiết giao diện có mặc định đã làm xong (dòng 10, 12 đến 25, 28 đến 44, 47, 48, 51 đến 53) nằm ở `docs/en/quyet-dinh/2026/12/2026-12-03-quyet-dinh-luu-tru.md`. Bạn vẫn trả lời được bất kỳ lúc nào.
 
@@ -55,9 +52,8 @@ Quy tắc còn hiệu lực. Lời gốc ở `docs/en/quyet-dinh/2026/12/2026-12
 
 | # | Quyết định | Ngày |
 |---|---|---|
-| 100 | Không xóa hẳn NestJS. Ở bước 16, giữ code cũ trên nhánh `archive/nestjs-api` kèm tag để làm backup, rồi mới gỡ khỏi `main`. Code Rust nằm riêng, ráp với NestJS qua proxy | 09/12/2026 |
+| 101 | Dừng chuyển toàn bộ backend sang Rust. Chỉ chuyển chỗ nào đo được là chậm do CPU hoặc bộ nhớ server, và bạn duyệt từng chỗ (ADR 0011). Thay dòng 93 đến 96, 98 và 100 | 22/12/2026 |
 | 99 | Tài liệu trong `docs/en/` và `docs/vi/` xếp theo loại, rồi năm, rồi tháng: `docs/<en\|vi>/<loại>/<YYYY>/<MM>/<YYYY-MM-DD>-<tên>.md`. Ngày là ngày tạo tài liệu. Hai bản en và vi giữ cùng đường dẫn. `README.md` của một loại nằm ngay trong thư mục loại | 07/12/2026 |
-| 98 | Chuyển backend sang Rust (Axum + SQLx) theo cách strangler: Rust chạy cạnh NestJS trên cùng database, chuyển từng module. Làm bản thử (bước 1 đến 5) trước, rồi xét cổng đi tiếp hay dừng (ADR 0011) | 07/12/2026 |
 | 92 | Tài liệu chia hai phần: `docs/en/` là bản gốc tiếng Anh, agent chỉ đọc và sửa bản này. `docs/vi/` là bản dịch tiếng Việt cho người dùng, do Hydrogen hoặc Haiku dịch (`pnpm docs:vi`). Sửa phần nguồn sự thật của ADR 0002 (ADR 0010) | 05/12/2026 |
 | 81 | Model agy: coder Hydrogen, rồi Claude. Reviewer Neon, rồi Opus. Không có model Gemini dự phòng, vì các model Gemini dùng chung một hạn mức. Không dùng Argon (gói Google AI Pro không có). `ci-autofix` mặc định `gemini-4-hydrogen-medium`. Phiên Antigravity tự lên plan thì dùng Orchestrator (Neon High lên plan, Hydrogen High thực thi). Coder headless nhận plan của Claude Code nên chạy Hydrogen. Swarm bỏ ngày 10/12/2026. Thay dòng 67, 68 và phần Argon của dòng 73, 75, 80 | 03/12/2026 |
 | 80 | Lệnh cho steward trên PR: ghi tên model ở đầu comment, rồi `:` hoặc xuống dòng, ví dụ `carbon: review lại`. Tên ngắn `hydrogen`, `neon`, `carbon` chạy bản `-high`. Tên đầy đủ `gemini-4-<tên>-<mức>` chạy đúng bản đó. `<model>: stop` dừng steward | 29/11/2026 |
