@@ -1,6 +1,5 @@
 // The one verification command: `pnpm check`.
 // A passing step prints nothing. A failing step prints its last lines only.
-// `--hook` is for an agent stop hook: it skips a clean tree and a plan-mode session, and exits 2 on failure.
 // `--pre-commit` reuses a pass of the last 30 minutes when the staged snapshot equals the tested files and HEAD is the same, and still scans secrets.
 
 import { createHash } from 'node:crypto';
@@ -12,19 +11,16 @@ import { fileURLToPath } from 'node:url';
 import { acquire, lockPath } from './check-lock.mjs';
 import {
   computeStateKey,
-  lastResultFor,
   lastResultForFiles,
   readCheckLog,
   recordCheckResult,
   stagedMatchesDisk,
 } from './check-log.mjs';
 import { DOC_LIMITS, sizeFailures } from './doc-size.mjs';
-import { hookSkips } from './hook-skip.mjs';
 import { INSTALL_HINT, scan } from './secret-scan.mjs';
 
 const MAX_LINES = 60;
 const root = fileURLToPath(new URL('..', import.meta.url));
-const hook = process.argv.includes('--hook');
 const preCommit = process.argv.includes('--pre-commit');
 const SECRET_MISSING_WARN = `WARN secrets: gitleaks is not installed, so no secret scan ran. CI still scans. ${INSTALL_HINT}`;
 
@@ -66,20 +62,7 @@ function run(command) {
   return { ok: result.status === 0 && !timedOut, output: `${result.stdout ?? ''}${result.stderr ?? ''}${note}` };
 }
 
-let hookInput;
-let treeIsClean = false;
-if (hook) {
-  hookInput = JSON.parse(readFileSync(0, 'utf8') || '{}');
-  treeIsClean = run('git status --porcelain').output.trim() === '';
-  if (hookSkips(hookInput, treeIsClean)) process.exit(0);
-}
-
 const stateKey = computeStateKey(root);
-
-if (hook) {
-  const treePassed = !process.env.CI && lastResultFor(stateKey, readCheckLog()) === true;
-  if (hookSkips(hookInput, treeIsClean, treePassed)) process.exit(0);
-}
 
 if (preCommit && !process.env.CI && stagedMatchesDisk(root) && lastResultForFiles(stateKey, readCheckLog()) === true) {
   const { status, output } = scan({ cwd: root, config: join(root, '.gitleaks.toml') });
@@ -96,26 +79,17 @@ if (preCommit && !process.env.CI && stagedMatchesDisk(root) && lastResultForFile
   process.exit(1);
 }
 
-// In hook mode, try the lock once with no wait: exit 0 only when another live check holds the same stateKey.
 // A lock is stale after 30 min, longer than any normal check, so a live slow run is never taken over.
 let release;
 try {
   release = await acquire(lockPath(root), {
     key: stateKey,
-    timeoutMs: hook ? 0 : 25 * 60 * 1000,
-    onWait: hook ? undefined : (pid) => console.error(`Waiting for another pnpm check in this checkout (pid ${pid})`),
+    timeoutMs: 25 * 60 * 1000,
+    onWait: (pid) => console.error(`Waiting for another pnpm check in this checkout (pid ${pid})`),
   });
 } catch (error) {
-  if (hook && error?.pid != null) {
-    if (stateKey && error.key === stateKey) {
-      console.error(`check: another pnpm check is running in this checkout (pid ${error.pid}); the Stop hook leaves the result to it`);
-      process.exit(0);
-    }
-    console.error(`check: another pnpm check (pid ${error.pid}) is running on a different state; run pnpm check when it ends`);
-    process.exit(2);
-  }
   console.error(`check: ${error.message}. Run pnpm check again when that run ends.`);
-  process.exit(hook ? 2 : 1);
+  process.exit(1);
 }
 process.on('exit', release);
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(130));
@@ -219,14 +193,12 @@ recordCheckResult({
 });
 
 if (failures.length === 0) {
-  if (!hook) {
-    console.log(`check ok: ${[...steps.map(([name]) => name), ...(secretsScanned ? ['secrets'] : [])].join(', ')}`);
-    for (const warning of warnings) console.error(warning);
-  }
+  console.log(`check ok: ${[...steps.map(([name]) => name), ...(secretsScanned ? ['secrets'] : [])].join(', ')}`);
+  for (const warning of warnings) console.error(warning);
   release();
   process.exit(0);
 }
 
 console.error(failures.join('\n\n'));
 release();
-process.exit(hook ? 2 : 1);
+process.exit(1);
