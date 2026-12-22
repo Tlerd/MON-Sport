@@ -12,7 +12,7 @@ const MAX_NAMES = 6;
 
 const files = execSync('git ls-files --cached --others --exclude-standard', { cwd: root, encoding: 'utf8' })
   .split('\n')
-  .filter((f) => /^(apps|packages)\/.*\.(ts|tsx)$/.test(f) || /^apps\/api-rs\/src\/.*\.rs$/.test(f))
+  .filter((f) => /^(apps|packages)\/.*\.(ts|tsx)$/.test(f))
   .filter((f) => !/\.(test|spec)\.|\/generated\/|\.d\.ts$|\/migrations\/|(?:^|\/)tests\/|_test\.rs$/.test(f))
   .sort();
 

@@ -24,7 +24,6 @@ let seq = 0;
 const ids: Record<string, string> = {};
 const http = () => oracleHttp(app)();
 const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
-// Match routes are not in Rust yet: they stay on the in-process app, over the same database.
 const nest = () => request(app.getHttpServer());
 const getStats = (who: string | null, date?: string) => as(who)(http().get('/api/admin/stats')).query(date === undefined ? {} : { date });
 

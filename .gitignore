@@ -2,7 +2,6 @@ node_modules/
 dist/
 coverage/
 target/
-apps/api-rs/target/
 .env
 .env.*
 !.env.example

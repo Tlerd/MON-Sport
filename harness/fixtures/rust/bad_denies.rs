@@ -1,5 +1,0 @@
-#![deny(clippy::unwrap_used)]
-
-pub fn risky(x: Option<i32>) -> i32 {
-    x.expect("boom")
-}
