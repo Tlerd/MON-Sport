@@ -27,7 +27,7 @@ The database sets the time on this endpoint. No other endpoint has a measurement
 
 **Not covered by a port.** NestJS starts in 8.7 s and Rust in 0.13 s. A partial port does not remove this delay, because NestJS stays the front process.
 
-**State of the work.** Steps 1 to 4, 6, and 7 are merged and stay. The proxy stays off (`RUST_ROUTES` unset), so the live service runs NestJS only. Steps 8 to 16 are stopped. The owner deferred a new measurement.
+**State of the work.** The Rust code was removed from `main` on 2026-12-22 (`HUMAN_DECISIONS.md`, row 102). It stays on the branch `backup/rust-api-rs`. The live service runs NestJS only. Steps 8 to 16 are stopped.
 
 ## Goal
 
