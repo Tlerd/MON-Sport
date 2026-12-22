@@ -41,3 +41,5 @@ Choose option 2.
 ## Amendment (2026-12-22)
 
 The owner stopped the full migration (`HUMAN_DECISIONS.md`, row 101). NestJS stays the backend. An endpoint moves to Rust only when a measurement shows that it is slow because of server CPU or memory, and the owner approves it. No endpoint meets this rule today. The step 5 data shows that the database sets the time of the measured endpoint. The merged Rust code stays, with the proxy off. Prisma keeps the migrations. Details: "Scope change" in the migration plan.
+
+The owner approved removing the Rust code from `main` on 2026-12-22 (`HUMAN_DECISIONS.md`, row 102). The code and the proxy stay on the branch `backup/rust-api-rs`. The Docker image, CI, and `pnpm check` no longer build or test Rust. Restore from that branch when a measurement shows a slow endpoint.

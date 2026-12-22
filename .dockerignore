@@ -4,7 +4,6 @@
 **/.env
 **/.env.*
 apps/api/src/generated
-apps/api-rs/target
 .git
 .agents
 .claude
