@@ -26,6 +26,7 @@ This file holds what git and the tests cannot show. Rewrite it in place when the
 
 ## Next step for agents
 
+00c. Mobile build and CI mobile flow are off (owner OK 2026-12-22). `apps/mobile` code stays. Turn them on again when the web version runs stable.
 00. Rust: removed from `main` (owner OK 2026-12-22, `HUMAN_DECISIONS.md` row 102). Code and proxy are on the branch `backup/rust-api-rs`. Port an endpoint only when a measurement shows that server CPU or memory makes it slow and the owner approves (ADR 0011 amendment). The `oracle-target.ts` indirection of the API e2e tests (`ORACLE_BASE_URL`) is now unused: a later chore can fold it back.
 
 0. F-043 steps 1 to 3 merged (web pages live). Step 4 (app pages) waits until the web pages run stable live (`docs/en/design/2026/11/2026-11-10-ke-hoach-v2.md`, web first). F-044 steps 1 and 2 merged (web consent gate). Step 3 (app gate) waits until the web gate runs stable live. Next: brief F-045 (self-service account deletion and data download) per `docs/en/phap-ly/2026/12/2026-12-03-kiem-tra-ra-mat.md`. Follow-up: `CreateStaffRequest` still requires `consent: true`, but the API ignores it since F-044. Drop the field and the owner's checkbox in a later step.

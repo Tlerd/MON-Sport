@@ -93,7 +93,7 @@ Each lobby viewer holds one slot for the duration of the stream connection. The 
 
 The two numbers 60 and 40 are estimates and have not passed a load test. Increase both at the same time, and only after a load test shows spare capacity. The deploy workflow sets the same flags, so each deploy keeps these values.
 
-Cloud Build builds the image from `Dockerfile`. The image serves the mobile app at `/app/` from `MOBILE_DIST`. Each time the container starts, it runs `prisma migrate deploy` before starting the server. The command prints a URL like `https://monsport-....run.app`.
+Cloud Build builds the image from `Dockerfile`. The image does not build the mobile app: web first (owner OK 2026-12-22). The server serves `/app/` only when `MOBILE_DIST` is set. Each time the container starts, it runs `prisma migrate deploy` before starting the server. The command prints a URL like `https://monsport-....run.app`.
 
 Verify:
 

@@ -28,6 +28,8 @@ The run is done when the last line says `PASSED` and each flow you picked has PA
 
 ## Flows
 
+The `mobile-*` flows stay in the repo, but CI does not run them while the mobile build is off (web first). Run them by hand with `--app mobile` when the mobile app returns.
+
 | Symptom or change | Flow | File |
 |---|---|---|
 | Login, booking form, price, "Booking của tôi" (UC-3, F-002) | `player-request` | [references/flows/player-request.md](references/flows/player-request.md) |
