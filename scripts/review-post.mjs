@@ -9,6 +9,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { sameHead as headsMatch } from './approval-policy.mjs';
 
 const MARKER = /<!--\s*review\s+head=([0-9a-f]{7,40})\s+high=(\d+)\s+medium=(\d+)\s*-->/g;
 
@@ -24,7 +25,7 @@ export const stripNoise = (text) =>
     .join('\n')
     .trim();
 
-export const sameHead = (marker, head) => Boolean(marker) && (head.startsWith(marker.head) || marker.head.startsWith(head));
+export const sameHead = (marker, head) => Boolean(marker) && headsMatch(marker.head, head);
 
 export function buildComment(output, note) {
   const marker = lastMarker(output);
@@ -52,9 +53,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const output = readFileSync(file, 'utf8');
   const marker = lastMarker(output);
   const view = spawnSync('gh', ['pr', 'view', pr, '--json', 'headRefOid', '--jq', '.headRefOid'], { encoding: 'utf8' });
-  const head = view.stdout.trim();
+  const head = (view.stdout ?? '').trim();
   if (view.status !== 0 || !head) {
-    console.error(`review-post: cannot read the head of #${pr}\n${view.stderr}`);
+    console.error(`review-post: cannot read the head of #${pr}\n${view.stderr ?? ''}`);
     process.exit(1);
   }
   if (!sameHead(marker, head)) {

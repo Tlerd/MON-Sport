@@ -50,3 +50,17 @@ test('buildComment drops agy noise, keeps the findings, and ends with the marker
   expect(comment).toContain('Last review (session model): checked each finding');
   expect(comment.trim().split('\n').at(-1)).toBe('<!-- review head=abc1234 high=0 medium=0 -->');
 });
+
+test('parseArgs reads --key=value, and buildBody adds the Issue and AC sections only when given', () => {
+  expect(parseArgs(['--base=feat/1-1-x', '--title', 'T'])).toEqual({ base: 'feat/1-1-x', title: 'T' });
+  const base = { login: 'a', name: 'a', threadUrl: 'u', step: 's', paths: ['x'], changes: ['c'], tested: 't', risk: 'r' };
+  expect(buildBody(base)).not.toContain('## Acceptance criteria');
+  const full = buildBody({ ...base, issue: 'Closes #1', ac: ['AC-1: a'] });
+  expect(full).toContain('Closes #1');
+  expect(full).toContain('- [ ] AC-1: a');
+});
+
+test('sameHead refuses an empty or too short head', () => {
+  expect(sameHead({ head: 'def5678' }, '')).toBe(false);
+  expect(sameHead({ head: 'def5678' }, 'd')).toBe(false);
+});
