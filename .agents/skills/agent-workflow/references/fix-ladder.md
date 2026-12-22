@@ -11,11 +11,10 @@ Get `pnpm check` green on the same branch without weakening a test or a check.
 ## Attempts
 
 - An attempt is one fix and one run of `pnpm check`. Send the coder the plan, the failing lines, the diff, and one line on each earlier attempt.
-- Make up to 2 attempts with the model that coded the step. In Claude Code sessions, then climb to a stronger model: 2 attempts in total on the Sonnet subagent (`backend` or `frontend`) and `model: opus`, then 1 on `model: fable` only when the failure is hard. Antigravity follows `.agents/rules/model-routing.md`.
-- A hard failure is a deadlock (`40P01`), a race, a flaky test with no known cause, or a failure across several modules. Climb after one attempt.
-- A step on money, concurrency, the schema, or personal data starts on a strong model (opus).
+- Make up to 2 attempts. After the first one, switch to the next model of the coder list when the failure is hard: a deadlock (`40P01`), a race, a flaky test with no known cause, or a failure across several modules.
+- A step on money, concurrency, the schema, or personal data starts on a strong model.
 - A failure only in a test known to be flaky (`PROGRESS.md`) gets one rerun first.
-- When a model is out of quota (agy exit 4, or the Claude line of `HUMAN_DECISIONS.md` row 75), go to the next model that has quota. Use `model: haiku` only when no other model has quota, never for a step on money, concurrency, the schema, or personal data.
+- When a model is out of quota (agy exit 4, or the Claude line of `HUMAN_DECISIONS.md` row 75), go to the next model that has quota.
 - A coder that finds the plan wrong (a test that conflicts with the brief) stops. The Planner rewrites the plan.
 
 ## Stop
