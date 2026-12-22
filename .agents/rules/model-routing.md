@@ -8,7 +8,7 @@ AGENTS.md defines the roles. This file maps them to Antigravity models.
 - A step that changes money, concurrency, the schema, or personal data: get the plan from `node scripts/agy-run.mjs --strong-only --mode plan -p "<task>. Plan only: list each file to change and each test to write. Do not edit."` before you code.
 - Reader: `invoke_subagent` with TypeName `research` and Model `flash`.
 - Tester: run `pnpm check` and verify-flow yourself, or give them to a subagent on `gemini-4-hydrogen-high` that reports and never writes code.
-- `/boost`, `/run-workflow`, and `/teamwork`: only as `.agents/skills/agent-workflow/references/multi-agent-modes.md` says. Never start `/teamwork` in an unattended run.
+- Never start agy `/teamwork` in an unattended run: it blocks on an interview.
 - Usage: run `node scripts/agy-run.mjs --check-usage` at the start of each task and before each new branch. Past the weekly Claude line, `agy-run.mjs` runs on the Gemini models only (`HUMAN_DECISIONS.md`, row 75).
 - Plan mode keeps the planner and the reviewer read only. Never give them `--dangerously-skip-permissions`.
 - To wait for CI or a scheduled check, use the `schedule` tool, not a sleep loop.

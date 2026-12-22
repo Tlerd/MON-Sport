@@ -21,10 +21,6 @@ Claude Code runs a subagent on the `model` in its `.claude/agents/` file, unless
 
 Specialist subagents read their skill in `.agents/skills/` first. `db-engineer` (`db-migration-safety`) reviews a schema or migration change. `security-auditor` (`security-scan`) reviews a change to auth, tokens, logs, or personal data. Run them beside the Reviewer round of such a step; their findings join that round, and they never replace the Reviewer. `sre` (`sre-ops`) triages a `maintain` issue or an incident (section "Maintain").
 
-## Multi-agent modes (agy)
-
-Before you use `/boost`, `/teamwork`, or `/run-workflow`, read `references/multi-agent-modes.md`. It says which mode fits which task, and which mode never runs unattended.
-
 ## Fix ladder
 
 When `pnpm check` fails after the coder says the step is done, or a Reviewer round leaves a finding of medium or higher, read `references/fix-ladder.md`. It holds the attempts and when to stop.
