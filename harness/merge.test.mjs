@@ -1,7 +1,7 @@
 // Proves the decisions of scripts/merge.mjs: the one way to merge a pull request.
 
 import { expect, test } from 'vitest';
-import { changedPaths, deleteBranchArgs, evaluateMerge, latestChecks, mergeArgs, mergeBlockers, mergeResult, readPolicyResponse, reviewMarker } from '../scripts/merge.mjs';
+import { changedPaths, ciState, deleteBranchArgs, evaluateMerge, latestChecks, mergeArgs, mergeBlockers, mergeResult, readPolicyResponse, reviewMarker } from '../scripts/merge.mjs';
 
 const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
 const green = [{ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS' }];
@@ -249,4 +249,20 @@ test('AC-4: observe mode reports policy blockers in observed while enforce mode 
 
   const enfHuman = evaluateMerge(samplePr, { status: 0, stdout: enforcePolicy }, files, { human: true });
   expect(enfHuman).toEqual({ blockers: [], observed: [] });
+});
+
+test('CI is red when one check failed, even while another still runs', () => {
+  const run = (conclusion, status = 'COMPLETED') => ({ __typename: 'CheckRun', status, conclusion });
+  expect(ciState([run('SUCCESS'), run('FAILURE')])).toBe('red');
+  expect(ciState([run('FAILURE'), run(null, 'IN_PROGRESS')])).toBe('red');
+  expect(ciState([run('TIMED_OUT')])).toBe('red');
+  expect(ciState([{ __typename: 'StatusContext', state: 'ERROR' }])).toBe('red');
+});
+
+test('CI is pending, green, or none when no check failed', () => {
+  const run = (conclusion, status = 'COMPLETED') => ({ __typename: 'CheckRun', status, conclusion });
+  expect(ciState([run('SUCCESS'), run(null, 'QUEUED')])).toBe('pending');
+  expect(ciState([run('SUCCESS'), run('SKIPPED'), run('NEUTRAL')])).toBe('green');
+  expect(ciState([])).toBe('none');
+  expect(ciState(undefined)).toBe('none');
 });

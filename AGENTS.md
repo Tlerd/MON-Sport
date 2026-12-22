@@ -11,7 +11,6 @@ Web app to book sports courts and join matches. Venue owners confirm by hand; V1
 - `pnpm db:sql "<sql>" | --file <path> [--db <name>]`: runs psql on local Postgres (`DATABASE_URL` in `apps/api/.env`); refuses non-local hosts, non-55432 ports, and URL options. Fast local read/seed (e.g. `--db monsport_preview`). Never Cloud SQL.
 - `pnpm map`: rewrites `@map.md`, the list of code files with their exported names. Read it to find a file. `pnpm check` fails when it is stale.
 - `pnpm docs:vi`: translates each changed file of `docs/en/` into `docs/vi/` (Hydrogen, then Haiku).
-- `pnpm maintain`: checks CI and live signals (`--dry-run`, `--once`), logs breaches, and opens or updates `maintain` issues.
 - `pnpm graph`: rebuilds code graph in `graphify-out/` (10-20s, no LLM, optional, needs `uv tool install graphifyy`). Writers run it before tracing. Use `graphify explain "<name>"` (callers/imports) and `graphify path "<A>" "<B>"`; skip noisy `graphify query`.
 
 Work is done when `pnpm check` passes. The git hook and CI run the same command. When a command hangs or fails, read `docs/en/van-hanh/**/*known-issues.md`.

@@ -19,7 +19,7 @@ The agy terminal sandbox can have no Node (`docs/en/van-hanh/2026/11/2026-11-02-
 
 Claude Code runs a subagent on the `model` in its `.claude/agents/` file, unless the call sets `model`, or on the session model when neither sets one. One coder does a step. Run `backend` and `frontend` together only when the contract in `packages/shared` is on the branch and their paths do not overlap. Then run `pnpm check` yourself (and `verify-flow` for a screen change), then a Reviewer round (below). The `qa` agent lists questions for the owner after the last step. `deployer` checks a deploy.
 
-Specialist subagents read their skill in `.agents/skills/` first. `db-engineer` (`db-migration-safety`) reviews a schema or migration change. `security-auditor` (`security-scan`) reviews a change to auth, tokens, logs, or personal data. Run them beside the Reviewer round of such a step; their findings join that round, and they never replace the Reviewer. `sre` (`sre-ops`) triages a `maintain` issue or an incident (section "Maintain").
+Specialist subagents read their skill in `.agents/skills/` first. `db-engineer` (`db-migration-safety`) reviews a schema or migration change. `security-auditor` (`security-scan`) reviews a change to auth, tokens, logs, or personal data. Run them beside the Reviewer round of such a step; their findings join that round, and they never replace the Reviewer. `sre` (`sre-ops`) triages an incident.
 
 ## Multi-agent modes (agy)
 
@@ -60,14 +60,6 @@ After a merge, if `@map.md` on `main` is stale, open `chore/map-refresh` with `p
 
 - `AGENTS.md`, section "Autonomy", holds the rules of an unattended run: the task list, the 2-round rule, and the end report.
 - You may create test data on the live service. Give each test account the name prefix `test-`.
-
-## Maintain
-
-- `pnpm maintain --once` reads CI and live signals (`scripts/maintain-bands.json`, repo root) and opens or updates issues labelled `maintain`.
-- Before the owner triages a live signal (`live_5xx`, `live_health`), the `sre` subagent may diagnose it: symptom, severity, cause, and the command it proposes. It changes nothing on the cloud.
-- Triage: the owner decides whether to fix now, schedule, or close with the label `maintain-dismissed` (review that metric's band on the next maintain edit).
-- Fix an accepted `maintain` issue on `fix/<slug>` through the normal PR, Reviewer, and `node scripts/merge.mjs <n>` flow. Never add `.skip`, `.only`, or `.todo`.
-- Add at least one regression test whose name includes the issue number, for example `#402: ...`.
 
 ## Other
 
