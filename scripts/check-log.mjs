@@ -1,4 +1,4 @@
-// Appends one JSON line per local `pnpm check` run so `scripts/maintain.mjs` can detect flaky tests
+// Appends one JSON line per local `pnpm check` run so the pre-commit hook can reuse a pass and a flaky test shows up
 // (a fail and a pass on the same working-tree hash). Never writes in CI and never changes `check.mjs` exit code.
 
 import { spawnSync } from 'node:child_process';

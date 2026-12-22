@@ -43,7 +43,6 @@ Dòng 5, 6, 8, 9, 27, 45, 46, 55, 56, 57, 58, 59, 60, 61, 69, 70, 71, 72, 76, 77
 |---|---|
 | Chạy `verify-flow` trên bản live: `node .agents/skills/verify-flow/scripts/run.mjs --target live` | Cần máy và tài khoản của người dùng (`D:/runenv/verify.env`). Agent không đăng nhập bản live bằng mật khẩu |
 | Kiểm UC-14 (Web Push) trên máy Android thật. Lần thử 21/10/2026 thất bại, sửa bởi PR #94 và #101, chưa thử lại | Cần máy thật |
-| Cài tác vụ Task Scheduler `MONSPORT-Maintain` chạy mỗi 30 phút: `node D:\MON-Sport\scripts\maintain.mjs --once` ("Run only when user is logged on") | Cấu hình trên máy người dùng, cần token `gh` và `gcloud` của người dùng |
 
 ## Đã chốt
 
@@ -51,12 +50,12 @@ Quy tắc còn hiệu lực. Lời gốc ở `docs/en/quyet-dinh/2026/12/2026-12
 
 | # | Quyết định | Ngày |
 |---|---|---|
+| 103 | Bỏ `ci-autofix` (bot sửa PR) và tác vụ Task Scheduler `MONSPORT-ci-autofix`. Bỏ `maintain.mjs` và `agent-parity`. Thay dòng 80 | 22/12/2026 |
 | 102 | Gỡ code Rust khỏi `main` và khỏi Docker image. Code và proxy nằm ở nhánh `backup/rust-api-rs` | 22/12/2026 |
 | 101 | Dừng chuyển toàn bộ backend sang Rust. Chỉ chuyển chỗ nào đo được là chậm do CPU hoặc bộ nhớ server, và bạn duyệt từng chỗ (ADR 0011). Thay dòng 93 đến 96, 98 và 100 | 22/12/2026 |
 | 99 | Tài liệu trong `docs/en/` và `docs/vi/` xếp theo loại, rồi năm, rồi tháng: `docs/<en\|vi>/<loại>/<YYYY>/<MM>/<YYYY-MM-DD>-<tên>.md`. Ngày là ngày tạo tài liệu. Hai bản en và vi giữ cùng đường dẫn. `README.md` của một loại nằm ngay trong thư mục loại | 07/12/2026 |
 | 92 | Tài liệu chia hai phần: `docs/en/` là bản gốc tiếng Anh, agent chỉ đọc và sửa bản này. `docs/vi/` là bản dịch tiếng Việt cho người dùng, do Hydrogen hoặc Haiku dịch (`pnpm docs:vi`). Sửa phần nguồn sự thật của ADR 0002 (ADR 0010) | 05/12/2026 |
-| 81 | Model agy: coder Hydrogen, rồi Claude. Reviewer Neon, rồi Opus. Không có model Gemini dự phòng, vì các model Gemini dùng chung một hạn mức. Không dùng Argon (gói Google AI Pro không có). `ci-autofix` mặc định `gemini-4-hydrogen-medium`. Phiên Antigravity tự lên plan thì dùng Orchestrator (Neon High lên plan, Hydrogen High thực thi). Coder headless nhận plan của Claude Code nên chạy Hydrogen. Swarm bỏ ngày 10/12/2026. Thay dòng 67, 68 và phần Argon của dòng 73, 75, 80 | 03/12/2026 |
-| 80 | Lệnh cho steward trên PR: ghi tên model ở đầu comment, rồi `:` hoặc xuống dòng, ví dụ `carbon: review lại`. Tên ngắn `hydrogen`, `neon`, `carbon` chạy bản `-high`. Tên đầy đủ `gemini-4-<tên>-<mức>` chạy đúng bản đó. `<model>: stop` dừng steward | 29/11/2026 |
+| 81 | Model agy: coder Hydrogen, rồi Claude. Reviewer Neon, rồi Opus. Không có model Gemini dự phòng, vì các model Gemini dùng chung một hạn mức. Không dùng Argon (gói Google AI Pro không có). `ci-autofix` (đã bỏ, dòng 103) mặc định `gemini-4-hydrogen-medium`. Phiên Antigravity tự lên plan thì dùng Orchestrator (Neon High lên plan, Hydrogen High thực thi). Coder headless nhận plan của Claude Code nên chạy Hydrogen. Swarm bỏ ngày 10/12/2026. Thay dòng 67, 68 và phần Argon của dòng 73, 75, 80 | 03/12/2026 |
 | 79 | Bước nặng (tiền, đồng thời, schema, dữ liệu cá nhân, lỗi khó của fix ladder) có thêm lượt Reviewer `gemini-4-carbon-high` song song với Neon. Claude Code đối chiếu hai kết quả. Bỏ ngày 10/12/2026 (chủ dự án đồng ý): chỉ còn Neon | 29/11/2026 |
 | 75 | Khi Claude hết token tuần (quá 94%), `agy-run.mjs` bỏ mọi model `claude-*` và chạy tiếp trên Gemini. Phiên agy kiêm lên plan và review lần cuối. Reviewer vẫn là một phiên agy mới `--strong-only` | 20/11/2026 |
 | 74 | PR chỉ đổi tài liệu Markdown (`docs/`, `PROGRESS.md`, `COMPLETED.md`, `HUMAN_DECISIONS.md`, `README.md`) không chạy Reviewer agy. Claude Code đọc diff và đăng marker. Code, CI/CD, deploy, bảo mật, `AGENTS.md` và skill vẫn có Reviewer. Mở rộng 10/12/2026 (chủ dự án đồng ý): PR không khớp quy tắc nào của `.github/approval-policy.json` cũng không chạy Reviewer agy | 20/11/2026 |
