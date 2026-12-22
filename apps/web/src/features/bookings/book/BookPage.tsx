@@ -10,8 +10,6 @@ import {
   ApiError,
   errorMessage,
   api,
-  DURATIONS,
-  fitsAnyDuration,
   formatDay,
   hhmm,
   slotAt as at,
@@ -20,11 +18,32 @@ import { Calendar, ChevronLeft, Clock, MapPin, Phone } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { CourtArt } from '../../../components/CourtArt.tsx';
-import { SlotGrid } from '../../../components/SlotGrid.tsx';
+import type { SlotCellInfo } from '../../../components/slotGridModel.ts';
 import { BookingSummary } from './BookingSummary.tsx';
+import { CourtPicker } from './CourtPicker.tsx';
 import { useCourtAvailability } from './useCourtAvailability.ts';
 
 const NOTICE = 'App mới ra mắt. Hãy gọi chủ sân và xem kỹ thông tin trước khi đặt.';
+
+function fitsSelectedDuration(
+  cells: Record<string, SlotCellInfo[]>,
+  courtId: string,
+  startMinute: number,
+  nextDuration: number,
+  closesAt: number,
+  date: string,
+): boolean {
+  if (!courtId || startMinute + nextDuration > closesAt) return false;
+  const now = new Date();
+  const pastBefore = date === vnDateString(now) ? minuteOfDayVN(now) : -1;
+  const courtCells = cells[courtId] ?? [];
+  for (let t = startMinute; t < startMinute + nextDuration; t += 30) {
+    if (t < pastBefore) return false;
+    const cell = courtCells.find((c) => c.startMinute === t);
+    if (cell && cell.status !== 'free') return false;
+  }
+  return true;
+}
 
 export interface BookPageProps {
   user?: SessionUser | null;
@@ -81,6 +100,24 @@ export function BookPage({ user = null, onBooked }: BookPageProps = {}) {
     const dayStr = isToday ? 'hôm nay' : formatDay(vnDateString(dl));
     return `Chủ sân xác nhận trước ${timeStr} ${dayStr}. Bạn trả tiền tại sân.`;
   }, [selectedDate, selectedStart]);
+
+  function handleDurationChange(nextDuration: number) {
+    setDuration(nextDuration);
+    if (
+      selectedVenue &&
+      selectedStart !== null &&
+      !fitsSelectedDuration(
+        gridCells,
+        selectedCourtId,
+        selectedStart,
+        nextDuration,
+        selectedVenue.closesAt,
+        selectedDate,
+      )
+    ) {
+      setSelectedStart(null);
+    }
+  }
 
   async function handleSubmitBooking() {
     if (!user) {
@@ -216,29 +253,20 @@ export function BookPage({ user = null, onBooked }: BookPageProps = {}) {
 
               <p className="notice warnbox book-uc2-notice">{NOTICE}</p>
 
-              <SlotGrid
+              <CourtPicker
                 courts={selectedVenue.courts}
                 date={selectedDate}
                 cells={gridCells}
-                mode="pick"
-                selected={
-                  selectedCourtId && selectedStart !== null
-                    ? Array.from({ length: Math.floor(duration / 30) }, (_, i) => ({
-                        courtId: selectedCourtId,
-                        startMinute: selectedStart + i * 30,
-                      }))
-                    : null
-                }
-                onPick={(cId, minute) => {
-                  if (!fitsAnyDuration(minute, selectedVenue.closesAt)) return;
-                  setSelectedCourtId(cId);
-                  setSelectedStart(minute);
-                  const allowed = DURATIONS.filter((d) => minute + d <= selectedVenue.closesAt);
-                  const maxAllowed = allowed.length > 0 ? Math.max(...allowed) : 60;
-                  if (duration > maxAllowed) setDuration(maxAllowed);
-                }}
+                duration={duration}
                 opensAt={selectedVenue.opensAt}
                 closesAt={selectedVenue.closesAt}
+                selectedCourtId={selectedCourtId}
+                selectedStart={selectedStart}
+                onDurationChange={handleDurationChange}
+                onPick={(cId, minute) => {
+                  setSelectedCourtId(cId);
+                  setSelectedStart(minute);
+                }}
               />
             </div>
 
@@ -248,7 +276,7 @@ export function BookPage({ user = null, onBooked }: BookPageProps = {}) {
               selectedDate={selectedDate}
               selectedStart={selectedStart}
               duration={duration}
-              onDurationChange={setDuration}
+              onDurationChange={handleDurationChange}
               price={price}
               deadlineHint={deadlineHint}
               error={error}
