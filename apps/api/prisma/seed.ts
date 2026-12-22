@@ -196,7 +196,10 @@ export function buildDemoData(now: Date): DemoData {
 
 /** Empties the tables of the database at `url` and fills them. Refuses a URL that is not on localhost. */
 export async function seedDatabase(url: string, password: string, now: Date = new Date()): Promise<{ accounts: number; venues: number; matches: number }> {
-  if (!/@localhost[:/]/.test(url)) throw new Error('The seed runs only against a database on localhost.');
+  // A `host` parameter in the query overrides the host of the authority (Cloud SQL sockets use it).
+  const parsed = URL.canParse(url) ? new URL(url) : null;
+  if (!parsed || !['localhost', '127.0.0.1'].includes(parsed.hostname) || parsed.searchParams.has('host'))
+    throw new Error('The seed runs only against a database on localhost.');
   const passwordHash = await hash(password);
   const data = buildDemoData(now);
   const db = new pg.Client({ connectionString: url });
