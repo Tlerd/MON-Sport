@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 jobs:
-  # A skipped job counts as passed for scripts/merge.mjs (SKIPPED is in PASSED of scripts/ci-autofix.mjs).
+  # A skipped job counts as passed for scripts/merge.mjs (SKIPPED is in PASSED of `ciState` in scripts/merge.mjs).
   # A push to main always runs every job: deploy.yml compares with the serving revision, so main must be fully tested.
   # The jobs run on `ubuntu-latest`, which is free because the repository is public (since 2026-11-19).
   # The Postgres services use host port 55442.

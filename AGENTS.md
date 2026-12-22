@@ -11,7 +11,6 @@ Web app to book sports courts and join matches. Venue owners confirm by hand; V1
 - `pnpm db:sql "<sql>" | --file <path> [--db <name>]`: runs psql on local Postgres (`DATABASE_URL` in `apps/api/.env`); refuses non-local hosts, non-55432 ports, and URL options. Fast local read/seed (e.g. `--db monsport_preview`). Never Cloud SQL.
 - `pnpm map`: rewrites `@map.md`, the list of code files with their exported names. Read it to find a file. `pnpm check` fails when it is stale.
 - `pnpm docs:vi`: translates each changed file of `docs/en/` into `docs/vi/` (Hydrogen, then Haiku).
-- `pnpm maintain`: checks CI and live signals (`--dry-run`, `--once`), logs breaches, and opens or updates `maintain` issues.
 - `pnpm graph`: rebuilds code graph in `graphify-out/` (10-20s, no LLM, optional, needs `uv tool install graphifyy`). Writers run it before tracing. Use `graphify explain "<name>"` (callers/imports) and `graphify path "<A>" "<B>"`; skip noisy `graphify query`.
 
 Work is done when `pnpm check` passes. The git hook and CI run the same command. When a command hangs or fails, read `docs/en/van-hanh/**/*known-issues.md`.
@@ -61,7 +60,7 @@ The user starts work with "tiếp tục", "continue", or a goal. Take it to a re
 - Keep a task list and mark items done. Stop only when the next item needs the user or a rule blocks you (never end with a summary, offer to continue, or non-blocking decisions). Put user-only steps in `PROGRESS.md` and go on.
 - End each run with a short report: what is done, the pull requests merged, each one still open with the reason, the assumptions, the service URL, what is next.
 - When the intake or a brief leaves a decision open, choose what the intake supports best, or else the safer option. Write it under "Assumptions" with the reason. Record a decision that is costly to reverse in `docs/en/adr/`.
-- A finding of medium or higher still open after 2 review rounds, or autofix giving up: choose the safest fix, record the finding in the pull request and `PROGRESS.md`, post `<!-- review-accepted head=<sha> -->` on the pull request, and continue.
+- A finding of medium or higher still open after 2 review rounds: choose the safest fix, record the finding in the pull request and `PROGRESS.md`, post `<!-- review-accepted head=<sha> -->` on the pull request, and continue.
 - One branch and PR per brief step (`agent-workflow`). A PR that matches a rule of `.github/approval-policy.json` (money, concurrency, schema, personal data, auth, harness) gets the agy Reviewer (Neon) once per head, and `rule-review` on the matching rules for the first four. Any other PR: the session model reads the diff and posts the marker. Load `.agents/skills/agent-workflow/SKILL.md`.
 - A pull request that changes only `docs/**/*.md`, `PROGRESS.md`, `COMPLETED.md`, `HUMAN_DECISIONS.md`, or `README.md` skips the agy Reviewer: the session model reads the diff and posts the marker (`HUMAN_DECISIONS.md`, row 74).
 - Before a pull request that changes a screen, run the skill `verify-flow` locally. After a deploy, check the deploy run and `/api/health`; the owner runs `verify-flow` on live.

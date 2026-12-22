@@ -5,6 +5,8 @@ lang: en
 
 # Plan: Maintain phase (autonomous monitoring loop)
 
+Superseded 2026-12-22: the owner removed `scripts/maintain.mjs`, because no task ran it. Only the section "Gaps for SLO calculation" is still used, by the skill `sre-ops`.
+
 Status: approved, 2026-11-10. The project owner approved the plan and the order of the 4 phases ("Duyệt, merge"). Phase 1 starts after the F-028 PR chain merges.
 
 Status (2026-12-03): phase 1 is complete (PR #316): `scripts/maintain.mjs`, `scripts/maintain-bands.json`, `scripts/check-log.mjs`, and the tests. Phase 2 (`chore/maintain-diagnose`), phase 3, and phase 4 remain open. The questions in the "Open items" section moved into `HUMAN_DECISIONS.md`: row 76 (`ANTHROPIC_API_KEY`), row 77 (Telegram), and the row for the Task Scheduler task `MONSPORT-Maintain`.

@@ -20,9 +20,20 @@
 
 import { spawnSync } from 'node:child_process';
 import { changedPaths, decide, parsePolicy, policyBlockers, requirementsFor, sameHead } from './approval-policy.mjs';
-import { ciState } from './ci-autofix.mjs';
 
 export { changedPaths };
+
+const FAILED = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR']);
+const PASSED = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL']);
+
+/** 'red' when a check failed, 'pending' while one runs, 'green' when all passed, 'none' without checks. */
+export function ciState(rollup = []) {
+  if (!rollup?.length) return 'none';
+  const results = rollup.map((c) => (c.__typename === 'StatusContext' ? c.state : c.status === 'COMPLETED' ? c.conclusion : 'PENDING'));
+  if (results.some((r) => FAILED.has(r))) return 'red';
+  if (results.every((r) => PASSED.has(r))) return 'green';
+  return 'pending';
+}
 
 const MARKER = /<!--\s*review\s+head=([0-9a-f]{7,40})\s+high=(\d+)\s+medium=(\d+)\s*-->/g;
 

@@ -149,3 +149,11 @@ Lời gốc: "Giờ chỉ cần thay đổi rust chỗ lâu thôi, kế hoạch 
 | 96 | Hạ Cloud Run từ `--memory=512Mi` xuống `--memory=256Mi` sau khi chỉ còn Rust (bước 15)? | Hạ, nếu số đo ở bước 5 cho RSS `<= 128 MiB` khi có tải | Bước 15 | ADR 0011 |
 | 100 | Không xóa hẳn NestJS. Ở bước 16, giữ code cũ trên nhánh `archive/nestjs-api` kèm tag để làm backup, rồi mới gỡ khỏi `main`. Code Rust nằm riêng, ráp với NestJS qua proxy | 09/12/2026 |
 | 98 | Chuyển backend sang Rust (Axum + SQLx) theo cách strangler: Rust chạy cạnh NestJS trên cùng database, chuyển từng module. Làm bản thử (bước 1 đến 5) trước, rồi xét cổng đi tiếp hay dừng (ADR 0011) | 07/12/2026 |
+
+## Lưu trữ ngày 22/12/2026 (dòng 103 thay)
+
+Lời gốc: "Đồng ý hết" (bỏ `ci-autofix`, `maintain.mjs` và `agent-parity`); "Bỏ" (bỏ `ci-autofix` và tác vụ Task Scheduler).
+
+| # | Quyết định | Mặc định | Chặn | Nguồn |
+|---|---|---|---|---|
+| 80 | Lệnh cho steward trên PR: ghi tên model ở đầu comment, rồi `:` hoặc xuống dòng, ví dụ `carbon: review lại`. Tên ngắn `hydrogen`, `neon`, `carbon` chạy bản `-high`. Tên đầy đủ `gemini-4-<tên>-<mức>` chạy đúng bản đó. `<model>: stop` dừng steward | 29/11/2026 |
