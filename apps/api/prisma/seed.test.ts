@@ -98,5 +98,6 @@ describe('demo seed', () => {
 
   it('AC-2: the seed refuses a database that is not on localhost', async () => {
     await expect(seedDatabase('postgresql://u:p@db.example.com:5432/x', 'x')).rejects.toThrow('localhost');
+    await expect(seedDatabase('postgresql://u:p@localhost:5432/x?host=db.example.com', 'x')).rejects.toThrow('localhost');
   });
 });
