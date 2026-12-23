@@ -6,6 +6,7 @@ use std::sync::Arc;
 use monsport_api::app::{AppState, AuthState, api_router};
 use monsport_api::config::Config;
 use monsport_api::modules::database::{Clock, health_pool, main_pool};
+use monsport_api::modules::express_parity::express_parity;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -30,12 +31,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         api_router(),
     );
 
-    let app = router.with_state(AppState {
+    let app = express_parity(router.with_state(AppState {
         db,
         health_pool: health,
         clock,
         auth,
-    });
+    }));
     let listener = tokio::net::TcpListener::bind(config.addr).await?;
     axum::serve(
         listener,

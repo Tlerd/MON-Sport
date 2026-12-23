@@ -15,7 +15,7 @@ use crate::shared::messages::{
 };
 
 use super::accounts::create_user;
-use super::extract::{ClientIp, JsonBody};
+use super::extract::{ClientIp, JsonBody, SentJsonBody};
 use super::guard::{AuthUser, OwnerUserStaff, RoleGuard, compute_session_user};
 use super::session::{clear_session_cookie, format_session_cookie, issue_session};
 use super::throttle::ThrottleService;
@@ -63,7 +63,7 @@ fn start_session_headers(
 pub async fn register(
     State(state): State<AppState>,
     ClientIp(ip): ClientIp,
-    JsonBody(body): JsonBody,
+    SentJsonBody(body): SentJsonBody,
 ) -> Result<(StatusCode, HeaderMap, Json<SessionUser>), AppError> {
     let input = validate_register(&body).map_err(AppError::bad_request)?;
     let throttle =

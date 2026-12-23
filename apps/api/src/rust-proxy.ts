@@ -1,8 +1,10 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
+import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
 const DEFAULT_TARGET = 'http://127.0.0.1:3001';
+const DRAIN_MS = 8_000;
 
 export type SignalSource = Pick<NodeJS.EventEmitter, 'once' | 'off'>;
 
@@ -172,4 +174,25 @@ export function startRust(
     onExit(1);
   });
   return child;
+}
+
+@Injectable()
+export class RustDrain implements OnApplicationShutdown {
+  private child: ChildProcess | undefined;
+
+  watch(child: ChildProcess): void {
+    this.child = child;
+  }
+
+  onApplicationShutdown(_signal?: string, timeoutMs = DRAIN_MS): Promise<void> {
+    const child = this.child;
+    if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+      child.once('exit', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
 }

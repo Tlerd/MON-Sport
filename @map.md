@@ -43,6 +43,10 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - mod.rs
 - pool.rs: HEALTH_TIMEOUT, IDLE_PING_THRESHOLD, should_ping_idle, main_pool, health_pool
 
+## apps/api-rs/src/modules/
+- express_parity.rs: express_parity
+- mod.rs: access_tokens, admin, auth, database, express_parity, finance, …
+
 ## apps/api-rs/src/modules/finance/
 - handlers.rs: get_financials, router
 - mod.rs: handlers, period, service
@@ -51,9 +55,6 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 
 ## apps/api-rs/src/modules/health/
 - mod.rs: get
-
-## apps/api-rs/src/modules/
-- mod.rs: access_tokens, admin, auth, database, finance, health, …
 
 ## apps/api-rs/src/modules/notifications/
 - handlers.rs: list, read_all, read_one, router

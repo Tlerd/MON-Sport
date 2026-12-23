@@ -16,7 +16,7 @@ use monsport_api::shared::booking::Role;
 use monsport_api::shared::booking_time::to_unix_ms;
 use monsport_api::shared::messages::{
     LEGAL_DOCS_VERSION, MSG_ACCOUNT_LOCKED, MSG_BAD_CREDENTIALS, MSG_CONSENT, MSG_FORBIDDEN,
-    MSG_LOGIN_INVALID, MSG_NAME, MSG_PASSWORD_LENGTH, MSG_PHONE_TAKEN, MSG_TOO_MANY_ATTEMPTS,
+    MSG_INVALID, MSG_LOGIN_INVALID, MSG_PASSWORD_LENGTH, MSG_PHONE_TAKEN, MSG_TOO_MANY_ATTEMPTS,
     MSG_UNAUTHORIZED, MSG_WEAK_PASSWORD,
 };
 use serde_json::{Value, json};
@@ -397,7 +397,7 @@ async fn ac_4_register_validates_fields_skill_and_body_limits() -> Result<(), Bo
         .body(Body::from("name=Lan&phone=0901112277"))?;
     let (form_status, _, form_body) = send(&f.app, form_req).await?;
     assert_eq!(form_status, StatusCode::BAD_REQUEST);
-    assert_eq!(form_body["message"], MSG_NAME);
+    assert_eq!(form_body["message"], MSG_INVALID);
     Ok(())
 }
 

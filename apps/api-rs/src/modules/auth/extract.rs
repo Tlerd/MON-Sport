@@ -5,7 +5,7 @@ use axum::body::Bytes;
 use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Request};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode, header};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::error::AppError;
 use crate::shared::messages::MSG_INVALID;
@@ -57,27 +57,26 @@ fn is_json_content_type(headers: &HeaderMap) -> bool {
             || (sub.len() > 5 && sub[sub.len() - 5..].eq_ignore_ascii_case("+json")))
 }
 
+fn too_large() -> AppError {
+    AppError::Http {
+        status: StatusCode::PAYLOAD_TOO_LARGE,
+        body: json!({ "statusCode": 413, "message": "request entity too large" }),
+    }
+}
+
 async fn read_json<S: Send + Sync>(req: Request, state: &S) -> Result<Option<Value>, AppError> {
     let is_json = is_json_content_type(req.headers());
     let is_framed = req.headers().contains_key(header::CONTENT_LENGTH)
         || req.headers().contains_key(header::TRANSFER_ENCODING);
     let bytes = Bytes::from_request(req, state).await.map_err(|rej| {
         if rej.status() == StatusCode::PAYLOAD_TOO_LARGE {
-            AppError::nestjs(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "Payload Too Large",
-                "request entity too large",
-            )
+            too_large()
         } else {
             AppError::bad_request(MSG_INVALID)
         }
     })?;
     if bytes.len() > MAX_JSON_BYTES {
-        return Err(AppError::nestjs(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "Payload Too Large",
-            "request entity too large",
-        ));
+        return Err(too_large());
     }
     if !is_json || (bytes.is_empty() && !is_framed) {
         return Ok(None);

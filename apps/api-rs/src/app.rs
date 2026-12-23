@@ -8,6 +8,7 @@ use sqlx::PgPool;
 use crate::config::{Config, DEV_SESSION_SECRET};
 use crate::modules::auth::Passwords;
 use crate::modules::database::Clock;
+use crate::modules::express_parity::express_parity;
 use crate::modules::{access_tokens, admin, auth, finance, health, notifications, staff, venues};
 
 #[derive(Clone)]
@@ -89,5 +90,5 @@ pub fn api_router() -> Router<AppState> {
 }
 
 pub fn build_router(state: AppState) -> Router {
-    api_router().with_state(state)
+    express_parity(api_router().with_state(state))
 }

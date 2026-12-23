@@ -6,7 +6,7 @@ import { Controller, Get, HttpException, type INestApplication, Module } from '@
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { matchesRoute, parseRustRoutes, rustHealthGuard, rustProxy, startRust, waitForRust } from './rust-proxy.js';
+import { matchesRoute, parseRustRoutes, RustDrain, rustHealthGuard, rustProxy, startRust, waitForRust } from './rust-proxy.js';
 
 describe('parseRustRoutes', () => {
   it('splits, trims and drops entries without a leading slash', () => {
@@ -343,5 +343,38 @@ describe('startRust', () => {
     await closed;
     expect(exitCalled).toBe(false);
     expect(signalsB.listenerCount('SIGINT')).toBe(0);
+  });
+});
+
+describe('RustDrain', () => {
+  const exited = (child: ReturnType<typeof startRust>) => child?.exitCode !== null || child.signalCode !== null;
+  const start = (script: string) => startRust(process.execPath, () => undefined, { args: ['-e', script], signals: new EventEmitter() })!;
+
+  it('AC-4: closing the app waits for the Rust child to exit', async () => {
+    const moduleRef = await Test.createTestingModule({ providers: [RustDrain] }).compile();
+    const app = moduleRef.createNestApplication();
+    await app.init();
+    const child = start('setTimeout(() => {}, 500)');
+    app.get(RustDrain).watch(child);
+    await app.close();
+    expect(exited(child)).toBe(true);
+    expect(child.exitCode).toBe(0);
+  });
+
+  it('AC-4: kills a child that does not drain in time', async () => {
+    const drain = new RustDrain();
+    const child = start('setInterval(() => {}, 1000)');
+    drain.watch(child);
+    await drain.onApplicationShutdown(undefined, 100);
+    expect(exited(child)).toBe(true);
+  });
+
+  it('AC-4: resolves at once without a child or after the child is gone', async () => {
+    const drain = new RustDrain();
+    await drain.onApplicationShutdown();
+    const child = start('process.exit(0)');
+    await new Promise((resolve) => child.once('exit', resolve));
+    drain.watch(child);
+    await drain.onApplicationShutdown();
   });
 });

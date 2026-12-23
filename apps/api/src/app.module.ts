@@ -14,8 +14,10 @@ import { OtpModule } from './modules/otp/otp.module.js';
 import { PushModule } from './modules/push/push.module.js';
 import { StaffModule } from './modules/staff/staff.module.js';
 import { VenuesModule } from './modules/venues/venues.module.js';
+import { RustDrain } from './rust-proxy.js';
 
 @Module({
   imports: [DatabaseModule, HealthModule, AuthModule, VenuesModule, BookingsModule, MatchesModule, AdminModule, NotificationsModule, FinanceModule, PushModule, OtpModule, StaffModule, McpModule, AccessTokensModule, OAuthModule],
+  providers: [RustDrain],
 })
 export class AppModule {}

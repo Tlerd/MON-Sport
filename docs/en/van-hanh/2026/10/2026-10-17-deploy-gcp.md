@@ -203,6 +203,14 @@ Setup completed on 17/10/2026:
 
 To deploy again manually, open the Actions tab, select `deploy`, and click `Run workflow`.
 
+### Routes that Rust serves
+
+The deploy workflow sets `RUST_ROUTES`. This variable lists the path prefixes that NestJS forwards to the Rust server in the same container. Every NestJS route under a listed prefix must exist in `apps/api-rs`.
+
+To send all traffic back to NestJS, set `RUST_ROUTES=off` in `.github/workflows/deploy.yml`. A deploy merges variables, so removing the line alone keeps the old value.
+
+On `SIGTERM`, NestJS closes its server and then waits for the Rust process to exit. After 8 seconds it stops the Rust process.
+
 ## 10. View logs, stop
 
 - View logs: `gcloud run services logs read monsport --region=$Region --limit=50`.

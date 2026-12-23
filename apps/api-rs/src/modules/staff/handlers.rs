@@ -6,7 +6,7 @@ use axum::routing::{get, post};
 
 use crate::app::AppState;
 use crate::error::AppError;
-use crate::modules::auth::{JsonBody, OwnerOnly, RoleGuard};
+use crate::modules::auth::{OwnerOnly, RoleGuard, SentJsonBody};
 use crate::shared::account_input::validate_create_staff;
 use crate::shared::admin_views::StaffView;
 use crate::shared::convert::path_uuid;
@@ -17,7 +17,7 @@ pub async fn create_staff(
     RoleGuard(user, _): RoleGuard<OwnerOnly>,
     State(state): State<AppState>,
     Path(raw_venue): Path<String>,
-    JsonBody(body): JsonBody,
+    SentJsonBody(body): SentJsonBody,
 ) -> Result<(StatusCode, Json<StaffView>), AppError> {
     let venue_id = path_uuid(&raw_venue)?;
     let input = validate_create_staff(&body).map_err(AppError::bad_request)?;

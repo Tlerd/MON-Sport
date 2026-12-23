@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::error::AppError;
-use crate::modules::auth::{AdminOnly, JsonBody, RoleGuard};
+use crate::modules::auth::{AdminOnly, JsonBody, RoleGuard, SentJsonBody};
 use crate::shared::account_input::{validate_create_owner, validate_user_search};
 use crate::shared::admin_views::AccountView;
 use crate::shared::booking::Role;
@@ -19,7 +19,7 @@ use super::{accounts_db, stats_handlers};
 pub async fn create_owner(
     RoleGuard(_, _): RoleGuard<AdminOnly>,
     State(state): State<AppState>,
-    JsonBody(body): JsonBody,
+    SentJsonBody(body): SentJsonBody,
 ) -> Result<(StatusCode, Json<AccountView>), AppError> {
     let input = validate_create_owner(&body).map_err(AppError::bad_request)?;
     let now_ms = instant_ms(state.clock.now())?;
