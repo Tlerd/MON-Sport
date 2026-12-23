@@ -41,7 +41,19 @@
         "apps/api/src/modules/staff/",
         "apps/api/src/modules/database/",
         "apps/api/src/modules/admin/",
-        "apps/api/src/modules/mcp/"
+        "apps/api/src/modules/mcp/",
+        "apps/api-rs/migrations/",
+        "apps/api-rs/src/modules/bookings/",
+        "apps/api-rs/src/modules/matches/",
+        "apps/api-rs/src/modules/finance/",
+        "apps/api-rs/src/modules/auth/",
+        "apps/api-rs/src/modules/otp/",
+        "apps/api-rs/src/modules/oauth/",
+        "apps/api-rs/src/modules/access_tokens/",
+        "apps/api-rs/src/modules/staff/",
+        "apps/api-rs/src/modules/database/",
+        "apps/api-rs/src/modules/admin/",
+        "apps/api-rs/src/modules/mcp/"
       ],
       "require": ["rule-review"]
     }

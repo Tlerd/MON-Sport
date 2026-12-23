@@ -107,12 +107,20 @@ if (!process.env.CI && !process.env.DATABASE_URL && !(await portOpen(55432))) {
 }
 
 const sourceDirs = ['apps', 'packages'].filter((dir) => existsSync(join(root, dir)));
+const hasRustApi = existsSync(join(root, 'apps/api-rs/Cargo.toml'));
 const steps = [
   ['tests', 'vitest run --reporter=dot'],
   ...(sourceDirs.length
     ? [
         ['types', 'pnpm -r --if-present run typecheck'],
         ['boundaries', `depcruise ${sourceDirs.join(' ')} --output-type err-long`],
+      ]
+    : []),
+  ...(hasRustApi
+    ? [
+        ['rust-fmt', 'cargo fmt --manifest-path apps/api-rs/Cargo.toml --check'],
+        ['rust-clippy', 'cargo clippy --manifest-path apps/api-rs/Cargo.toml --all-targets -- -D warnings'],
+        ['rust-tests', 'cargo test --manifest-path apps/api-rs/Cargo.toml -- --test-threads=1'],
       ]
     : []),
 ];

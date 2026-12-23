@@ -1,0 +1,786 @@
+{
+  "freeRanges": [
+    {
+      "name": "empty future day",
+      "input": {
+        "date": "2026-11-21",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T10:00:00+07:00",
+        "busy": []
+      },
+      "expected": [
+        {
+          "startAt": "2026-11-20T23:00:00.000Z",
+          "endAt": "2026-11-21T16:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "today with booking cuts start at next 30m mark",
+      "input": {
+        "date": "2026-11-20",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T10:00:00+07:00",
+        "busy": [
+          {
+            "startAt": "2026-11-20T19:00:00+07:00",
+            "endAt": "2026-11-20T20:00:00+07:00"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "startAt": "2026-11-20T03:30:00.000Z",
+          "endAt": "2026-11-20T12:00:00.000Z"
+        },
+        {
+          "startAt": "2026-11-20T13:00:00.000Z",
+          "endAt": "2026-11-20T16:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "now on 30m mark skips that mark",
+      "input": {
+        "date": "2026-11-20",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T10:30:00+07:00",
+        "busy": []
+      },
+      "expected": [
+        {
+          "startAt": "2026-11-20T04:00:00.000Z",
+          "endAt": "2026-11-20T16:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "now 1ms after 30m mark skips next mark",
+      "input": {
+        "date": "2026-11-20",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T03:30:00.001Z",
+        "busy": []
+      },
+      "expected": [
+        {
+          "startAt": "2026-11-20T04:00:00.000Z",
+          "endAt": "2026-11-20T16:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "adjacent bookings leave no gap",
+      "input": {
+        "date": "2026-11-20",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T10:00:00+07:00",
+        "busy": [
+          {
+            "startAt": "2026-11-20T19:00:00+07:00",
+            "endAt": "2026-11-20T20:00:00+07:00"
+          },
+          {
+            "startAt": "2026-11-20T20:00:00+07:00",
+            "endAt": "2026-11-20T21:00:00+07:00"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "startAt": "2026-11-20T03:30:00.000Z",
+          "endAt": "2026-11-20T12:00:00.000Z"
+        },
+        {
+          "startAt": "2026-11-20T14:00:00.000Z",
+          "endAt": "2026-11-20T16:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "unsorted overlapping bookings",
+      "input": {
+        "date": "2026-11-20",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T10:00:00+07:00",
+        "busy": [
+          {
+            "startAt": "2026-11-20T20:00:00+07:00",
+            "endAt": "2026-11-20T21:00:00+07:00"
+          },
+          {
+            "startAt": "2026-11-20T19:00:00+07:00",
+            "endAt": "2026-11-20T20:30:00+07:00"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "startAt": "2026-11-20T03:30:00.000Z",
+          "endAt": "2026-11-20T12:00:00.000Z"
+        },
+        {
+          "startAt": "2026-11-20T14:00:00.000Z",
+          "endAt": "2026-11-20T16:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "gap shorter than 1h dropped",
+      "input": {
+        "date": "2026-11-21",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T10:00:00+07:00",
+        "busy": [
+          {
+            "startAt": "2026-11-21T06:00:00+07:00",
+            "endAt": "2026-11-21T09:30:00+07:00"
+          },
+          {
+            "startAt": "2026-11-21T10:00:00+07:00",
+            "endAt": "2026-11-21T23:00:00+07:00"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "gap equal 1h kept",
+      "input": {
+        "date": "2026-11-21",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T10:00:00+07:00",
+        "busy": [
+          {
+            "startAt": "2026-11-21T06:00:00+07:00",
+            "endAt": "2026-11-21T09:00:00+07:00"
+          },
+          {
+            "startAt": "2026-11-21T10:00:00+07:00",
+            "endAt": "2026-11-21T23:00:00+07:00"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "startAt": "2026-11-21T02:00:00.000Z",
+          "endAt": "2026-11-21T03:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "past day",
+      "input": {
+        "date": "2026-11-19",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T10:00:00+07:00",
+        "busy": []
+      },
+      "expected": []
+    },
+    {
+      "name": "after closing",
+      "input": {
+        "date": "2026-11-20",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T23:10:00+07:00",
+        "busy": []
+      },
+      "expected": []
+    },
+    {
+      "name": "30m before closing leaves 30m < 1h",
+      "input": {
+        "date": "2026-11-20",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T22:00:00+07:00",
+        "busy": []
+      },
+      "expected": []
+    },
+    {
+      "name": "90m before closing leaves exact 1h",
+      "input": {
+        "date": "2026-11-20",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T21:30:00+07:00",
+        "busy": []
+      },
+      "expected": [
+        {
+          "startAt": "2026-11-20T15:00:00.000Z",
+          "endAt": "2026-11-20T16:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "closing at 24:00",
+      "input": {
+        "date": "2026-11-21",
+        "opensAt": 480,
+        "closesAt": 1440,
+        "now": "2026-11-20T10:00:00+07:00",
+        "busy": []
+      },
+      "expected": [
+        {
+          "startAt": "2026-11-21T01:00:00.000Z",
+          "endAt": "2026-11-21T17:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "overnight crossing midnight",
+      "input": {
+        "date": "2026-11-21",
+        "opensAt": 0,
+        "closesAt": 1440,
+        "now": "2026-11-20T10:00:00+07:00",
+        "busy": [
+          {
+            "startAt": "2026-11-20T23:30:00+07:00",
+            "endAt": "2026-11-21T08:00:00+07:00"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "startAt": "2026-11-21T01:00:00.000Z",
+          "endAt": "2026-11-21T17:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "year 0000",
+      "input": {
+        "date": "0000-01-01",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T10:00:00+07:00",
+        "busy": []
+      },
+      "expected": []
+    },
+    {
+      "name": "year 0001",
+      "input": {
+        "date": "0001-01-01",
+        "opensAt": 360,
+        "closesAt": 1380,
+        "now": "2026-11-20T10:00:00+07:00",
+        "busy": []
+      },
+      "expected": []
+    }
+  ],
+  "startOfDayVN": [
+    {
+      "date": "2026-11-21",
+      "expected": "2026-11-20T17:00:00.000Z"
+    },
+    {
+      "date": "1970-01-01",
+      "expected": "1969-12-31T17:00:00.000Z"
+    },
+    {
+      "date": "0001-01-01",
+      "expected": "0000-12-31T17:00:00.000Z"
+    },
+    {
+      "date": "0000-01-01",
+      "expected": "-000001-12-31T17:00:00.000Z"
+    }
+  ],
+  "minuteOfDayVN": [
+    {
+      "at": "2026-11-20T12:00:00Z",
+      "expected": 1140
+    },
+    {
+      "at": "2026-11-20T17:00:00Z",
+      "expected": 0
+    },
+    {
+      "at": "2026-11-20T16:59:00Z",
+      "expected": 1439
+    }
+  ],
+  "isOnGrid": [
+    {
+      "at": "2026-11-20T19:00:00+07:00",
+      "expected": true
+    },
+    {
+      "at": "2026-11-20T19:30:00+07:00",
+      "expected": true
+    },
+    {
+      "at": "2026-11-20T19:15:00+07:00",
+      "expected": false
+    }
+  ],
+  "isLongEnough": [
+    {
+      "startAt": "2026-11-20T19:00:00+07:00",
+      "endAt": "2026-11-20T20:00:00+07:00",
+      "expected": true
+    },
+    {
+      "startAt": "2026-11-20T19:00:00+07:00",
+      "endAt": "2026-11-20T19:30:00+07:00",
+      "expected": false
+    }
+  ],
+  "bookingPrice": [
+    {
+      "startAt": "2026-11-20T16:30:00+07:00",
+      "endAt": "2026-11-20T18:00:00+07:00",
+      "priceNormal": 80000,
+      "pricePeak": 120000,
+      "expected": 160000
+    },
+    {
+      "startAt": "2026-11-20T21:30:00+07:00",
+      "endAt": "2026-11-20T22:30:00+07:00",
+      "priceNormal": 80000,
+      "pricePeak": 120000,
+      "expected": 100000
+    },
+    {
+      "startAt": "2026-11-20T17:00:00+07:00",
+      "endAt": "2026-11-20T18:00:00+07:00",
+      "priceNormal": 80001,
+      "pricePeak": 120001,
+      "expected": 120001
+    }
+  ],
+  "confirmDeadline": [
+    {
+      "requestedAt": "2026-11-20T10:00:00+07:00",
+      "startAt": "2026-11-20T20:00:00+07:00",
+      "expected": "2026-11-20T05:00:00.000Z"
+    },
+    {
+      "requestedAt": "2026-11-20T18:30:00+07:00",
+      "startAt": "2026-11-20T20:00:00+07:00",
+      "expected": "2026-11-20T12:00:00.000Z"
+    }
+  ],
+  "userCancelDecision": [
+    {
+      "status": "CONFIRMED",
+      "startAt": "2026-11-20T20:00:00+07:00",
+      "now": "2026-11-20T13:00:00+07:00",
+      "expected": "ALLOW"
+    },
+    {
+      "status": "CONFIRMED",
+      "startAt": "2026-11-20T20:00:00+07:00",
+      "now": "2026-11-20T15:00:00+07:00",
+      "expected": "CALL_OWNER"
+    },
+    {
+      "status": "CONFIRMED",
+      "startAt": "2026-11-20T20:00:00+07:00",
+      "now": "2026-11-20T14:00:00+07:00",
+      "expected": "ALLOW"
+    },
+    {
+      "status": "CONFIRMED",
+      "startAt": "2026-11-20T20:00:00+07:00",
+      "now": "2026-11-20T07:00:00.001Z",
+      "expected": "CALL_OWNER"
+    },
+    {
+      "status": "PENDING",
+      "startAt": "2026-11-20T20:00:00+07:00",
+      "now": "2026-11-20T19:59:00+07:00",
+      "expected": "ALLOW"
+    },
+    {
+      "status": "PENDING",
+      "startAt": "2026-11-20T20:00:00+07:00",
+      "now": "2026-11-20T20:00:00+07:00",
+      "expected": "NONE"
+    },
+    {
+      "status": "REJECTED",
+      "startAt": "2026-11-20T20:00:00+07:00",
+      "now": "2026-11-20T10:00:00+07:00",
+      "expected": "NONE"
+    }
+  ],
+  "vnDateString": [
+    {
+      "at": "2026-11-15T17:30:00Z",
+      "expected": "2026-11-16"
+    },
+    {
+      "at": "2026-11-22T16:59:59Z",
+      "expected": "2026-11-22"
+    },
+    {
+      "at": "2026-11-22T17:00:00Z",
+      "expected": "2026-11-23"
+    }
+  ],
+  "isRealDate": [
+    {
+      "ymd": "2026-11-20",
+      "expected": true
+    },
+    {
+      "ymd": "2028-02-29",
+      "expected": true
+    },
+    {
+      "ymd": "0000-01-01",
+      "expected": true
+    },
+    {
+      "ymd": "2026-02-30",
+      "expected": false
+    },
+    {
+      "ymd": "2027-02-29",
+      "expected": false
+    },
+    {
+      "ymd": "2026-13-45",
+      "expected": false
+    },
+    {
+      "ymd": "2026-1-1",
+      "expected": false
+    },
+    {
+      "ymd": "abc",
+      "expected": false
+    }
+  ],
+  "addDaysYmd": [
+    {
+      "ymd": "2026-11-20",
+      "days": 7,
+      "expected": "2026-11-27"
+    },
+    {
+      "ymd": "2026-11-20",
+      "days": -7,
+      "expected": "2026-11-13"
+    },
+    {
+      "ymd": "2026-12-31",
+      "days": 1,
+      "expected": "2027-01-01"
+    },
+    {
+      "ymd": "2027-01-01",
+      "days": -1,
+      "expected": "2026-12-31"
+    },
+    {
+      "ymd": "2028-02-28",
+      "days": 1,
+      "expected": "2028-02-29"
+    }
+  ],
+  "vnWeekRange": [
+    {
+      "ymd": "2026-11-23",
+      "expected": {
+        "weekStart": "2026-11-23",
+        "weekEnd": "2026-11-29",
+        "from": "2026-11-22T17:00:00.000Z",
+        "to": "2026-11-29T17:00:00.000Z"
+      }
+    },
+    {
+      "ymd": "2026-11-22",
+      "expected": {
+        "weekStart": "2026-11-16",
+        "weekEnd": "2026-11-22",
+        "from": "2026-11-15T17:00:00.000Z",
+        "to": "2026-11-22T17:00:00.000Z"
+      }
+    },
+    {
+      "ymd": "2026-11-20",
+      "expected": {
+        "weekStart": "2026-11-16",
+        "weekEnd": "2026-11-22",
+        "from": "2026-11-15T17:00:00.000Z",
+        "to": "2026-11-22T17:00:00.000Z"
+      }
+    },
+    {
+      "ymd": "2026-12-02",
+      "expected": {
+        "weekStart": "2026-11-30",
+        "weekEnd": "2026-12-06",
+        "from": "2026-11-29T17:00:00.000Z",
+        "to": "2026-12-06T17:00:00.000Z"
+      }
+    },
+    {
+      "ymd": "2027-01-01",
+      "expected": {
+        "weekStart": "2026-12-28",
+        "weekEnd": "2027-01-03",
+        "from": "2026-12-27T17:00:00.000Z",
+        "to": "2027-01-03T17:00:00.000Z"
+      }
+    },
+    {
+      "ymd": "2028-02-29",
+      "expected": {
+        "weekStart": "2028-02-28",
+        "weekEnd": "2028-03-05",
+        "from": "2028-02-27T17:00:00.000Z",
+        "to": "2028-03-05T17:00:00.000Z"
+      }
+    }
+  ],
+  "legalDocsVersion": "2026-12-03",
+  "isWeakPassword": [
+    { "password": "matkhau123", "phone": "0901112233", "expected": true },
+    { "password": "PASSWORD123", "phone": "0901112233", "expected": true },
+    { "password": "12345678", "phone": "0901112233", "expected": true },
+    { "password": "mon-sport", "phone": "0901112233", "expected": true },
+    { "password": "mon sport", "phone": "0901112233", "expected": true },
+    { "password": "aaaaaaaaaa", "phone": "0901112233", "expected": true },
+    { "password": "😀😀😀😀😀😀😀😀", "phone": "0901112233", "expected": true },
+    { "password": "😀😃😄😁", "phone": "0901112233", "expected": false },
+    { "password": "0901112233x", "phone": "0901112233", "expected": true },
+    { "password": "abc901112233", "phone": "0901112233", "expected": true },
+    { "password": "0901112233", "phone": "", "expected": false },
+    { "password": "san-cau-long-2026", "phone": "0901112233", "expected": false },
+    { "password": "0901112234x", "phone": "0901112233", "expected": false }
+  ],
+  "registerRequest": [
+    {
+      "name": "valid minimal with spaces and unknown field",
+      "input": {
+        "name": "  Lan  ",
+        "phone": "0901112233",
+        "password": "san-cau-long-2026",
+        "consent": true,
+        "role": "ADMIN"
+      },
+      "expected": {
+        "ok": true,
+        "data": {
+          "name": "Lan",
+          "phone": "0901112233",
+          "password": "san-cau-long-2026",
+          "skillLevel": null,
+          "consent": true
+        }
+      }
+    },
+    {
+      "name": "valid with BOM trim and skillLevel",
+      "input": {
+        "name": "\ufeffLan\n",
+        "phone": "0901112234",
+        "password": "san-cau-long-2026",
+        "skillLevel": "INTERMEDIATE",
+        "consent": true
+      },
+      "expected": {
+        "ok": true,
+        "data": {
+          "name": "Lan",
+          "phone": "0901112234",
+          "password": "san-cau-long-2026",
+          "skillLevel": "INTERMEDIATE",
+          "consent": true
+        }
+      }
+    },
+    {
+      "name": "8 UTF-16 code unit (4 code point) emoji password",
+      "input": {
+        "name": "Lan",
+        "phone": "0901112233",
+        "password": "😀😃😄😁",
+        "consent": true
+      },
+      "expected": { "ok": false, "message": "Mật khẩu có ít nhất 8 ký tự" }
+    },
+    {
+      "name": "valid 8 code point emoji password",
+      "input": {
+        "name": "Lan",
+        "phone": "0901112233",
+        "password": "😀😃😄😁😀😃😄😁",
+        "consent": true
+      },
+      "expected": {
+        "ok": true,
+        "data": {
+          "name": "Lan",
+          "phone": "0901112233",
+          "password": "😀😃😄😁😀😃😄😁",
+          "skillLevel": null,
+          "consent": true
+        }
+      }
+    },
+    {
+      "name": "weak repeated surrogate pair password",
+      "input": {
+        "name": "Lan",
+        "phone": "0901112233",
+        "password": "😀😀😀😀😀😀😀😀",
+        "consent": true
+      },
+      "expected": { "ok": false, "message": "Mật khẩu này quá dễ đoán. Hãy chọn mật khẩu khác" }
+    },
+    {
+      "name": "non-object body",
+      "input": null,
+      "expected": { "ok": false, "message": "Dữ liệu không hợp lệ" }
+    },
+    {
+      "name": "blank trimmed name",
+      "input": { "name": "   ", "phone": "0901112233", "password": "san-cau-long-2026", "consent": true },
+      "expected": { "ok": false, "message": "Tên có từ 1 tới 100 ký tự" }
+    },
+    {
+      "name": "missing name",
+      "input": { "phone": "0901112233", "password": "san-cau-long-2026", "consent": true },
+      "expected": { "ok": false, "message": "Tên có từ 1 tới 100 ký tự" }
+    },
+    {
+      "name": "name 100 code points (101 UTF-16 code units)",
+      "input": {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
+        "phone": "0901112233",
+        "password": "san-cau-long-2026",
+        "consent": true
+      },
+      "expected": {
+        "ok": true,
+        "data": {
+          "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
+          "phone": "0901112233",
+          "password": "san-cau-long-2026",
+          "skillLevel": null,
+          "consent": true
+        }
+      }
+    },
+    {
+      "name": "name 101 code points (102 UTF-16 code units)",
+      "input": {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
+        "phone": "0901112233",
+        "password": "san-cau-long-2026",
+        "consent": true
+      },
+      "expected": { "ok": false, "message": "Tên có từ 1 tới 100 ký tự" }
+    },
+    {
+      "name": "missing phone",
+      "input": { "name": "Lan", "password": "san-cau-long-2026", "consent": true },
+      "expected": { "ok": false, "message": "Dữ liệu không hợp lệ" }
+    },
+    {
+      "name": "bad phone format",
+      "input": { "name": "Lan", "phone": "090111223", "password": "san-cau-long-2026", "consent": false },
+      "expected": { "ok": false, "message": "Số điện thoại có 10 chữ số và bắt đầu bằng 0" }
+    },
+    {
+      "name": "7 UTF-16 code unit password",
+      "input": { "name": "Lan", "phone": "0901112233", "password": "😀😃😄a", "consent": true },
+      "expected": { "ok": false, "message": "Mật khẩu có ít nhất 8 ký tự" }
+    },
+    {
+      "name": "129 char password",
+      "input": {
+        "name": "Lan",
+        "phone": "0901112233",
+        "password": "ababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababa",
+        "consent": true
+      },
+      "expected": { "ok": false, "message": "Mật khẩu dài tối đa 128 ký tự" }
+    },
+    {
+      "name": "null skillLevel",
+      "input": { "name": "Lan", "phone": "0901112233", "password": "san-cau-long-2026", "skillLevel": null, "consent": false },
+      "expected": { "ok": false, "message": "Dữ liệu không hợp lệ" }
+    },
+    {
+      "name": "consent false",
+      "input": { "name": "Lan", "phone": "0901112233", "password": "san-cau-long-2026", "consent": false },
+      "expected": { "ok": false, "message": "Bạn cần đồng ý với thông báo bảo vệ dữ liệu cá nhân" }
+    },
+    {
+      "name": "weak password",
+      "input": { "name": "Lan", "phone": "0901112233", "password": "matkhau123", "consent": true },
+      "expected": { "ok": false, "message": "Mật khẩu này quá dễ đoán. Hãy chọn mật khẩu khác" }
+    }
+  ],
+  "loginRequest": [
+    {
+      "name": "valid with unknown field",
+      "input": { "phone": "0901234567", "password": "x", "extra": 1 },
+      "expected": { "ok": true }
+    },
+    {
+      "name": "bad phone",
+      "input": { "phone": "123", "password": "test-password" },
+      "expected": { "ok": false, "message": "Số điện thoại hoặc mật khẩu không hợp lệ" }
+    },
+    {
+      "name": "empty password",
+      "input": { "phone": "0901234567", "password": "" },
+      "expected": { "ok": false, "message": "Số điện thoại hoặc mật khẩu không hợp lệ" }
+    },
+    {
+      "name": "non-object",
+      "input": null,
+      "expected": { "ok": false, "message": "Số điện thoại hoặc mật khẩu không hợp lệ" }
+    }
+  ],
+  "consentInput": [
+    {
+      "name": "valid with unknown field",
+      "input": { "consent": true, "extra": "ignored" },
+      "expected": { "ok": true }
+    },
+    {
+      "name": "empty object",
+      "input": {},
+      "expected": { "ok": false, "message": "Bạn cần đồng ý với thông báo bảo vệ dữ liệu cá nhân" }
+    },
+    {
+      "name": "consent false",
+      "input": { "consent": false },
+      "expected": { "ok": false, "message": "Bạn cần đồng ý với thông báo bảo vệ dữ liệu cá nhân" }
+    },
+    {
+      "name": "consent string true",
+      "input": { "consent": "true" },
+      "expected": { "ok": false, "message": "Bạn cần đồng ý với thông báo bảo vệ dữ liệu cá nhân" }
+    }
+  ],
+  "sessionCookie": {
+    "userId": "0199a1b2-0000-7000-8000-000000000001",
+    "now": "2026-11-20T10:00:00+07:00",
+    "expected": "0199a1b2-0000-7000-8000-000000000001.1797735600000.K3CEDb2iGqtzSmoPgDJjmskVx2VOBUjOim4Qe6NQDIE"
+  }
+}

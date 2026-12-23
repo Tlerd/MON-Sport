@@ -31,6 +31,7 @@ const as = (who: string | null) => {
 };
 const editVenue = (who: string | null, venue: string, body: object) => as(who).patch(`/api/owner/venues/${ids[venue] ?? venue}`, body);
 const editCourt = (who: string | null, court: string, body: object) => as(who).patch(`/api/owner/courts/${ids[court] ?? court}`, body);
+// Booking routes are not in Rust yet: they stay on the in-process app, over the same database.
 const ask = (start: string, end: string, court = 'A1') =>
   request(app.getHttpServer())
     .post('/api/bookings')

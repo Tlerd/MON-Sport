@@ -1,0 +1,90 @@
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::DefaultBodyLimit;
+use axum::routing::{get, post};
+use sqlx::PgPool;
+
+use crate::config::{Config, DEV_SESSION_SECRET};
+use crate::modules::auth::Passwords;
+use crate::modules::database::Clock;
+use crate::modules::{admin, auth, health, staff, venues};
+
+#[derive(Clone)]
+pub struct AuthState {
+    pub session_secret: Arc<str>,
+    pub secure_cookies: bool,
+    pub passwords: Passwords,
+}
+
+impl std::fmt::Debug for AuthState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AuthState")
+            .field("session_secret", &"[REDACTED]")
+            .field("secure_cookies", &self.secure_cookies)
+            .field("passwords", &self.passwords)
+            .finish()
+    }
+}
+
+impl Default for AuthState {
+    fn default() -> Self {
+        Self::new(DEV_SESSION_SECRET, false)
+    }
+}
+
+impl AuthState {
+    pub fn new(session_secret: &str, secure_cookies: bool) -> Self {
+        Self {
+            session_secret: Arc::from(session_secret),
+            secure_cookies,
+            passwords: Passwords::new(),
+        }
+    }
+
+    pub fn from_config(config: &Config) -> Self {
+        Self::new(&config.session_secret, config.is_production)
+    }
+}
+
+#[derive(Clone)]
+pub struct AppState {
+    pub db: PgPool,
+    pub health_pool: PgPool,
+    pub clock: Arc<dyn Clock>,
+    pub auth: AuthState,
+}
+
+impl AppState {
+    pub fn new(db: PgPool, health_pool: PgPool, clock: Arc<dyn Clock>) -> Self {
+        Self {
+            db,
+            health_pool,
+            clock,
+            auth: AuthState::default(),
+        }
+    }
+}
+
+pub fn api_router() -> Router<AppState> {
+    Router::new()
+        .route("/api/health", get(health::get))
+        .route("/api/venues", get(venues::list_venues))
+        .route(
+            "/api/courts/{id}/availability",
+            get(venues::get_availability),
+        )
+        .route("/api/auth/register", post(auth::register))
+        .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/logout", post(auth::logout))
+        .route("/api/auth/me", get(auth::me))
+        .route("/api/auth/consent", post(auth::consent))
+        .merge(venues::owner_router())
+        .merge(staff::router())
+        .merge(admin::router())
+        .layer(DefaultBodyLimit::max(auth::extract::MAX_JSON_BYTES))
+}
+
+pub fn build_router(state: AppState) -> Router {
+    api_router().with_state(state)
+}
