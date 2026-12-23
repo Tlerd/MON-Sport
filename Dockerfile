@@ -3,7 +3,7 @@
 
 FROM node:26-slim AS build
 WORKDIR /app
-RUN npm install --global pnpm@12.3.4
+RUN npm install --global pnpm@12.10.0
 COPY . .
 RUN pnpm install --frozen-lockfile \
  && pnpm --filter @monsport/web build \
