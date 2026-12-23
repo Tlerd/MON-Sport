@@ -250,3 +250,76 @@ describe('setupApp: security headers on every response', () => {
     expect((await page()).headers['cross-origin-opener-policy']).toBeUndefined();
   });
 });
+
+describe('HTTP caching in serveWeb and serveMobile', () => {
+  let app: NestExpressApplication;
+
+  beforeAll(async () => {
+    const webDir = mkdtempSync(join(tmpdir(), 'monsport-web-cache-'));
+    writeFileSync(join(webDir, 'index.html'), '<!doctype html><div id="web-root"></div>');
+    writeFileSync(join(webDir, 'sw.js'), 'self.addEventListener("fetch", () => {});');
+    writeFileSync(join(webDir, 'manifest.webmanifest'), '{"name":"MONSPORT"}');
+    writeFileSync(join(webDir, 'icon-192.png'), 'png');
+    mkdirSync(join(webDir, 'assets'), { recursive: true });
+    writeFileSync(join(webDir, 'assets', 'main-abc123.js'), 'console.log("web-asset")');
+
+    const mobileDir = mkdtempSync(join(tmpdir(), 'monsport-mobile-cache-'));
+    writeFileSync(join(mobileDir, 'index.html'), '<!doctype html><div id="mobile-root"></div>');
+    mkdirSync(join(mobileDir, 'assets'), { recursive: true });
+    writeFileSync(join(mobileDir, 'assets', 'icon-def456.png'), 'png');
+    mkdirSync(join(mobileDir, '_expo', 'static', 'js', 'web'), { recursive: true });
+    writeFileSync(join(mobileDir, '_expo', 'static', 'js', 'web', 'entry-789.js'), 'console.log("expo-asset")');
+
+    const moduleRef = await Test.createTestingModule({ imports: [TestModule] }).compile();
+    app = setupApp(moduleRef.createNestApplication<NestExpressApplication>());
+    serveMobile(app, mobileDir);
+    serveWeb(app, webDir);
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it('CACHE-1: hashed build assets under /assets/, /app/assets/, and /app/_expo/static/ are immutable for 1 year', async () => {
+    for (const path of ['/assets/main-abc123.js', '/app/assets/icon-def456.png', '/app/_expo/static/js/web/entry-789.js']) {
+      const res = await request(app.getHttpServer()).get(path).expect(200);
+      expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    }
+  });
+
+  it('CACHE-2: index.html and non-hashed build files send Cache-Control: no-cache with ETag revalidation', async () => {
+    const htmlPaths = ['/', '/index.html', '/chu-san/yeu-cau', '/app/', '/app/index.html', '/app/lich-cua-toi'];
+    for (const path of htmlPaths) {
+      const res = await request(app.getHttpServer()).get(path).set('Accept', 'text/html').expect(200);
+      expect(res.headers['cache-control']).toBe('no-cache');
+      expect(res.headers.etag).toBeTruthy();
+      await request(app.getHttpServer())
+        .get(path)
+        .set('Accept', 'text/html')
+        .set('If-None-Match', res.headers.etag!)
+        .expect(304);
+    }
+
+    for (const path of ['/sw.js', '/manifest.webmanifest', '/icon-192.png']) {
+      const res = await request(app.getHttpServer()).get(path).expect(200);
+      expect(res.headers['cache-control']).toBe('no-cache');
+      expect(res.headers.etag).toBeTruthy();
+    }
+  });
+
+  it('CACHE-3: a missing asset returns 404 without an immutable header', async () => {
+    for (const path of ['/assets/missing-123.js', '/app/assets/missing-123.js', '/app/_expo/static/missing.js']) {
+      const res = await request(app.getHttpServer()).get(path).expect(404);
+      expect(res.headers['cache-control'] ?? '').not.toContain('immutable');
+    }
+  });
+
+  it('CACHE-4: API responses do not receive public or max-age caching headers', async () => {
+    const res = await request(app.getHttpServer()).get('/api/ping').expect(200);
+    const cacheControl = res.headers['cache-control'] ?? '';
+    expect(cacheControl).not.toContain('public');
+    expect(cacheControl).not.toContain('max-age');
+    expect(cacheControl).not.toContain('immutable');
+  });
+});

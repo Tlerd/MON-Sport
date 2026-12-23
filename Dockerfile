@@ -14,10 +14,10 @@ FROM node:26-slim
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends openssl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
-ENV NODE_ENV=production WEB_DIST=/app/apps/web/dist PORT=8080
+ENV NODE_ENV=production WEB_DIST=/app/apps/web/dist PORT=8080 MIGRATE_ON_START=1
 COPY --from=build /app /app
 WORKDIR /app/apps/api
 USER node
 EXPOSE 8080
-# Migrations run before the server starts. Prisma takes an advisory lock. An instance that waits too long for it fails, and Cloud Run starts it again.
-CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && exec node dist/main.js"]
+# Migrations run in dist/main.js when pending before the server starts. Prisma takes an advisory lock; if it fails, the container exits and Cloud Run restarts it.
+CMD ["node", "dist/main.js"]
