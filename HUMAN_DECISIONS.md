@@ -51,6 +51,7 @@ Quy tắc còn hiệu lực. Lời gốc ở `docs/en/quyet-dinh/2026/12/2026-12
 | # | Quyết định | Ngày |
 |---|---|---|
 | 103 | Bỏ `ci-autofix` (bot sửa PR) và tác vụ Task Scheduler `MONSPORT-ci-autofix`. Bỏ `maintain.mjs` và `agent-parity`. Thay dòng 80 | 22/12/2026 |
+| 104 | Làm tiếp việc chuyển toàn bộ backend sang Rust, từ bước 9 của kế hoạch Rust. Thay dòng 101 và 102. Chỉ dùng model Claude. Push một lần khi làm xong. NestJS được giữ trên một nhánh hoặc tag backup trước khi gỡ | 24/12/2026 |
 | 102 | Gỡ code Rust khỏi `main` và khỏi Docker image. Code và proxy nằm ở nhánh `backup/rust-api-rs` | 22/12/2026 |
 | 101 | Dừng chuyển toàn bộ backend sang Rust. Chỉ chuyển chỗ nào đo được là chậm do CPU hoặc bộ nhớ server, và bạn duyệt từng chỗ (ADR 0011). Thay dòng 93 đến 96, 98 và 100 | 22/12/2026 |
 | 99 | Tài liệu trong `docs/en/` và `docs/vi/` xếp theo loại, rồi năm, rồi tháng: `docs/<en\|vi>/<loại>/<YYYY>/<MM>/<YYYY-MM-DD>-<tên>.md`. Ngày là ngày tạo tài liệu. Hai bản en và vi giữ cùng đường dẫn. `README.md` của một loại nằm ngay trong thư mục loại | 07/12/2026 |

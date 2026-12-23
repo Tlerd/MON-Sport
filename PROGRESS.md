@@ -1,6 +1,6 @@
 # Progress
 
-This file holds what git and the tests cannot show. Rewrite it in place when the next step changes. Done features are in `COMPLETED.md`. Decisions that need the user are in `HUMAN_DECISIONS.md`. History is in git. Updated: 2026-12-22. The agent workflow and the models are in `AGENTS.md`, `.agents/skills/agent-workflow/SKILL.md`, and `HUMAN_DECISIONS.md` row 81.
+This file holds what git and the tests cannot show. Rewrite it in place when the next step changes. Done features are in `COMPLETED.md`. Decisions that need the user are in `HUMAN_DECISIONS.md`. History is in git. Updated: 2026-12-24. The agent workflow and the models are in `AGENTS.md`, `.agents/skills/agent-workflow/SKILL.md`, and `HUMAN_DECISIONS.md` row 81.
 
 ## Current state
 
@@ -14,7 +14,7 @@ This file holds what git and the tests cannot show. Rewrite it in place when the
 
 - `docs/en/requirements/2026/10/2026-10-16-intake-monsport-v1.md` is the source of truth (ADR 0002).
 - The stack: NestJS 12, React 19 + Vite 8, PostgreSQL (18 locally and in CI), Prisma 7 from pull request 1, Zod 4, SSE for real-time updates.
-- The backend stays NestJS; Rust only for measured slow endpoints (ADR 0011). Documents live at `docs/en/<type>/<YYYY>/<MM>/<YYYY-MM-DD>-<slug>.md` (row 99).
+- The backend moves to Rust in full (ADR 0011, amendment of 2026-12-24; row 104). Documents live at `docs/en/<type>/<YYYY>/<MM>/<YYYY-MM-DD>-<slug>.md` (row 99).
 - The API is ESM and builds with SWC, because Nest needs decorator metadata. `packages/shared` ships TypeScript source.
 
 ## Waiting for the owner
@@ -27,7 +27,7 @@ This file holds what git and the tests cannot show. Rewrite it in place when the
 ## Next step for agents
 
 00b. Token savings (owner OK 2026-12-22, "phần 4"): `scripts/pr-open.mjs` opens the draft PR with the attribution lines and the Allowed paths built from the diff. `scripts/review-post.mjs` posts the Reviewer output in full with the marker. The Reader work (mass reading) goes to agy plan mode. The mobile build and the CI mobile flow are off (`apps/mobile` code stays; turn them on when the web version runs stable).
-00. Rust: removed from `main` (owner OK 2026-12-22, `HUMAN_DECISIONS.md` row 102). Code and proxy are on the branch `backup/rust-api-rs`. Port an endpoint only when a measurement shows that server CPU or memory makes it slow and the owner approves (ADR 0011 amendment). The `oracle-target.ts` indirection of the API e2e tests (`ORACLE_BASE_URL`) is now unused: a later chore can fold it back.
+00. Rust (row 104): the full migration runs again on the local branch `feat/rust-full-migration`. Steps 1 to 8 are in; the deploy sets no `RUST_ROUTES`. Next: step 9 (`bookings`) of `docs/en/design/2026/12/2026-12-07-rust-migration-plan.md`. Claude models only, one push at the end. Keep NestJS on a backup branch or tag before step 16.
 
 0. F-043 steps 1 to 3 merged (web pages live). Step 4 (app pages) waits until the web pages run stable live (`docs/en/design/2026/11/2026-11-10-ke-hoach-v2.md`, web first). F-044 steps 1 and 2 merged (web consent gate). Step 3 (app gate) waits until the web gate runs stable live. Next: brief F-045 (self-service account deletion and data download) per `docs/en/phap-ly/2026/12/2026-12-03-kiem-tra-ra-mat.md`. Follow-up: `CreateStaffRequest` still requires `consent: true`, but the API ignores it since F-044. Drop the field and the owner's checkbox in a later step.
 
