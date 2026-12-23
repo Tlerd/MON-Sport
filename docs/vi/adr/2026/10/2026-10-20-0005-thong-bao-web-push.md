@@ -1,4 +1,4 @@
-<!-- vi: translated from docs/en/adr/2026/10/2026-10-20-0005-thong-bao-web-push.md sha256:c6b69361f4b0. Edit the English file, then run pnpm docs:vi. -->
+<!-- vi: translated from docs/en/adr/2026/10/2026-10-20-0005-thong-bao-web-push.md sha256:2ded3f6b4951. Edit the English file, then run pnpm docs:vi. -->
 # 0005: Gửi Web Push từ mọi instance API qua trigger, LISTEN và giành dòng bằng pushedAt
 
 Status: Accepted
@@ -28,7 +28,7 @@ Chọn phương án 2.
   - 1 kết nối `LISTEN lobby` (ADR 0004).
   - 1 kết nối `LISTEN push`.
 
-  Với nhóm Prisma mặc định, mỗi instance tối đa 10+2+1+1 = 14. Hai instance (`--max-instances=2`) tối đa 28, vượt giới hạn 25 của `db-f1-micro`. Trước F-014, con số là 2 x (10+2+1) = 26, cũng vượt. **Quyết định:** đặt `max: 6` cho `PrismaPg` trong `prisma.service.ts` (hằng `POOL_MAX`). Mỗi instance còn tối đa 6+2+1+1 = 10 kết nối. Hai instance tối đa 20 trên 25, biên còn lại là 5. Biên này quan trọng, vì Cloud SQL dành riêng một số kết nối cho quản trị, và `prisma migrate deploy` lúc khởi động dùng thêm một kết nối ngắn. Nhóm Prisma chỉ đầy khi tải đột biến. Khi tăng `POOL_MAX`, đếm lại theo công thức trên. Nếu cần thêm kết nối, dùng chung một kết nối `LISTEN` cho hai kênh.
+  Với nhóm Prisma mặc định, mỗi instance tối đa 10+2+1+1 = 14. Hai instance (`--max-instances=2`) tối đa 28, vượt giới hạn 25 của `db-f1-micro`. Trước F-014, con số là 2 x (10+2+1) = 26, cũng vượt. **Quyết định:** đặt `max: 6` cho `PrismaPg` trong `prisma.service.ts` (hằng `POOL_MAX`). Mỗi instance còn tối đa 6+2+1+1 = 10 kết nối. Hai instance tối đa 20 trên 25, biên còn lại là 5. Biên này quan trọng, vì Cloud SQL dành riêng một số kết nối cho quản trị, và `prisma migrate deploy` lúc khởi động dùng thêm một kết nối ngắn. Nhóm Prisma chỉ đầy khi tải đột biến. Khi tăng `POOL_MAX`, đếm lại theo công thức trên. Nếu cần thêm kết nối, dùng chung một kết nối `LISTEN` cho hai kênh. Khi `RUST_ROUTES` được đặt, nhóm Prisma có 3 kết nối, vì Rust mở nhóm kết nối riêng (ADR 0011, sửa đổi ngày 2026-12-24).
 - **(d) Gửi tốt nhất có thể.** Không có hàng đợi bền. Hai trường hợp làm mất thông báo đẩy:
   - Dòng được tạo lúc không instance nào nghe (khởi động lại, kết nối rớt trong 1 giây). Dòng giữ `pushedAt` rỗng, và bộ gửi không bù lại lúc khởi động.
   - Tiến trình chết sau khi giành dòng và trước khi gửi xong. `pushedAt` đã có giá trị, nên không instance nào gửi lại.
