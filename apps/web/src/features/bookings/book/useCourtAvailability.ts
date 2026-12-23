@@ -1,5 +1,5 @@
 import { addDaysYmd, vnDateString, type VenueView } from '@monsport/shared';
-import { api, fitsAnyDuration, slotAt as at } from '@monsport/client';
+import { api, slotAt as at } from '@monsport/client';
 import { useEffect, useMemo, useState } from 'react';
 import type { SlotCellInfo } from '../../../components/SlotGrid.tsx';
 import { formatDayChip } from '../../../lib/dates.ts';
@@ -55,9 +55,7 @@ export function useCourtAvailability(routeVenueId?: string) {
         for (let m = selectedVenue.opensAt; m < selectedVenue.closesAt; m += 30) {
           const slotStart = new Date(at(selectedDate, m)).toISOString();
           const slotEnd = new Date(at(selectedDate, m + 30)).toISOString();
-          const isFree =
-            fitsAnyDuration(m, selectedVenue.closesAt) &&
-            res.free.some((r) => slotStart >= r.startAt && slotEnd <= r.endAt);
+          const isFree = res.free.some((r) => slotStart >= r.startAt && slotEnd <= r.endAt);
           courtCells.push({
             startMinute: m,
             status: isFree ? 'free' : 'taken',
@@ -79,15 +77,13 @@ export function useCourtAvailability(routeVenueId?: string) {
     for (const court of selectedVenue.courts) {
       const courtCells = cells[court.id];
       if (courtCells) {
-        mapped[court.id] = courtCells.map((c) =>
-          fitsAnyDuration(c.startMinute, selectedVenue.closesAt) ? c : { ...c, status: 'taken' as const },
-        );
+        mapped[court.id] = courtCells;
       } else {
         mapped[court.id] = [];
         for (let m = selectedVenue.opensAt; m < selectedVenue.closesAt; m += 30) {
           mapped[court.id].push({
             startMinute: m,
-            status: fitsAnyDuration(m, selectedVenue.closesAt) ? 'free' : 'taken',
+            status: 'free',
           });
         }
       }

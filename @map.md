@@ -287,6 +287,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/web/src/features/bookings/book/
 - BookPage.tsx: BookPageProps, BookPage
 - BookingSummary.tsx: BookingSummary
+- CourtPicker.tsx: CourtPickerProps, CourtPicker
 - useCourtAvailability.ts: useCourtAvailability
 
 ## apps/web/src/features/finance/

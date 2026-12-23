@@ -70,7 +70,7 @@ describe('Venues to BookPage (F-017, F-033)', () => {
     );
   }
 
-  it('AC-7: guest opens /san, sees 2 venue cards linking to /san/<id>, and clicking one opens its SlotGrid and full UC-2 notice', async () => {
+  it('AC-7: guest opens /san, sees 2 venue cards linking to /san/<id>, and clicking one opens its court picker and full UC-2 notice', async () => {
     setupFetch();
     const { container } = renderAt('/san');
 
@@ -85,7 +85,7 @@ describe('Venues to BookPage (F-017, F-033)', () => {
 
     fireEvent.click(link1);
     expect(await screen.findByRole('heading', { name: 'Cầu lông A' })).toBeTruthy();
-    expect(container.querySelector('.slot-grid')).toBeTruthy();
+    expect(container.querySelector('.court-picker')).toBeTruthy();
     expect(screen.getAllByText(NOTICE)).toHaveLength(1);
   });
 

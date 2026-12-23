@@ -10,6 +10,7 @@ import '@fontsource/big-shoulders-display/700';
 import '@fontsource/big-shoulders-display/800';
 import './app/theme.css';
 import './app/styles.css';
+import './app/book-picker.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,0 +1,189 @@
+.court-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+@media (min-width: 900px) {
+  .court-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.court-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  align-content: start;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  min-width: 0;
+}
+
+.court-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.court-card-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.court-card-title h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.court-card-sport {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.court-card-price {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.court-tools {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+
+.court-tool {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.court-tool-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.court-windows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.court-windows .chip {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.court-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+
+.slot-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--lime-soft);
+  color: var(--ink);
+  text-align: center;
+  transition: border-color .12s, background .12s, box-shadow .12s;
+}
+
+.slot-start.free:not(:disabled):hover {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.slot-start.free.peak {
+  background: var(--amber-soft);
+  border-color: #E7C99C;
+}
+
+.slot-start.free.on,
+.slot-start.free.peak.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--lime);
+}
+
+.slot-start.free.on .slot-start-price,
+.slot-start.free.peak.on .slot-start-price {
+  color: #fff;
+}
+
+.slot-start.free.on .slot-start-peak {
+  background: rgba(201, 240, 77, .2);
+  color: var(--lime);
+}
+
+.slot-start:disabled {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--ink3);
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.slot-start:disabled .slot-start-time {
+  text-decoration: line-through;
+}
+
+.slot-start-time {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.slot-start-price {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink2);
+  line-height: 1.2;
+}
+
+.slot-start-sub {
+  font-size: 11px;
+  color: var(--ink3);
+  line-height: 1.2;
+}
+
+.slot-start-peak {
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(16, 25, 21, .08);
+  color: #8A6300;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.court-empty {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink2);
+  font-size: 13px;
+  text-align: center;
+}

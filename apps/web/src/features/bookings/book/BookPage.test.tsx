@@ -46,7 +46,7 @@ describe('BookPage (F-017)', () => {
     vi.useRealTimers();
   });
 
-  function setupFetch(options: { authed?: boolean; phone?: string } = {}) {
+  function setupFetch(options: { authed?: boolean; phone?: string; freeGap?: boolean } = {}) {
     currentUser = options.authed ? user : null;
     const v = options.phone ? { ...venue, phone: options.phone } : venue;
     const fetchMock = vi.fn((url: string) => {
@@ -62,12 +62,27 @@ describe('BookPage (F-017)', () => {
       if (url.startsWith('/api/courts/court-1/availability')) {
         const u = new URL(url, 'http://localhost');
         const qDate = u.searchParams.get('date') ?? '2026-11-21';
-        const startAt = new Date(`${qDate}T06:00:00+07:00`).toISOString();
-        const endAt = new Date(`${qDate}T23:00:00+07:00`).toISOString();
+        const free = options.freeGap
+          ? [
+              {
+                startAt: new Date(`${qDate}T06:00:00+07:00`).toISOString(),
+                endAt: new Date(`${qDate}T11:00:00+07:00`).toISOString(),
+              },
+              {
+                startAt: new Date(`${qDate}T12:00:00+07:00`).toISOString(),
+                endAt: new Date(`${qDate}T23:00:00+07:00`).toISOString(),
+              },
+            ]
+          : [
+              {
+                startAt: new Date(`${qDate}T06:00:00+07:00`).toISOString(),
+                endAt: new Date(`${qDate}T23:00:00+07:00`).toISOString(),
+              },
+            ];
         return Promise.resolve({
           ok: true,
           status: 200,
-          json: () => Promise.resolve({ courtId: 'court-1', free: [{ startAt, endAt }] }),
+          json: () => Promise.resolve({ courtId: 'court-1', free }),
         });
       }
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) });
@@ -86,7 +101,7 @@ describe('BookPage (F-017)', () => {
     );
   }
 
-  it('AC-3: pick 16:30 of Sân 1 in Chiều, set the duration select to value 60 ("1 giờ"), click the Tối window chip: the summary shows "16:30–17:30" and the 17:00 cell of Sân 1 is selected', async () => {
+  it('AC-3: pick 16:30 of Sân 1 in Chiều, set the duration select to value 60 ("1 giờ"), click the Tối window chip: the summary shows "16:30–17:30" and 16:30 of Sân 1 stays selected', async () => {
     setupFetch({ authed: true });
     renderPage();
 
@@ -107,8 +122,10 @@ describe('BookPage (F-017)', () => {
 
     expect(screen.getByText('16:30–17:30')).toBeTruthy();
 
-    const cell1700 = screen.getByLabelText('Sân 1 17:00 trống');
-    expect(cell1700.classList.contains('selected')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /^Chiều/ }));
+    const cell1630After = screen.getByLabelText('Sân 1 16:30 trống');
+    expect(cell1630After.classList.contains('on')).toBe(true);
+    expect(cell1630After.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('AC-4: venue phone 0912345678, opens 06:00–23:00, notice text in full with no selection', async () => {
@@ -139,30 +156,30 @@ describe('BookPage (F-017)', () => {
     expect(callLink.getAttribute('href')).toBe('tel:0912345678');
   });
 
-  it('BookPage duration is clamped to largest allowed option when start cell changes', async () => {
-    setupFetch({ authed: true });
+  it('changing duration hides starts that do not fit and clears selectedStart if it no longer fits', async () => {
+    setupFetch({ authed: true, freeGap: true });
     renderPage();
 
     expect(await screen.findByRole('heading', { name: 'Cầu lông A' })).toBeTruthy();
 
-    const cell0600 = await screen.findByLabelText('Sân 1 06:00 trống');
-    fireEvent.click(cell0600);
+    const cell1000 = await screen.findByLabelText('Sân 1 10:00 trống');
+    fireEvent.click(cell1000);
+    expect(screen.getByText('10:00–11:00')).toBeTruthy();
 
     const durationSelect = screen.getByLabelText('Thời lượng') as HTMLSelectElement;
-    fireEvent.change(durationSelect, { target: { value: '180' } });
-    expect(durationSelect.value).toBe('180');
+    fireEvent.change(durationSelect, { target: { value: '90' } });
+    expect(durationSelect.value).toBe('90');
+    expect(screen.queryByText('10:00–11:30')).toBeNull();
+    expect(screen.getByText('Chưa chọn')).toBeTruthy();
 
+    fireEvent.change(durationSelect, { target: { value: '180' } });
     const toiChip = screen.getByRole('button', { name: /^Tối/ });
     fireEvent.click(toiChip);
-
-    const cell2200 = await screen.findByLabelText('Sân 1 22:00 trống');
-    fireEvent.click(cell2200);
-
-    expect((screen.getByLabelText('Thời lượng') as HTMLSelectElement).value).toBe('60');
-    expect(screen.getByText('22:00–23:00')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Sân 1 22:00/)).toBeNull();
+    expect(screen.getByLabelText('Sân 1 20:00 trống')).toBeTruthy();
   });
 
-  it('the 22:30 cell of Sân 1 is disabled', async () => {
+  it('the last hour before closing can be booked, and 22:30 is not offered', async () => {
     setupFetch({ authed: true });
     renderPage();
 
@@ -171,7 +188,8 @@ describe('BookPage (F-017)', () => {
     const toiChip = await screen.findByRole('button', { name: /^Tối/ });
     fireEvent.click(toiChip);
 
-    const cell2230 = (await screen.findByLabelText(/Sân 1 22:30/)) as HTMLButtonElement;
-    expect(cell2230.disabled).toBe(true);
+    fireEvent.click(await screen.findByLabelText('Sân 1 22:00 trống'));
+    expect(screen.getByText('22:00–23:00')).toBeTruthy();
+    expect(screen.queryByLabelText(/Sân 1 22:30/)).toBeNull();
   });
 });
