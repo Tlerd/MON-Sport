@@ -10,12 +10,13 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaService } from '../database/prisma.service.js';
 import { BookingsService } from './bookings.service.js';
 import { OwnerBookingsService } from './owner-bookings.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 const vn = (hhmm: string) => `2026-11-20T${hhmm}:00+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 const TAKEN = 'Khung giờ này vừa có người đặt';
 const GONE = 'Booking này không hủy được nữa';
 const NOT_FOUND = 'Không tìm thấy booking';
@@ -23,10 +24,10 @@ const BUSY = 'Yêu cầu đang được xử lý, hãy thử lại';
 const MISSING = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
+const http = () => oracleHttp(app)();
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
 const userCancel = (who: string | null, id: string) => as(who)(http().post(`/api/bookings/${id}/cancel`));
 const ownerCancel = (who: string | null, id: string) => as(who)(http().post(`/api/owner/bookings/${id}/cancel`));
 const mine = (who: string | null) => as(who)(http().get('/api/bookings/mine'));
@@ -65,19 +66,21 @@ const rows = () => db.booking.findMany({ orderBy: { id: 'asc' } });
 const row = (id: string) => db.booking.findUniqueOrThrow({ where: { id } });
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
+  db = oracleDb();
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 describe('with the database', () => {
   beforeEach(async () => {
-    clock.at = new Date(vn('10:00'));
+    await oracleClock.set(new Date(vn('10:00')));
     await db.$executeRawUnsafe('TRUNCATE "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
     const passwordHash = await hash('test-password');
     const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
@@ -121,14 +124,14 @@ describe('with the database', () => {
 
     it('AC-3: a confirmed booking with 7 hours left is cancelled', async () => {
       const id = await book('An', 'A1', '20:00', '21:00', 'CONFIRMED');
-      clock.at = new Date(vn('13:00'));
+      await oracleClock.set(new Date(vn('13:00')));
       const res = await userCancel('An', id).expect(200);
       expect(res.body).toMatchObject({ status: 'CANCELLED', cancelledAt: new Date(vn('13:00')).toISOString() });
     });
 
     it('AC-4: a confirmed booking with 5 hours left answers 409 and stays confirmed', async () => {
       const id = await book('An', 'A1', '20:00', '21:00', 'CONFIRMED');
-      clock.at = new Date(vn('15:00'));
+      await oracleClock.set(new Date(vn('15:00')));
       expect((await userCancel('An', id).expect(409)).body.message).toBe(CALL_OWNER_MESSAGE);
       expect(await row(id)).toMatchObject({ status: 'CONFIRMED', cancelledAt: null });
     });
@@ -141,9 +144,9 @@ describe('with the database', () => {
       const late = new Date(exact.getTime() + 1);
       expect([userCancelDecision({ status: 'CONFIRMED', startAt }, exact), userCancelDecision({ status: 'CONFIRMED', startAt }, late)]).toEqual(['ALLOW', 'CALL_OWNER']);
 
-      clock.at = exact;
+      await oracleClock.set(exact);
       await userCancel('An', first).expect(200);
-      clock.at = late;
+      await oracleClock.set(late);
       expect((await userCancel('An', second).expect(409)).body.message).toBe(CALL_OWNER_MESSAGE);
       expect((await row(second)).status).toBe('CONFIRMED');
     });

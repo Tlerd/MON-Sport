@@ -1,5 +1,5 @@
 use axum::http::StatusCode;
-use sqlx::{FromRow, PgPool};
+use sqlx::{FromRow, PgConnection, PgPool};
 use uuid::Uuid;
 
 use crate::error::AppError;
@@ -179,4 +179,29 @@ pub async fn mark_all_as_read(
     Ok(NotificationReadAllResponse {
         count: res.rows_affected() as i64,
     })
+}
+
+pub async fn create_notification(
+    conn: &mut PgConnection,
+    clock: &dyn Clock,
+    user_id: &str,
+    kind: NotificationType,
+    booking_id: &str,
+    match_id: Option<&str>,
+) -> Result<(), AppError> {
+    let now_ms = instant_ms(clock.now())?;
+    sqlx::query(
+        r#"INSERT INTO "Notification" (id, "userId", type, "bookingId", "matchId", "createdAt")
+           VALUES ($1::text::uuid, $2::text::uuid, $3::text::"NotificationType", $4::text::uuid,
+                   $5::text::uuid, to_timestamp($6::bigint::double precision / 1000)::timestamptz(3))"#,
+    )
+    .bind(Uuid::now_v7().to_string())
+    .bind(user_id)
+    .bind(kind.as_str())
+    .bind(booking_id)
+    .bind(match_id)
+    .bind(now_ms)
+    .execute(conn)
+    .await?;
+    Ok(())
 }

@@ -18,6 +18,20 @@ pub enum NotificationType {
     MatchJoinRejected,
 }
 
+impl NotificationType {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::BookingRequested => "BOOKING_REQUESTED",
+            Self::BookingConfirmed => "BOOKING_CONFIRMED",
+            Self::BookingRejected => "BOOKING_REJECTED",
+            Self::MatchCancelled => "MATCH_CANCELLED",
+            Self::MatchJoinRequested => "MATCH_JOIN_REQUESTED",
+            Self::MatchJoinApproved => "MATCH_JOIN_APPROVED",
+            Self::MatchJoinRejected => "MATCH_JOIN_REJECTED",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NotificationItemView {

@@ -9,7 +9,9 @@ use crate::config::{Config, DEV_SESSION_SECRET};
 use crate::modules::auth::Passwords;
 use crate::modules::database::Clock;
 use crate::modules::express_parity::express_parity;
-use crate::modules::{access_tokens, admin, auth, finance, health, notifications, staff, venues};
+use crate::modules::{
+    access_tokens, admin, auth, bookings, finance, health, notifications, staff, venues,
+};
 
 #[derive(Clone)]
 pub struct AuthState {
@@ -81,6 +83,7 @@ pub fn api_router() -> Router<AppState> {
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/consent", post(auth::consent))
         .merge(venues::owner_router())
+        .merge(bookings::router())
         .merge(staff::router())
         .merge(admin::router())
         .merge(access_tokens::router())

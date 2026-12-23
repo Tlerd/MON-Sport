@@ -37,6 +37,18 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - session.rs: SESSION_COOKIE, SESSION_MS, SESSION_MAX_AGE_SECS, SessionClaims, cookie_key, keyed_digest, …
 - throttle.rs: ThrottleCounter, ip_bucket, ThrottleService
 
+## apps/api-rs/src/modules/bookings/
+- cancel.rs: find_court_id, cancel_own, cancel_as_owner
+- decide.rs: Decision, decide, mark_paid_at_venue
+- handlers.rs: create, mine, cancel_own, router
+- mod.rs: cancel, decide, handlers, owner_handlers, owner_service, recurring, …
+- owner_handlers.rs: list, enter, enter_recurring, confirm, reject, cancel_as_owner, …
+- owner_service.rs: OwnerEntry, checked_entry, enter_phone_booking, for_owner
+- recurring.rs: enter_recurring
+- rows.rs: BOOKING_COLUMNS, BookingRow, DetailRow, in_scope, detail_sql, fetch_detail
+- service.rs: request, mine
+- store.rs: CourtInfo, ExpireBy, NewBooking, assert_slot, assert_open, assert_scope, …
+
 ## apps/api-rs/src/modules/database/
 - clock.rs: Clock, SystemClock
 - deadlock.rs: is_deadlock, is_exclusion_violation, is_unique_violation, is_app_unique_violation, retry_on_deadlock, conflict_on_deadlock
@@ -45,7 +57,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 
 ## apps/api-rs/src/modules/
 - express_parity.rs: express_parity
-- mod.rs: access_tokens, admin, auth, database, express_parity, finance, …
+- mod.rs: access_tokens, admin, auth, bookings, database, express_parity, …
 
 ## apps/api-rs/src/modules/finance/
 - handlers.rs: get_financials, router
@@ -59,7 +71,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/api-rs/src/modules/notifications/
 - handlers.rs: list, read_all, read_one, router
 - mod.rs: handlers, service
-- service.rs: list_for_user, mark_as_read, mark_all_as_read
+- service.rs: list_for_user, mark_as_read, mark_all_as_read, create_notification
 
 ## apps/api-rs/src/modules/staff/
 - handlers.rs: create_staff, list_staff, lock_staff, router
@@ -85,7 +97,9 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - admin_views.rs: StaffView, AccountView, OwnerInfo, AdminVenueView, Accounts, VenueStat, …
 - availability.rs: BusyRange, FreeRange, Availability, is_valid_nestjs_uuid, parse_availability_query, free_ranges
 - booking.rs: Role, Sport, BookingStatus, BookingSource, LoginRequest, SessionUser, …
+- booking_input.rs: SlotRequest, PhoneBookingRequest, RecurringRequest, parse_instant, validate_create_booking, validate_phone_booking, …
 - booking_time.rs: MINUTE_MS, SLOT_MS, HOUR_MS, DAY_MS, VN_OFFSET_MS, USER_CANCEL_WINDOW_MS, …
+- booking_views.rs: MatchStatus, MatchSummary, BookingView, MyBookingView, BookingCustomer, OwnerBookingView, …
 - common_passwords.rs: COMMON_PASSWORDS, is_weak_password
 - convert.rs: instant_ms, iso_from_ms, iso_from_ms_opt, path_uuid, db_uuid
 - finance.rs: FinancialPeriod, FinancialQuery, FinancialChartPoint, FinancialDashboardView, parse_financial_query

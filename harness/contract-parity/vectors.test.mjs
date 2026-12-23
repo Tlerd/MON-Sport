@@ -4,6 +4,10 @@ import { expect, test } from 'vitest';
 import { issueSession } from '../../apps/api/src/modules/auth/session.ts';
 import {
   ConsentInput,
+  CreateBookingRequest,
+  CreatePhoneBookingRequest,
+  RecurringPhoneBookingRequest,
+  UpdatePaidAtVenueSchema,
   LEGAL_DOCS_VERSION,
   LoginRequest,
   Messages,
@@ -125,5 +129,21 @@ test('golden vectors match packages/shared formatNotificationContent', () => {
       }),
       item.type,
     ).toEqual({ title: item.title, message: item.message });
+  }
+});
+
+test('golden booking request vectors match packages/shared', () => {
+  const schemas = {
+    create: CreateBookingRequest,
+    phone: CreatePhoneBookingRequest,
+    recurring: RecurringPhoneBookingRequest,
+    paid: UpdatePaidAtVenueSchema,
+  };
+  const cases = JSON.parse(readFileSync(join(import.meta.dirname, 'booking-vectors.json'), 'utf8'));
+  for (const item of cases) {
+    const parsed = schemas[item.kind].safeParse(item.input);
+    expect(parsed.success, item.name).toBe(item.ok);
+    const phoneIssue = !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === 'customerPhone');
+    if (!item.ok) expect(phoneIssue, item.name).toBe(item.phone ?? false);
   }
 });

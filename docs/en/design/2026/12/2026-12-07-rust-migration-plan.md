@@ -9,8 +9,8 @@ lang: en
 
 The owner resumed the full migration (`HUMAN_DECISIONS.md`, row 104). This section replaces "Scope change (2026-12-22)". Sections 1 to 10 are the plan again.
 
-- Steps 1 to 8 are in the branch `feat/rust-full-migration`. Step 9 (`bookings`) is next.
-- Routes stay off in the deploy.
+- Steps 1 to 9 are in the branch `feat/rust-full-migration`. Step 10 (`matches`) is next.
+- The deploy lists the ported routes in `RUST_ROUTES`.
 - Use Claude models only. This replaces the `agy` roles in the sections below. Push once, when the work is complete.
 - The mobile build is off. The image has no mobile files, and CI runs no mobile flow.
 - The connection split differs from the table in section 4. With routes in Rust, NestJS uses 3 main, 2 health, and 2 listeners. Rust uses 2 main and 1 health (ADR 0011).

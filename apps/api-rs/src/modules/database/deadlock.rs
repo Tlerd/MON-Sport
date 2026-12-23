@@ -49,7 +49,7 @@ where
     match work().await.map_err(Into::into) {
         Ok(value) => Ok(value),
         Err(again) => match busy_message {
-            Some(message) if is_app_deadlock(&again) => Err(AppError::conflict(message)),
+            Some(message) if is_app_deadlock(&again) => Err(AppError::conflict_nestjs(message)),
             _ => Err(again),
         },
     }
@@ -63,7 +63,7 @@ where
 {
     match work().await.map_err(Into::into) {
         Ok(value) => Ok(value),
-        Err(error) if is_app_deadlock(&error) => Err(AppError::conflict(busy_message)),
+        Err(error) if is_app_deadlock(&error) => Err(AppError::conflict_nestjs(busy_message)),
         Err(error) => Err(error),
     }
 }

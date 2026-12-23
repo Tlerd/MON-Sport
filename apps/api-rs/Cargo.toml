@@ -32,7 +32,7 @@ subtle = "2.6"
 time = { version = "0.3", features = ["serde-well-known", "macros", "formatting", "parsing"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "time", "sync"] }
 utoipa = { version = "6", features = ["time", "uuid"] }
-uuid = { version = "1", features = ["serde", "v7"] }
+uuid = { version = "1", features = ["serde", "v4", "v7"] }
 
 [dev-dependencies]
 monsport-api = { path = ".", features = ["test-hooks"] }

@@ -24,10 +24,6 @@ impl AppError {
         }
     }
 
-    pub fn conflict(message: &str) -> Self {
-        Self::message(StatusCode::CONFLICT, message)
-    }
-
     pub fn nestjs(status: StatusCode, error: &str, message: &str) -> Self {
         Self::Http {
             status,

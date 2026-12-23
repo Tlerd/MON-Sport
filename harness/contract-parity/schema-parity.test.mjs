@@ -11,6 +11,9 @@ import {
   AdminVenueStat,
   AdminVenueView,
   Availability,
+  BookingSource,
+  BookingStatus,
+  BookingView,
   ConsentInput,
   CourtView,
   CreateAccessTokenResponse,
@@ -19,11 +22,17 @@ import {
   FinancialPeriod,
   FreeRange,
   LoginRequest,
+  MatchStatus,
+  MatchSummary,
+  MyBookingView,
   NotificationItemView,
   NotificationReadAllResponse,
   NotificationReadResponse,
   NotificationType,
   NotificationsListResponse,
+  OwnerBookingView,
+  PaidAtVenueResponse,
+  RecurringPhoneBookingResponse,
   RegisterRequest,
   Role,
   SessionUser,
@@ -42,6 +51,14 @@ function resolveRef(node, root) {
     const name = node.$ref.slice('#/components/schemas/'.length);
     return resolveRef(root[name], root);
   }
+  if (Array.isArray(node.allOf)) {
+    const parts = node.allOf.map((part) => resolveRef(part, root));
+    return {
+      type: 'object',
+      properties: Object.assign({}, ...parts.map((part) => part.properties)),
+      required: parts.flatMap((part) => part.required ?? []),
+    };
+  }
   return node;
 }
 
@@ -52,9 +69,10 @@ function unwrapNullable(node, root) {
     const types = resolved.type.filter((t) => t !== 'null');
     return { nullable: true, inner: { ...resolved, type: types.length === 1 ? types[0] : types } };
   }
-  if (Array.isArray(resolved.anyOf)) {
-    const nonNull = resolved.anyOf.filter((branch) => branch?.type !== 'null');
-    if (nonNull.length < resolved.anyOf.length && nonNull.length === 1) {
+  const branches = resolved.anyOf ?? resolved.oneOf;
+  if (Array.isArray(branches)) {
+    const nonNull = branches.filter((branch) => branch?.type !== 'null');
+    if (nonNull.length < branches.length && nonNull.length === 1) {
       return { nullable: true, inner: resolveRef(nonNull[0], root) };
     }
   }
@@ -117,6 +135,15 @@ test('Rust utoipa DTO schemas match packages/shared Zod JSON Schemas', () => {
     Sport,
     StaffView,
     VenueView,
+    BookingSource,
+    BookingStatus,
+    BookingView,
+    MatchStatus,
+    MatchSummary,
+    MyBookingView,
+    OwnerBookingView,
+    PaidAtVenueResponse,
+    RecurringPhoneBookingResponse,
   };
   expect(Object.keys(rustSchemas).sort()).toEqual(Object.keys(sharedSchemas).sort());
   for (const [name, zodSchema] of Object.entries(sharedSchemas)) {

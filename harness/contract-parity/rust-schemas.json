@@ -297,6 +297,94 @@
     ],
     "type": "object"
   },
+  "BookingSource": {
+    "enum": [
+      "APP",
+      "PHONE"
+    ],
+    "type": "string"
+  },
+  "BookingStatus": {
+    "enum": [
+      "PENDING",
+      "CONFIRMED",
+      "REJECTED",
+      "EXPIRED",
+      "CANCELLED"
+    ],
+    "type": "string"
+  },
+  "BookingView": {
+    "properties": {
+      "cancelledAt": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "confirmDeadline": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "confirmedAt": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "courtId": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "createdAt": {
+        "type": "string"
+      },
+      "endAt": {
+        "type": "string"
+      },
+      "id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "priceTotal": {
+        "format": "int32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "seriesId": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "source": {
+        "$ref": "#/components/schemas/BookingSource"
+      },
+      "startAt": {
+        "type": "string"
+      },
+      "status": {
+        "$ref": "#/components/schemas/BookingStatus"
+      }
+    },
+    "required": [
+      "id",
+      "courtId",
+      "startAt",
+      "endAt",
+      "status",
+      "source",
+      "priceTotal",
+      "confirmDeadline",
+      "confirmedAt",
+      "cancelledAt",
+      "createdAt"
+    ],
+    "type": "object"
+  },
   "ConsentInput": {
     "properties": {
       "consent": {
@@ -535,6 +623,91 @@
     ],
     "type": "object"
   },
+  "MatchStatus": {
+    "enum": [
+      "OPEN",
+      "FULL",
+      "CANCELLED",
+      "FINISHED"
+    ],
+    "type": "string"
+  },
+  "MatchSummary": {
+    "properties": {
+      "capacity": {
+        "format": "int32",
+        "maximum": 30,
+        "minimum": 2,
+        "type": "integer"
+      },
+      "id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "joinedCount": {
+        "format": "int32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "pricePerSlot": {
+        "format": "int32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "status": {
+        "$ref": "#/components/schemas/MatchStatus"
+      }
+    },
+    "required": [
+      "id",
+      "status",
+      "capacity",
+      "joinedCount",
+      "pricePerSlot"
+    ],
+    "type": "object"
+  },
+  "MyBookingView": {
+    "allOf": [
+      {
+        "$ref": "#/components/schemas/BookingView"
+      },
+      {
+        "properties": {
+          "courtName": {
+            "type": "string"
+          },
+          "match": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MatchSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sport": {
+            "$ref": "#/components/schemas/Sport"
+          },
+          "venueName": {
+            "type": "string"
+          },
+          "venuePhone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "courtName",
+          "venueName",
+          "venuePhone",
+          "sport",
+          "match"
+        ],
+        "type": "object"
+      }
+    ]
+  },
   "NotificationItemView": {
     "properties": {
       "bookingId": {
@@ -655,6 +828,96 @@
     "required": [
       "unreadCount",
       "items"
+    ],
+    "type": "object"
+  },
+  "OwnerBookingView": {
+    "allOf": [
+      {
+        "$ref": "#/components/schemas/BookingView"
+      },
+      {
+        "properties": {
+          "customer": {
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "phone"
+            ],
+            "type": "object"
+          },
+          "paidAtVenue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paidAtVenue",
+          "customer"
+        ],
+        "type": "object"
+      }
+    ]
+  },
+  "PaidAtVenueResponse": {
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "paidAtVenue": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "id",
+      "paidAtVenue"
+    ],
+    "type": "object"
+  },
+  "RecurringPhoneBookingResponse": {
+    "properties": {
+      "created": {
+        "items": {
+          "$ref": "#/components/schemas/OwnerBookingView"
+        },
+        "type": "array"
+      },
+      "seriesId": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "skipped": {
+        "items": {
+          "properties": {
+            "endAt": {
+              "type": "string"
+            },
+            "startAt": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "startAt",
+            "endAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "seriesId",
+      "created",
+      "skipped"
     ],
     "type": "object"
   },

@@ -6,7 +6,13 @@ use super::access_token::{
 use super::account::{ConsentInput, RegisterRequest, SkillLevel};
 use super::admin_views::{AccountView, AdminStatsView, AdminVenueView, StaffView, VenueStat};
 use super::availability::{Availability, FreeRange};
-use super::booking::{CourtView, LoginRequest, Role, SessionUser, Sport, VenueView};
+use super::booking::{
+    BookingSource, BookingStatus, CourtView, LoginRequest, Role, SessionUser, Sport, VenueView,
+};
+use super::booking_views::{
+    BookingView, MatchStatus, MatchSummary, MyBookingView, OwnerBookingView, PaidAtVenueResponse,
+    RecurringPhoneBookingResponse,
+};
 use super::finance::{FinancialChartPoint, FinancialDashboardView, FinancialPeriod};
 use super::notification::{
     NotificationItemView, NotificationReadAllResponse, NotificationReadResponse, NotificationType,
@@ -42,6 +48,15 @@ use super::notification::{
     NotificationReadAllResponse,
     FinancialPeriod,
     FinancialChartPoint,
-    FinancialDashboardView
+    FinancialDashboardView,
+    BookingStatus,
+    BookingSource,
+    MatchStatus,
+    MatchSummary,
+    BookingView,
+    MyBookingView,
+    OwnerBookingView,
+    PaidAtVenueResponse,
+    RecurringPhoneBookingResponse
 )))]
 pub struct ApiDoc;
