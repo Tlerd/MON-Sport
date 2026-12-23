@@ -14,6 +14,10 @@ use super::booking_views::{
     RecurringPhoneBookingResponse,
 };
 use super::finance::{FinancialChartPoint, FinancialDashboardView, FinancialPeriod};
+use super::match_views::{
+    JoinMode, MatchDetailView, MatchPlayerView, MatchRequestView, MatchView, MatchViewerRole,
+    PlayerRatingView, PlayerReputation,
+};
 use super::notification::{
     NotificationItemView, NotificationReadAllResponse, NotificationReadResponse, NotificationType,
     NotificationsListResponse,
@@ -57,6 +61,14 @@ use super::notification::{
     MyBookingView,
     OwnerBookingView,
     PaidAtVenueResponse,
-    RecurringPhoneBookingResponse
+    RecurringPhoneBookingResponse,
+    JoinMode,
+    MatchView,
+    MatchViewerRole,
+    MatchPlayerView,
+    MatchDetailView,
+    MatchRequestView,
+    PlayerRatingView,
+    PlayerReputation
 )))]
 pub struct ApiDoc;

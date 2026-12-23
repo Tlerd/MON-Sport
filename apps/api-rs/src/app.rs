@@ -10,7 +10,7 @@ use crate::modules::auth::Passwords;
 use crate::modules::database::Clock;
 use crate::modules::express_parity::express_parity;
 use crate::modules::{
-    access_tokens, admin, auth, bookings, finance, health, notifications, staff, venues,
+    access_tokens, admin, auth, bookings, finance, health, matches, notifications, staff, venues,
 };
 
 #[derive(Clone)]
@@ -84,6 +84,7 @@ pub fn api_router() -> Router<AppState> {
         .route("/api/auth/consent", post(auth::consent))
         .merge(venues::owner_router())
         .merge(bookings::router())
+        .merge(matches::handlers::router())
         .merge(staff::router())
         .merge(admin::router())
         .merge(access_tokens::router())

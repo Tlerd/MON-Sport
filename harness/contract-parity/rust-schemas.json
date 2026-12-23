@@ -608,6 +608,13 @@
     ],
     "type": "object"
   },
+  "JoinMode": {
+    "enum": [
+      "INSTANT",
+      "APPROVAL"
+    ],
+    "type": "string"
+  },
   "LoginRequest": {
     "properties": {
       "password": {
@@ -620,6 +627,104 @@
     "required": [
       "phone",
       "password"
+    ],
+    "type": "object"
+  },
+  "MatchDetailView": {
+    "allOf": [
+      {
+        "$ref": "#/components/schemas/MatchView"
+      },
+      {
+        "properties": {
+          "myRequest": {
+            "oneOf": [
+              {
+                "enum": [
+                  "PENDING",
+                  "REJECTED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pendingCount": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/MatchPlayerView"
+            },
+            "type": "array"
+          },
+          "viewerRole": {
+            "$ref": "#/components/schemas/MatchViewerRole"
+          }
+        },
+        "required": [
+          "players",
+          "viewerRole"
+        ],
+        "type": "object"
+      }
+    ]
+  },
+  "MatchPlayerView": {
+    "properties": {
+      "joinedAt": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "phone": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "userId": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "userId",
+      "name",
+      "phone",
+      "joinedAt"
+    ],
+    "type": "object"
+  },
+  "MatchRequestView": {
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "phone": {
+        "type": "string"
+      },
+      "reputation": {
+        "$ref": "#/components/schemas/PlayerReputation"
+      },
+      "requestedAt": {
+        "type": "string"
+      },
+      "userId": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "userId",
+      "name",
+      "phone",
+      "requestedAt"
     ],
     "type": "object"
   },
@@ -666,6 +771,108 @@
       "pricePerSlot"
     ],
     "type": "object"
+  },
+  "MatchView": {
+    "properties": {
+      "bookingId": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "bookingStatus": {
+        "$ref": "#/components/schemas/BookingStatus"
+      },
+      "capacity": {
+        "format": "int32",
+        "maximum": 30,
+        "minimum": 2,
+        "type": "integer"
+      },
+      "courtName": {
+        "type": "string"
+      },
+      "createdAt": {
+        "type": "string"
+      },
+      "endAt": {
+        "type": "string"
+      },
+      "hostId": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "hostName": {
+        "type": "string"
+      },
+      "hostSkillLevel": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SkillLevel"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "joinMode": {
+        "$ref": "#/components/schemas/JoinMode"
+      },
+      "joinedCount": {
+        "format": "int32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "pricePerSlot": {
+        "format": "int32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "sport": {
+        "$ref": "#/components/schemas/Sport"
+      },
+      "startAt": {
+        "type": "string"
+      },
+      "status": {
+        "$ref": "#/components/schemas/MatchStatus"
+      },
+      "venueAddress": {
+        "type": "string"
+      },
+      "venueName": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "bookingId",
+      "hostId",
+      "hostName",
+      "sport",
+      "capacity",
+      "joinedCount",
+      "pricePerSlot",
+      "status",
+      "bookingStatus",
+      "startAt",
+      "endAt",
+      "courtName",
+      "venueName",
+      "venueAddress",
+      "createdAt"
+    ],
+    "type": "object"
+  },
+  "MatchViewerRole": {
+    "enum": [
+      "HOST",
+      "PLAYER",
+      "NONE"
+    ],
+    "type": "string"
   },
   "MyBookingView": {
     "allOf": [
@@ -880,6 +1087,66 @@
     "required": [
       "id",
       "paidAtVenue"
+    ],
+    "type": "object"
+  },
+  "PlayerRatingView": {
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "noShow": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "stars": {
+        "format": "int32",
+        "maximum": 5,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "userId": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "userId",
+      "name",
+      "stars",
+      "noShow"
+    ],
+    "type": "object"
+  },
+  "PlayerReputation": {
+    "properties": {
+      "noShowCount": {
+        "format": "int32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "ratingAvg": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "ratingCount": {
+        "format": "int32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "ratingAvg",
+      "ratingCount",
+      "noShowCount"
     ],
     "type": "object"
   },

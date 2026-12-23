@@ -15,7 +15,7 @@ use crate::shared::notification::NotificationType;
 
 use super::rows::{DetailRow, detail_sql};
 use super::store::{
-    ExpireBy, NewBooking, assert_open, assert_slot, expire_bookings, find_court,
+    ExpireBy, FinishBy, NewBooking, assert_open, assert_slot, expire_bookings, find_court,
     finish_past_matches, insert_booking, lock_court, taken_on_overlap,
 };
 
@@ -105,7 +105,7 @@ async fn sync_mine(state: &AppState, user_id: &str) -> Result<(), AppError> {
     let now_ms = instant_ms(state.clock.now())?;
     let mut conn = state.db.acquire().await?;
     expire_bookings(&mut conn, ExpireBy::Creator, user_id, now_ms).await?;
-    finish_past_matches(&mut conn, user_id, now_ms).await?;
+    finish_past_matches(&mut conn, FinishBy::Creator, user_id, now_ms).await?;
     Ok(())
 }
 

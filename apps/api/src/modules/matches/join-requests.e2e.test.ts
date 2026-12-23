@@ -9,19 +9,19 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 // Brief F-028 step 2. Data as in join-leave.e2e.test.ts: Bình runs "Cầu lông A". Users: An (host), Chi, Em, Giang, Hà.
 // Now is 20/11/2026 10:00 Asia/Ho_Chi_Minh.
 const vn = (hhmm: string, day = '2026-11-20') => `${day}T${hhmm.length === 5 ? `${hhmm}:00` : hhmm}+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 let passwordHash: string;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
+const http = () => oracleHttp(app)();
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
 const openMatch = (who: string | null, body: Record<string, unknown>) => as(who)(http().post('/api/matches')).send(body);
 const cancelMatch = (who: string | null, id: string) => as(who)(http().post(`/api/matches/${id}/cancel`));
 const joinMatch = (who: string | null, id: string) => as(who)(http().post(`/api/matches/${id}/join`));
@@ -65,19 +65,21 @@ const row = (matchId: string, who: string) => db.matchPlayer.findUnique({ where:
 
 beforeAll(async () => {
   passwordHash = await hash('test-password');
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
+  db = oracleDb();
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 describe('match join requests (F-028 step 2)', () => {
   beforeEach(async () => {
-    clock.at = new Date(vn('10:00'));
+    await oracleClock.set(new Date(vn('10:00')));
     await db.$executeRawUnsafe('TRUNCATE "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
     const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
       db.user.create({ data: { name, phone, role, passwordHash } }).then((u) => (ids[name] = u.id));
@@ -111,7 +113,7 @@ describe('match join requests (F-028 step 2)', () => {
 
   it('AC-3: join on an APPROVAL match, OPEN or FULL, gives myRequest PENDING and no slot, and a second join changes nothing', async () => {
     const open = await openT('APPROVAL', '18:00', '19:00');
-    clock.at = new Date(vn('10:01'));
+    await oracleClock.set(new Date(vn('10:01')));
     const lan = await joinMatch('Chi', open).expect(200);
     expect(MatchDetailView.parse(lan.body)).toMatchObject({ myRequest: 'PENDING', joinedCount: 1, status: 'OPEN', viewerRole: 'NONE' });
     expect(await row(open, 'Chi')).toMatchObject({ status: 'PENDING', joinedAt: new Date(vn('10:01')) });
@@ -123,7 +125,7 @@ describe('match join requests (F-028 step 2)', () => {
     expect(MatchDetailView.parse(minh.body)).toMatchObject({ myRequest: 'PENDING', joinedCount: 4, status: 'FULL' });
     expect(await db.matchPlayer.count({ where: { matchId: full, status: 'ACTIVE' } })).toBe(4);
 
-    clock.at = new Date(vn('10:30'));
+    await oracleClock.set(new Date(vn('10:30')));
     const again = await joinMatch('Chi', open).expect(200);
     expect(again.body).toMatchObject({ myRequest: 'PENDING', joinedCount: 1 });
     expect((await row(open, 'Chi'))?.joinedAt).toEqual(new Date(vn('10:01')));
@@ -132,7 +134,7 @@ describe('match join requests (F-028 step 2)', () => {
   it('AC-3: a player who left an APPROVAL match can send a request again', async () => {
     const matchId = await openT('APPROVAL');
     await db.matchPlayer.create({ data: { matchId, userId: ids['Chi'], status: 'LEFT', joinedAt: new Date(vn('09:00')) } });
-    clock.at = new Date(vn('10:01'));
+    await oracleClock.set(new Date(vn('10:01')));
     const res = await joinMatch('Chi', matchId).expect(200);
     expect(MatchDetailView.parse(res.body)).toMatchObject({ myRequest: 'PENDING', joinedCount: 1 });
     expect(await row(matchId, 'Chi')).toMatchObject({ status: 'PENDING' });
@@ -141,9 +143,9 @@ describe('match join requests (F-028 step 2)', () => {
 
   it('AC-4: the host gets the requests oldest first with phone numbers, and a requester or a stranger gets 403', async () => {
     const matchId = await openT('APPROVAL');
-    clock.at = new Date(vn('10:01'));
+    await oracleClock.set(new Date(vn('10:01')));
     await joinMatch('Chi', matchId).expect(200);
-    clock.at = new Date(vn('10:02'));
+    await oracleClock.set(new Date(vn('10:02')));
     await joinMatch('Em', matchId).expect(200);
 
     const res = await requestsOf('An', matchId).expect(200);
@@ -164,14 +166,14 @@ describe('match join requests (F-028 step 2)', () => {
 
   it('AC-9: leave by a PENDING player deletes the row, and a new join sets a new requestedAt', async () => {
     const matchId = await openT('APPROVAL');
-    clock.at = new Date(vn('10:01'));
+    await oracleClock.set(new Date(vn('10:01')));
     await joinMatch('Chi', matchId).expect(200);
-    clock.at = new Date(vn('10:05'));
+    await oracleClock.set(new Date(vn('10:05')));
     const left = await leaveMatch('Chi', matchId).expect(200);
     expect(MatchDetailView.parse(left.body)).toMatchObject({ myRequest: null, joinedCount: 1 });
     expect(await row(matchId, 'Chi')).toBeNull();
 
-    clock.at = new Date(vn('10:10'));
+    await oracleClock.set(new Date(vn('10:10')));
     const again = await joinMatch('Chi', matchId).expect(200);
     expect(again.body.myRequest).toBe('PENDING');
     expect((await row(matchId, 'Chi'))?.joinedAt).toEqual(new Date(vn('10:10')));
@@ -191,7 +193,7 @@ describe('match join requests (F-028 step 2)', () => {
     const started = await openT('APPROVAL', '20:00', '21:00');
     await joinMatch('Em', started).expect(200);
     expect((await requestsOf('An', started).expect(200)).body).toHaveLength(1);
-    clock.at = new Date(vn('20:30'));
+    await oracleClock.set(new Date(vn('20:30')));
     expect((await requestsOf('An', started).expect(200)).body).toEqual([]);
     const detail = await detailMatch('Em', started).expect(200);
     expect(detail.body.myRequest).toBeNull();
@@ -218,10 +220,10 @@ describe('match join requests (F-028 step 2)', () => {
       })
     ).id;
     const matchId = (await openMatch('An', { bookingId, capacity: 4, pricePerSlot: 50_000, joinMode: 'APPROVAL' }).expect(201)).body.id as string;
-    clock.at = new Date(vn('10:01'));
+    await oracleClock.set(new Date(vn('10:01')));
     const joined = await joinMatch('Chi', matchId).expect(200);
     expect(joined.body.myRequest).toBe('PENDING');
-    clock.at = new Date(vn('10:31'));
+    await oracleClock.set(new Date(vn('10:31')));
     expect((await requestsOf('An', matchId).expect(200)).body).toEqual([]);
     const host = await detailMatch('An', matchId).expect(200);
     expect(host.body.pendingCount).toBe(0);

@@ -15,6 +15,7 @@ use crate::shared::messages::{
 };
 use crate::shared::notification::NotificationType;
 
+pub use super::expiry::{ExpireBy, FinishBy, expire_bookings, finish_past_matches};
 use super::rows::{BOOKING_COLUMNS, BookingRow, in_scope};
 
 #[derive(Debug, FromRow)]
@@ -32,31 +33,6 @@ pub struct CourtInfo {
     pub price_normal: i32,
     #[sqlx(rename = "pricePeak")]
     pub price_peak: i32,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub enum ExpireBy {
-    Booking,
-    Court,
-    Creator,
-    Venue,
-    Owner,
-}
-
-impl ExpireBy {
-    fn filter(self) -> &'static str {
-        match self {
-            Self::Booking => "id = $1::text::uuid",
-            Self::Court => r#""courtId" = $1::text::uuid"#,
-            Self::Creator => r#""createdById" = $1::text::uuid"#,
-            Self::Venue => {
-                r#""courtId" IN (SELECT c.id FROM "Court" c WHERE c."venueId" = $1::text::uuid)"#
-            }
-            Self::Owner => {
-                r#""courtId" IN (SELECT c.id FROM "Court" c JOIN "Venue" v ON v.id = c."venueId" WHERE v."ownerId" = $1::text::uuid)"#
-            }
-        }
-    }
 }
 
 pub struct NewBooking<'a> {
@@ -152,61 +128,6 @@ pub async fn lock_court(conn: &mut PgConnection, court_id: &str) -> Result<(), A
         .bind(court_id)
         .execute(conn)
         .await?;
-    Ok(())
-}
-
-pub async fn expire_bookings(
-    conn: &mut PgConnection,
-    by: ExpireBy,
-    id: &str,
-    now_ms: i64,
-) -> Result<(), sqlx::Error> {
-    let sql = format!(
-        r#"WITH expired AS (
-             UPDATE "Booking" SET status = 'EXPIRED'
-             WHERE id IN (
-               SELECT id FROM "Booking" WHERE {} AND status = 'PENDING'
-                 AND "confirmDeadline" < to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
-               ORDER BY id FOR UPDATE
-             )
-             RETURNING id
-           )
-           UPDATE "Match" SET status = 'CANCELLED'
-           WHERE id IN (
-             SELECT m.id FROM "Match" m
-             WHERE m."bookingId" IN (SELECT id FROM expired) AND m.status IN ('OPEN', 'FULL')
-             ORDER BY m.id FOR UPDATE
-           )"#,
-        by.filter()
-    );
-    sqlx::query(&sql)
-        .bind(id)
-        .bind(now_ms)
-        .execute(conn)
-        .await?;
-    Ok(())
-}
-
-pub async fn finish_past_matches(
-    conn: &mut PgConnection,
-    creator_id: &str,
-    now_ms: i64,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        r#"UPDATE "Match" SET status = 'FINISHED'
-           WHERE id IN (
-             SELECT m.id FROM "Match" m
-             JOIN "Booking" b ON b.id = m."bookingId"
-             WHERE b."createdById" = $1::text::uuid AND b.status = 'CONFIRMED'
-               AND b."endAt" <= to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
-               AND m.status IN ('OPEN', 'FULL')
-             ORDER BY m.id FOR UPDATE
-           )"#,
-    )
-    .bind(creator_id)
-    .bind(now_ms)
-    .execute(conn)
-    .await?;
     Ok(())
 }
 

@@ -6,6 +6,7 @@ pub mod database;
 pub mod express_parity;
 pub mod finance;
 pub mod health;
+pub mod matches;
 pub mod notifications;
 pub mod staff;
 #[cfg(feature = "test-hooks")]

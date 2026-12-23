@@ -10,6 +10,8 @@ pub mod booking_views;
 pub mod common_passwords;
 pub mod convert;
 pub mod finance;
+pub mod match_input;
+pub mod match_views;
 pub mod messages;
 pub mod notification;
 pub mod openapi;

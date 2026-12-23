@@ -17,19 +17,19 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 // Brief F-032: player ratings and reputation.
 // Now is 20/11/2026 10:00 Asia/Ho_Chi_Minh.
 const vn = (hhmm: string, day = '2026-11-20') => `${day}T${hhmm.length === 5 ? `${hhmm}:00` : hhmm}+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 let passwordHash: string;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
+const http = () => oracleHttp(app)();
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
 const openMatch = (who: string | null, body: Record<string, unknown>) => as(who)(http().post('/api/matches')).send(body);
 const joinMatch = (who: string | null, id: string) => as(who)(http().post(`/api/matches/${id}/join`));
 const cancelMatch = (who: string | null, id: string) => as(who)(http().post(`/api/matches/${id}/cancel`));
@@ -92,19 +92,21 @@ async function openMatchWithPlayers(host = 'An', start = '08:00', end = '09:00',
 
 beforeAll(async () => {
   passwordHash = await hash('test-password');
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
+  db = oracleDb();
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 describe('player ratings and reputation (F-032)', () => {
   beforeEach(async () => {
-    clock.at = new Date(vn('10:00'));
+    await oracleClock.set(new Date(vn('10:00')));
     await db.$executeRawUnsafe('TRUNCATE "PlayerRating", "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
     const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
       db.user.create({ data: { name, phone, role, passwordHash } }).then((u) => (ids[name] = u.id));
@@ -157,10 +159,10 @@ describe('player ratings and reputation (F-032)', () => {
 
     // 2. Refuses after startAt + 7 days: 400 RATE_TOO_LATE
     const pastMatch = await openMatchWithPlayers('An', '06:00', '07:00', ['Chi']);
-    clock.at = new Date(vn('06:00', '2026-11-28')); // 8 days later
+    await oracleClock.set(new Date(vn('06:00', '2026-11-28'))); // 8 days later
     const tooLate = await ratePlayer('An', pastMatch, 'Chi', { stars: 5, noShow: false }).expect(400);
     expect(tooLate.body.message).toBe(RATE_TOO_LATE);
-    clock.at = new Date(vn('10:00')); // restore clock
+    await oracleClock.set(new Date(vn('10:00'))); // restore clock
 
     // 3. Refuses when match is CANCELLED: 400 RATE_CANCELLED
     const cancelledMatch = await openMatchWithPlayers('An', '07:00', '08:00', ['Chi']);
@@ -251,26 +253,26 @@ describe('player ratings and reputation (F-032)', () => {
     const windowEndMs = startMs + 7 * 24 * 60 * 60_000;
 
     // 1 ms before startAt fails with RATE_TOO_EARLY
-    clock.at = new Date(startMs - 1);
+    await oracleClock.set(new Date(startMs - 1));
     const early = await ratePlayer('An', matchId, 'Chi', { stars: 5, noShow: false }).expect(400);
     expect(early.body.message).toBe(RATE_TOO_EARLY);
 
     // now == startAt passes (200)
-    clock.at = new Date(startMs);
+    await oracleClock.set(new Date(startMs));
     const atStart = await ratePlayer('An', matchId, 'Chi', { stars: 5, noShow: false }).expect(200);
     expect(atStart.body.stars).toBe(5);
 
     // at startAt + 7 days passes (200)
-    clock.at = new Date(windowEndMs);
+    await oracleClock.set(new Date(windowEndMs));
     const atEnd = await ratePlayer('An', matchId, 'Chi', { stars: 4, noShow: false }).expect(200);
     expect(atEnd.body.stars).toBe(4);
 
     // at startAt + 7 days + 1 ms fails with RATE_TOO_LATE
-    clock.at = new Date(windowEndMs + 1);
+    await oracleClock.set(new Date(windowEndMs + 1));
     const late = await ratePlayer('An', matchId, 'Chi', { stars: 5, noShow: false }).expect(400);
     expect(late.body.message).toBe(RATE_TOO_LATE);
 
-    clock.at = new Date(vn('10:00'));
+    await oracleClock.set(new Date(vn('10:00')));
   });
 
   it('AC-4: GET /api/matches/:id/ratings returns active members except host with current ratings, 403 for non-host', async () => {
@@ -322,11 +324,11 @@ describe('player ratings and reputation (F-032)', () => {
     const matchId = openRes.body.id as string;
 
     // Chi, Em, and Giang request to join
-    clock.at = new Date(vn('10:01'));
+    await oracleClock.set(new Date(vn('10:01')));
     await joinMatch('Chi', matchId).expect(200);
-    clock.at = new Date(vn('10:02'));
+    await oracleClock.set(new Date(vn('10:02')));
     await joinMatch('Em', matchId).expect(200);
-    clock.at = new Date(vn('10:03'));
+    await oracleClock.set(new Date(vn('10:03')));
     await joinMatch('Giang', matchId).expect(200);
 
     // Host reads requests list
@@ -387,7 +389,7 @@ describe('player ratings and reputation (F-032)', () => {
     const matchId = openRes.body.id as string;
 
     // Chi requests to join
-    clock.at = new Date(vn('10:01'));
+    await oracleClock.set(new Date(vn('10:01')));
     await joinMatch('Chi', matchId).expect(200);
 
     // Host reads requests list

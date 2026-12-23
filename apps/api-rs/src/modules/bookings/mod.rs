@@ -1,5 +1,6 @@
 pub mod cancel;
 pub mod decide;
+pub mod expiry;
 pub mod handlers;
 pub mod owner_handlers;
 pub mod owner_service;

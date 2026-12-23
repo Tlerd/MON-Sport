@@ -40,14 +40,15 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/api-rs/src/modules/bookings/
 - cancel.rs: find_court_id, cancel_own, cancel_as_owner
 - decide.rs: Decision, decide, mark_paid_at_venue
+- expiry.rs: ExpireBy, expire_bookings, FinishBy, finish_past_matches
 - handlers.rs: create, mine, cancel_own, router
-- mod.rs: cancel, decide, handlers, owner_handlers, owner_service, recurring, …
+- mod.rs: cancel, decide, expiry, handlers, owner_handlers, owner_service, …
 - owner_handlers.rs: list, enter, enter_recurring, confirm, reject, cancel_as_owner, …
 - owner_service.rs: OwnerEntry, checked_entry, enter_phone_booking, for_owner
 - recurring.rs: enter_recurring
 - rows.rs: BOOKING_COLUMNS, BookingRow, DetailRow, in_scope, detail_sql, fetch_detail
 - service.rs: request, mine
-- store.rs: CourtInfo, ExpireBy, NewBooking, assert_slot, assert_open, assert_scope, …
+- store.rs: CourtInfo, NewBooking, assert_slot, assert_open, assert_scope, find_court, …
 
 ## apps/api-rs/src/modules/database/
 - clock.rs: Clock, SystemClock
@@ -67,6 +68,17 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 
 ## apps/api-rs/src/modules/health/
 - mod.rs: get
+
+## apps/api-rs/src/modules/matches/
+- handlers.rs: router
+- lifecycle.rs: create, cancel
+- mod.rs: handlers, lifecycle, moves, players, ratings, requests, …
+- moves.rs: join, leave
+- players.rs: Target, Locked, find_target, lock_match_for_player, notify_lobby, set_joined_count
+- ratings.rs: list, rate
+- requests.rs: list, Decision, decide
+- rows.rs: MatchRow, Detail, match_sql, fetch_match, load_detail, booking_of_match, …
+- service.rs: list, joined, detail
 
 ## apps/api-rs/src/modules/notifications/
 - handlers.rs: list, read_all, read_one, router
@@ -103,6 +115,8 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - common_passwords.rs: COMMON_PASSWORDS, is_weak_password
 - convert.rs: instant_ms, iso_from_ms, iso_from_ms_opt, path_uuid, db_uuid
 - finance.rs: FinancialPeriod, FinancialQuery, FinancialChartPoint, FinancialDashboardView, parse_financial_query
+- match_input.rs: LobbyQuery, NewMatch, Rating, parse_lobby_query, validate_create_match, validate_rating
+- match_views.rs: JoinMode, MatchViewerRole, RequestState, MatchView, MatchPlayerView, MatchDetailView, …
 - messages.rs: LEGAL_DOCS_VERSION, MSG_INVALID, MSG_COURT_NOT_FOUND, MSG_CONSENT, MSG_PASSWORD_LENGTH, MSG_PASSWORD_MAX, …
 - mod.rs: access_token, account, account_input, admin_views, availability, booking, …
 - notification.rs: NotificationType, NotificationItemView, NotificationsListResponse, NotificationReadResponse, NotificationReadAllResponse, format_slot_time, …
