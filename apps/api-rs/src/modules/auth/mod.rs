@@ -8,8 +8,8 @@ pub mod throttle;
 
 pub use extract::{ClientIp, JsonBody, SentJsonBody};
 pub use guard::{
-    AdminOnly, AuthUser, OwnerOnly, OwnerOrStaff, OwnerUserStaff, RoleGuard, RolePolicy,
-    compute_session_user,
+    AdminOnly, AuthUser, OwnerOnly, OwnerOrStaff, OwnerUserStaff, RoleGuard, RolePolicy, UserOnly,
+    UserOwnerAdmin, compute_session_user,
 };
 pub use handlers::{consent, login, logout, me, register};
 pub use passwords::Passwords;

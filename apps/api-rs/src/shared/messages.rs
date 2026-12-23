@@ -27,3 +27,7 @@ pub const MSG_GRID: &str = "Giờ phải theo bước 30 phút";
 pub const MSG_RANGE: &str = "Giờ phải trong khoảng 00:00–24:00";
 pub const MSG_PRICE: &str = "Giá phải lớn hơn 0";
 pub const MSG_PRICE_MAX: &str = "Giá tối đa 10.000.000đ một giờ";
+pub const MSG_TOKEN_NOT_FOUND: &str = "Không tìm thấy mã";
+pub const MSG_TOKEN_LIMIT: &str = "Bạn đã có 5 mã. Thu hồi một mã trước";
+pub const MSG_NOTIFICATION_NOT_FOUND: &str = "Không tìm thấy thông báo";
+pub const MSG_FINANCE_QUERY: &str = "Tham số truy vấn tài chính không hợp lệ";

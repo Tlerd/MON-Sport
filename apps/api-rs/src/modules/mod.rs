@@ -1,7 +1,10 @@
+pub mod access_tokens;
 pub mod admin;
 pub mod auth;
 pub mod database;
+pub mod finance;
 pub mod health;
+pub mod notifications;
 pub mod staff;
 #[cfg(feature = "test-hooks")]
 pub mod test_hooks;

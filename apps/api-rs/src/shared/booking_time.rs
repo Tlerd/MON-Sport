@@ -193,3 +193,20 @@ pub fn vn_week_range(ymd: &str) -> Option<VnWeekRange> {
         to,
     })
 }
+
+pub fn round_fixed_4(value: f64) -> f64 {
+    if (value * 32.0).rem_euclid(2.0) == 1.0 {
+        return (value * 10_000.0).ceil() / 10_000.0;
+    }
+    format!("{value:.4}").parse().unwrap_or(value)
+}
+
+pub fn vn_month_days(year: i32, month: Month) -> Option<u8> {
+    let (next_year, next_month) = if month == Month::December {
+        (year.checked_add(1)?, Month::January)
+    } else {
+        (year, month.next())
+    };
+    let first_of_next = Date::from_calendar_date(next_year, next_month, 1).ok()?;
+    Some(first_of_next.previous_day()?.day())
+}

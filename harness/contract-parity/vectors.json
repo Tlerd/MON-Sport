@@ -782,5 +782,70 @@
     "userId": "0199a1b2-0000-7000-8000-000000000001",
     "now": "2026-11-20T10:00:00+07:00",
     "expected": "0199a1b2-0000-7000-8000-000000000001.1797735600000.K3CEDb2iGqtzSmoPgDJjmskVx2VOBUjOim4Qe6NQDIE"
-  }
+  },
+  "notificationContent": [
+    {
+      "type": "BOOKING_REQUESTED",
+      "venueName": "Cầu lông A",
+      "courtName": "Sân 1",
+      "startAt": "2026-11-20T13:00:00.000Z",
+      "endAt": "2026-11-20T14:00:00.000Z",
+      "title": "Yêu cầu đặt sân mới",
+      "message": "Có yêu cầu đặt sân tại Cầu lông A - Sân 1 khung 20:00 - 21:00 ngày 20/11/2026."
+    },
+    {
+      "type": "BOOKING_CONFIRMED",
+      "venueName": "Cầu lông A",
+      "courtName": "Sân 1",
+      "startAt": "2026-11-20T13:00:00.000Z",
+      "endAt": "2026-11-20T14:00:00.000Z",
+      "title": "Yêu cầu đặt sân đã được xác nhận",
+      "message": "Chủ sân đã xác nhận yêu cầu đặt sân tại Cầu lông A - Sân 1 khung 20:00 - 21:00 ngày 20/11/2026."
+    },
+    {
+      "type": "BOOKING_REJECTED",
+      "venueName": "Cầu lông A",
+      "courtName": "Sân 1",
+      "startAt": "2026-11-20T13:00:00.000Z",
+      "endAt": "2026-11-20T14:00:00.000Z",
+      "title": "Yêu cầu đặt sân bị từ chối",
+      "message": "Chủ sân đã từ chối yêu cầu đặt sân tại Cầu lông A - Sân 1 khung 20:00 - 21:00 ngày 20/11/2026."
+    },
+    {
+      "type": "MATCH_CANCELLED",
+      "venueName": "Cầu lông A",
+      "courtName": "Sân 1",
+      "startAt": "2026-11-20T13:00:00.000Z",
+      "endAt": "2026-11-20T14:00:00.000Z",
+      "title": "Trận đấu đã bị hủy",
+      "message": "Trận đấu tại Cầu lông A - Sân 1 khung 20:00 - 21:00 ngày 20/11/2026 đã bị hủy."
+    },
+    {
+      "type": "MATCH_JOIN_REQUESTED",
+      "venueName": "Cầu lông A",
+      "courtName": "Sân 1",
+      "startAt": "2026-11-20T13:00:00.000Z",
+      "endAt": "2026-11-20T14:00:00.000Z",
+      "title": "Có người xin vào trận",
+      "message": "Có người xin vào trận của bạn tại Cầu lông A - Sân 1 khung 20:00 - 21:00 ngày 20/11/2026."
+    },
+    {
+      "type": "MATCH_JOIN_APPROVED",
+      "venueName": "Cầu lông A",
+      "courtName": "Sân 1",
+      "startAt": "2026-11-20T13:00:00.000Z",
+      "endAt": "2026-11-20T14:00:00.000Z",
+      "title": "Bạn đã được vào trận",
+      "message": "Host đã duyệt yêu cầu vào trận tại Cầu lông A - Sân 1 khung 20:00 - 21:00 ngày 20/11/2026."
+    },
+    {
+      "type": "MATCH_JOIN_REJECTED",
+      "venueName": "Cầu lông A",
+      "courtName": "Sân 1",
+      "startAt": "2026-01-04T18:05:00.000Z",
+      "endAt": "2026-01-04T19:30:00.000Z",
+      "title": "Yêu cầu vào trận bị từ chối",
+      "message": "Host đã từ chối yêu cầu vào trận tại Cầu lông A - Sân 1 khung 01:05 - 02:30 ngày 05/01/2026."
+    }
+  ]
 }

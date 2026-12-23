@@ -55,6 +55,7 @@ pub struct Reply {
     pub status: StatusCode,
     pub body: Value,
     pub set_cookie: Option<String>,
+    pub cache_control: Option<String>,
 }
 
 pub fn db_url() -> String {
@@ -101,6 +102,11 @@ pub async fn send_on(
         .get(header::SET_COOKIE)
         .and_then(|value| value.to_str().ok())
         .map(|value| value.split(';').next().unwrap_or_default().to_owned());
+    let cache_control = response
+        .headers()
+        .get(header::CACHE_CONTROL)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
     let bytes = response.into_body().collect().await?.to_bytes();
     let body = if bytes.is_empty() {
         Value::Null
@@ -111,6 +117,7 @@ pub async fn send_on(
         status,
         body,
         set_cookie,
+        cache_control,
     })
 }
 
@@ -139,7 +146,7 @@ impl Harness {
         let clock = Arc::new(FixedClock::new(now));
         let app = build_router(AppState::new(pool.clone(), health, clock.clone()));
         sqlx::query(
-            r#"TRUNCATE "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE"#,
+            r#"TRUNCATE "AccessToken", "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE"#,
         )
         .execute(&pool)
         .await?;

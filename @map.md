@@ -10,6 +10,11 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - lib.rs: app, config, error, modules, shared
 - main.rs
 
+## apps/api-rs/src/modules/access_tokens/
+- handlers.rs: list, create, revoke, router
+- mod.rs: handlers, service
+- service.rs: AccessTokenContext, hash_token, list, create, revoke, authenticate
+
 ## apps/api-rs/src/modules/admin/
 - accounts_db.rs: create_owner, list_owners, find_by_phone, lock_account, unlock_account, load_account
 - accounts_handlers.rs: create_owner, owners, find, lock, unlock, router
@@ -38,11 +43,22 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - mod.rs
 - pool.rs: HEALTH_TIMEOUT, IDLE_PING_THRESHOLD, should_ping_idle, main_pool, health_pool
 
+## apps/api-rs/src/modules/finance/
+- handlers.rs: get_financials, router
+- mod.rs: handlers, period, service
+- period.rs: DAY_MS_I64, HOUR_MS_I64, ChartSlot, PeriodWindow, build_window
+- service.rs: get_dashboard
+
 ## apps/api-rs/src/modules/health/
 - mod.rs: get
 
 ## apps/api-rs/src/modules/
-- mod.rs: admin, auth, database, health, staff, test_hooks, …
+- mod.rs: access_tokens, admin, auth, database, finance, health, …
+
+## apps/api-rs/src/modules/notifications/
+- handlers.rs: list, read_all, read_one, router
+- mod.rs: handlers, service
+- service.rs: list_for_user, mark_as_read, mark_all_as_read
 
 ## apps/api-rs/src/modules/staff/
 - handlers.rs: create_staff, list_staff, lock_staff, router
@@ -62,16 +78,19 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - venues_service.rs: list_venues
 
 ## apps/api-rs/src/shared/
+- access_token.rs: ACCESS_TOKEN_PREFIX, MAX_ACTIVE_ACCESS_TOKENS, AccessTokenScope, CreateAccessTokenInput, AccessTokenView, CreateAccessTokenResponse, …
 - account.rs: SkillLevel, RegisterRequest, ConsentInput, js_trim, is_valid_phone, validate_register, …
 - account_input.rs: NewAccount, as_object, phone_field, validate_create_owner, validate_create_staff, validate_user_search
 - admin_views.rs: StaffView, AccountView, OwnerInfo, AdminVenueView, Accounts, VenueStat, …
 - availability.rs: BusyRange, FreeRange, Availability, is_valid_nestjs_uuid, parse_availability_query, free_ranges
-- booking.rs: Role, Sport, BookingStatus, LoginRequest, SessionUser, CourtView, …
+- booking.rs: Role, Sport, BookingStatus, BookingSource, LoginRequest, SessionUser, …
 - booking_time.rs: MINUTE_MS, SLOT_MS, HOUR_MS, DAY_MS, VN_OFFSET_MS, USER_CANCEL_WINDOW_MS, …
 - common_passwords.rs: COMMON_PASSWORDS, is_weak_password
 - convert.rs: instant_ms, iso_from_ms, iso_from_ms_opt, path_uuid, db_uuid
+- finance.rs: FinancialPeriod, FinancialQuery, FinancialChartPoint, FinancialDashboardView, parse_financial_query
 - messages.rs: LEGAL_DOCS_VERSION, MSG_INVALID, MSG_COURT_NOT_FOUND, MSG_CONSENT, MSG_PASSWORD_LENGTH, MSG_PASSWORD_MAX, …
-- mod.rs: account, account_input, admin_views, availability, booking, booking_time, …
+- mod.rs: access_token, account, account_input, admin_views, availability, booking, …
+- notification.rs: NotificationType, NotificationItemView, NotificationsListResponse, NotificationReadResponse, NotificationReadAllResponse, format_slot_time, …
 - openapi.rs: ApiDoc
 - user_row.rs: USER_COLUMNS, UserRow
 - venue_input.rs: VenuePatch, VenueFields, CourtFields, CourtPatch, validate_venue_input, validate_venue_update, …

@@ -6,7 +6,7 @@ use time::OffsetDateTime;
 use crate::error::AppError;
 use crate::shared::admin_views::{Accounts, AdminStatsView, VenueStat};
 use crate::shared::booking::Role;
-use crate::shared::booking_time::{vn_date_string, vn_week_range};
+use crate::shared::booking_time::{round_fixed_4, vn_date_string, vn_week_range};
 use crate::shared::convert::{db_uuid, instant_ms};
 use crate::shared::messages::MSG_STATS_QUERY;
 
@@ -19,11 +19,7 @@ pub fn expiry_rate(expired: i64, decided: i64) -> f64 {
     if decided == 0 {
         return 0.0;
     }
-    let ratio = expired as f64 / decided as f64;
-    if (ratio * 32.0).rem_euclid(2.0) == 1.0 {
-        return (ratio * 10_000.0).ceil() / 10_000.0;
-    }
-    format!("{ratio:.4}").parse().unwrap_or(ratio)
+    round_fixed_4(expired as f64 / decided as f64)
 }
 
 fn round_minutes(minutes: f64) -> i64 {

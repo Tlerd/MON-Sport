@@ -10,29 +10,28 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import type { PrismaService } from '../database/prisma.service.js';
+import { ORACLE_BASE_URL, oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 import { AccessTokensService } from './access-tokens.service.js';
 
 const START = new Date('2026-12-01T03:00:00Z');
-const clock = { at: START, now() { return this.at; } };
 const FULL = 'Bạn đã có 5 mã. Thu hồi một mã trước';
 
-let app: INestApplication;
-let db: PrismaService;
+let app: INestApplication | undefined;
+let db: PrismaClient;
 let passwordHash: string;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
-const at = (iso: string) => {
-  clock.at = new Date(iso);
-};
+const http = () => oracleHttp(app)();
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
+const at = (iso: string) => oracleClock.set(new Date(iso));
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 const body = { name: 'Claude Code', scope: 'BOOK', expiresInDays: 30 };
 
 const create = (who: string | null, input: object = body) => as(who)(http().post('/api/me/access-tokens')).send(input);
 const list = (who: string | null) => as(who)(http().get('/api/me/access-tokens'));
 const revoke = (who: string | null, id: string) => as(who)(http().delete(`/api/me/access-tokens/${id}`));
-const service = () => app.get(AccessTokensService);
+const service = () => (app ? app.get(AccessTokensService) : new AccessTokensService(db as unknown as PrismaService, oracleClock as Clock));
 const seed = (userId: string, extra: { createdAt?: Date; expiresAt?: Date; revokedAt?: Date | null } = {}) =>
   db.accessToken.create({
     data: {
@@ -49,19 +48,22 @@ const seed = (userId: string, extra: { createdAt?: Date; expiresAt?: Date; revok
 
 beforeAll(async () => {
   passwordHash = await hash('test-password');
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  db = oracleDb();
+  if (ORACLE_BASE_URL) return;
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 describe('access tokens (F-037 step 2)', () => {
   beforeEach(async () => {
-    clock.at = START;
+    await oracleClock.set(START);
     await db.$executeRawUnsafe('TRUNCATE "AccessToken", "PushSubscription", "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
     const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
       db.user.create({ data: { name, phone, role, passwordHash } }).then((u) => (ids[name] = u.id));
@@ -156,13 +158,13 @@ describe('access tokens (F-037 step 2)', () => {
 
   it('AC-7: a lock and an unlock cancel an old token, and a new token works', async () => {
     const old = (await create('An')).body as CreateAccessTokenResponse;
-    at('2026-12-01T04:00:00Z');
+    await at('2026-12-01T04:00:00Z');
     const lock = await as('Quản trị')(http().post(`/api/admin/users/${ids.An}/lock`));
     expect(lock.status).toBe(200);
     const unlock = await as('Quản trị')(http().post(`/api/admin/users/${ids.An}/unlock`));
     expect(unlock.status).toBe(200);
 
-    at('2026-12-01T05:00:00Z');
+    await at('2026-12-01T05:00:00Z');
     expect(await service().authenticate(old.secret)).toBeNull();
     const fresh = (await create('An')).body as CreateAccessTokenResponse;
     expect(await service().authenticate(fresh.secret)).toEqual({ userId: ids.An, role: 'USER', scope: 'BOOK' });
@@ -172,12 +174,12 @@ describe('access tokens (F-037 step 2)', () => {
     const made = (await create('An')).body as CreateAccessTokenResponse;
     expect(await service().authenticate('mst_wrong')).toBeNull();
 
-    at('2026-12-01T03:10:00Z');
+    await at('2026-12-01T03:10:00Z');
     expect(await service().authenticate(made.secret)).not.toBeNull();
     const row = await db.accessToken.findUniqueOrThrow({ where: { id: made.token.id } });
-    expect(row.lastUsedAt).toEqual(clock.now());
+    expect(row.lastUsedAt).toEqual(oracleClock.now());
 
-    at('2026-12-31T03:00:00Z');
+    await at('2026-12-31T03:00:00Z');
     expect(await service().authenticate(made.secret)).toBeNull();
   });
 

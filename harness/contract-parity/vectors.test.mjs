@@ -12,6 +12,7 @@ import {
   bookingPrice,
   confirmDeadline,
   errorMessage,
+  formatNotificationContent,
   freeRanges,
   isLongEnough,
   isOnGrid,
@@ -110,4 +111,19 @@ test('golden vectors match packages/shared auth validators and legalDocsVersion'
 
   const actualSession = issueSession(vectors.sessionCookie.userId, new Date(vectors.sessionCookie.now));
   expect(actualSession, `sessionCookie actual=${actualSession}`).toBe(vectors.sessionCookie.expected);
+});
+
+test('golden vectors match packages/shared formatNotificationContent', () => {
+  for (const item of vectors.notificationContent) {
+    expect(
+      formatNotificationContent({
+        type: item.type,
+        venueName: item.venueName,
+        courtName: item.courtName,
+        startAt: item.startAt,
+        endAt: item.endAt,
+      }),
+      item.type,
+    ).toEqual({ title: item.title, message: item.message });
+  }
 });

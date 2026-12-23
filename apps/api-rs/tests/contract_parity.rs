@@ -14,6 +14,7 @@ use monsport_api::shared::booking_time::{
 };
 use monsport_api::shared::common_passwords::is_weak_password;
 use monsport_api::shared::messages::{LEGAL_DOCS_VERSION, MSG_CONSENT, MSG_LOGIN_INVALID};
+use monsport_api::shared::notification::{NotificationType, format_notification_content};
 use monsport_api::shared::openapi::ApiDoc;
 use serde::Deserialize;
 use time::OffsetDateTime;
@@ -46,6 +47,20 @@ struct Vectors {
     login_request: Vec<LoginCase>,
     consent_input: Vec<ConsentCase>,
     session_cookie: SessionCookieCase,
+    notification_content: Vec<NotificationContentCase>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NotificationContentCase {
+    #[serde(rename = "type")]
+    kind: NotificationType,
+    venue_name: String,
+    court_name: String,
+    start_at: String,
+    end_at: String,
+    title: String,
+    message: String,
 }
 
 #[derive(Deserialize)]
@@ -401,6 +416,19 @@ fn golden_vectors_match_rust_shared() -> Result<(), Box<dyn Error>> {
         actual_session, vectors.session_cookie.expected,
         "sessionCookie actual={actual_session}"
     );
+
+    for item in &vectors.notification_content {
+        let (title, message) = format_notification_content(
+            item.kind,
+            &item.venue_name,
+            &item.court_name,
+            parse_dt(&item.start_at)?,
+            parse_dt(&item.end_at)?,
+        )
+        .ok_or("format_notification_content None")?;
+        assert_eq!(title, item.title, "notification title");
+        assert_eq!(message, item.message, "notification message");
+    }
 
     Ok(())
 }

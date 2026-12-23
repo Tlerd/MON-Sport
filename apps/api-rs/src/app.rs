@@ -8,7 +8,7 @@ use sqlx::PgPool;
 use crate::config::{Config, DEV_SESSION_SECRET};
 use crate::modules::auth::Passwords;
 use crate::modules::database::Clock;
-use crate::modules::{admin, auth, health, staff, venues};
+use crate::modules::{access_tokens, admin, auth, finance, health, notifications, staff, venues};
 
 #[derive(Clone)]
 pub struct AuthState {
@@ -82,6 +82,9 @@ pub fn api_router() -> Router<AppState> {
         .merge(venues::owner_router())
         .merge(staff::router())
         .merge(admin::router())
+        .merge(access_tokens::router())
+        .merge(notifications::router())
+        .merge(finance::router())
         .layer(DefaultBodyLimit::max(auth::extract::MAX_JSON_BYTES))
 }
 
