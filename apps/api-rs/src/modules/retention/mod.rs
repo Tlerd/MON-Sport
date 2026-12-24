@@ -80,7 +80,7 @@ pub async fn purge_expired(pool: &PgPool, clock: &dyn Clock) -> Result<PurgeSumm
 
     let data_request = sqlx::query(
         r#"DELETE FROM "DataRequest"
-           WHERE "createdAt" < to_timestamp($1::bigint::double precision / 1000)::timestamptz(3) - interval '36 months'"#,
+           WHERE "createdAt" < LEAST(to_timestamp($1::bigint::double precision / 1000)::timestamptz(3), now()) - interval '36 months'"#,
     )
     .bind(now_ms)
     .execute(pool)

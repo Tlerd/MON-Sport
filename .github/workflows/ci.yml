@@ -217,6 +217,9 @@ jobs:
           shared-key: rust-test
           cache-on-failure: true
       - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        name: Create the schema in the test database
+        run: cargo run --manifest-path apps/api-rs/Cargo.toml --bin monsport-api -- migrate
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
         name: Run Rust tests
         run: cargo test --manifest-path apps/api-rs/Cargo.toml -- --test-threads=1
 
