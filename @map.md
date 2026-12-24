@@ -278,7 +278,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/api/test/
 - database-url.ts: TEST_DATABASE_URL
 - migrate.ts: setup
-- oracle-target.ts: ORACLE_BASE_URL, ORACLE_STREAM_BASE_URL, oracleLobbyCaps, oracleClock, oracleHttp, oracleDb
+- oracle-target.ts: ORACLE_BASE_URL, ORACLE_STREAM_BASE_URL, oracleLobbyCaps, CimdReply, startCimdStub, oracleClock, …
 
 ## apps/mobile/src/app/
 - App.tsx: ShellContextType, App

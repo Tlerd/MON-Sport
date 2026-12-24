@@ -12,6 +12,7 @@ import { AccessTokensService } from '../access-tokens/access-tokens.service.js';
 import { issueSession } from '../auth/session.js';
 import { BookingsService } from '../bookings/bookings.service.js';
 import { Clock } from '../database/clock.js';
+import { oracleClock, oracleHttp, startCimdStub } from '../../../test/oracle-target.js';
 import { PrismaService } from '../database/prisma.service.js';
 
 // Brief F-038, step 3: `token`, refresh, and `POST /api/mcp` with an OAuth access token.
@@ -23,7 +24,6 @@ const VERIFIER = 'v'.repeat(43);
 const CHALLENGE = createHash('sha256').update(VERIFIER).digest('base64url');
 const START = new Date('2026-12-01T03:00:00Z');
 const DAY = 86_400_000;
-const clock = { at: START, now() { return this.at; } };
 const CIMD = { client_id: CLIENT, client_name: 'Claude', redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' };
 const WWW_AUTH = `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api/mcp", scope="read book"`;
 const TOO_MANY = 'Quá nhiều lệnh. Thử lại sau';
@@ -42,14 +42,14 @@ interface Tokens {
 let app: INestApplication;
 let db: PrismaService;
 let passwordHash: string;
-let fetchSpy: ReturnType<typeof vi.spyOn>;
+let cimd: Awaited<ReturnType<typeof startCimdStub>>;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
+const http = () => oracleHttp(app)();
+// MCP stays on NestJS, so this suite boots the app also when OAuth runs on the Rust server.
+const mcp = () => request(app.getHttpServer());
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-const later = (ms: number) => {
-  clock.at = new Date(START.getTime() + ms);
-};
+const later = (ms: number) => oracleClock.set(new Date(START.getTime() + ms));
 const vn = (hhmm: string, day: string) => `${day}T${hhmm}:00+07:00`;
 
 const query = (extra: Record<string, string | undefined> = {}): Record<string, string> => {
@@ -92,7 +92,7 @@ const connect = async (who = 'An', extra: Record<string, string | undefined> = {
 };
 
 const rpc = (secret: string | null, method: string, params: Record<string, unknown> = {}, id = 1) => {
-  const r = http().post('/api/mcp').set('Accept', 'application/json, text/event-stream').set('Content-Type', 'application/json');
+  const r = mcp().post('/api/mcp').set('Accept', 'application/json, text/event-stream').set('Content-Type', 'application/json');
   if (secret) r.set('Authorization', `Bearer ${secret}`);
   return r.send({ jsonrpc: '2.0', id, method, params });
 };
@@ -138,22 +138,26 @@ beforeAll(async () => {
   process.env.PUBLIC_ORIGIN = ORIGIN;
   process.env.OAUTH_CIMD_HOSTS = 'claude.ai';
   passwordHash = await hash('test-password');
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  cimd = await startCimdStub();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
   db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
+  await cimd?.close();
   await app?.close();
   delete process.env.PUBLIC_ORIGIN;
   delete process.env.OAUTH_CIMD_HOSTS;
 });
 
 beforeEach(async () => {
-  clock.at = START;
-  fetchSpy = vi.spyOn(globalThis, 'fetch');
-  fetchSpy.mockImplementation(async () => new Response(JSON.stringify(CIMD)));
+  await oracleClock.set(START);
+  cimd?.reset();
+  cimd?.set({ body: JSON.stringify(CIMD) });
+  if (!cimd) vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(CIMD)));
   await db.$executeRawUnsafe('TRUNCATE "OAuthConnection", "OAuthRequest", "AccessToken", "PushSubscription", "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
     db.user.create({ data: { name, phone, role, passwordHash } }).then((u) => (ids[name] = u.id));
@@ -241,7 +245,7 @@ describe('OAuth token, refresh and /api/mcp (F-038 step 3)', () => {
 
   it('AC-9: a code older than 60 seconds gives invalid_grant', async () => {
     const code = await flow();
-    later(61_000);
+    await later(61_000);
     expectGrantError(await exchange(code));
     expect(await db.oAuthConnection.count()).toBe(0);
   });
@@ -298,7 +302,7 @@ describe('OAuth token, refresh and /api/mcp (F-038 step 3)', () => {
     expect(bookings).toHaveLength(1);
     expect(bookings[0]).toMatchObject({ createdById: ids.An, status: 'PENDING', source: 'APP' });
     const connection = await db.oAuthConnection.findFirstOrThrow();
-    expect(connection.lastUsedAt?.toISOString()).toBe(clock.now().toISOString());
+    expect(connection.lastUsedAt?.toISOString()).toBe(oracleClock.now().toISOString());
     const output = lines.join('\n');
     expect(output).not.toContain('mot_');
     expect(output).not.toContain('mor_');
@@ -328,7 +332,7 @@ describe('OAuth token, refresh and /api/mcp (F-038 step 3)', () => {
 
   it('AC-12: a refresh rotates both tokens, a retry within 60 seconds is refused, and a reuse after 60 seconds ends the connection', async () => {
     const first = await connect();
-    later(59 * 60_000);
+    await later(59 * 60_000);
     const res = await refresh(first.refresh_token!);
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
@@ -347,15 +351,15 @@ describe('OAuth token, refresh and /api/mcp (F-038 step 3)', () => {
       refreshTokenHash: sha(res.body.refresh_token),
       previousRefreshTokenHash: sha(first.refresh_token!),
     });
-    expect(rotated.refreshRotatedAt!.toISOString()).toBe(clock.now().toISOString());
+    expect(rotated.refreshRotatedAt!.toISOString()).toBe(oracleClock.now().toISOString());
     expectUnauthorized(await rpc(first.access_token, 'tools/list'));
 
-    later(59 * 60_000 + 30_000);
+    await later(59 * 60_000 + 30_000);
     expectGrantError(await refresh(first.refresh_token!));
     expect((await db.oAuthConnection.findFirstOrThrow()).revokedAt).toBeNull();
     expect((await rpc(res.body.access_token, 'tools/list')).status).toBe(200);
 
-    later(59 * 60_000 + 62_000);
+    await later(59 * 60_000 + 62_000);
     expectGrantError(await refresh(first.refresh_token!));
     expect((await db.oAuthConnection.findFirstOrThrow()).revokedAt).not.toBeNull();
     expectUnauthorized(await rpc(res.body.access_token, 'tools/list'));
@@ -373,19 +377,19 @@ describe('OAuth token, refresh and /api/mcp (F-038 step 3)', () => {
 
   it('AC-12: a refresh token not used for 31 days gives invalid_grant', async () => {
     const first = await connect();
-    later(31 * DAY);
+    await later(31 * DAY);
     expectGrantError(await refresh(first.refresh_token!));
   });
 
   it('AC-12: a refresh after 90 days from the grant gives invalid_grant, even with a fresh token', async () => {
     let current = (await connect()).refresh_token!;
     for (const day of [25, 50, 75]) {
-      later(day * DAY);
+      await later(day * DAY);
       const res = await refresh(current);
       expect(res.status).toBe(200);
       current = res.body.refresh_token;
     }
-    later(91 * DAY);
+    await later(91 * DAY);
     expectGrantError(await refresh(current));
   });
 
@@ -399,18 +403,18 @@ describe('OAuth token, refresh and /api/mcp (F-038 step 3)', () => {
   it('AC-13: an access token after 3600 seconds gives 401 with the challenge', async () => {
     const tokens = await connect();
     expect((await rpc(tokens.access_token, 'tools/list')).status).toBe(200);
-    later(3601 * 1000);
+    await later(3601 * 1000);
     expectUnauthorized(await rpc(tokens.access_token, 'tools/list'));
   });
 
   it('AC-13: after an admin locks and unlocks the user, the access gives 401 and the refresh gives invalid_grant', async () => {
     const tokens = await connect();
-    const asAdmin = (path: string) => http().post(path).set('Cookie', `session=${issueSession(ids['Quản trị'], clock.now())}`);
-    later(10 * 60_000);
+    const asAdmin = (path: string) => http().post(path).set('Cookie', `session=${issueSession(ids['Quản trị'], oracleClock.now())}`);
+    await later(10 * 60_000);
     expect((await asAdmin(`/api/admin/users/${ids.An}/lock`)).status).toBeLessThan(300);
-    later(20 * 60_000);
+    await later(20 * 60_000);
     expect((await asAdmin(`/api/admin/users/${ids.An}/unlock`)).status).toBe(200);
-    later(30 * 60_000);
+    await later(30 * 60_000);
     expectUnauthorized(await rpc(tokens.access_token, 'tools/list'));
     expectGrantError(await refresh(tokens.refresh_token!));
   });
@@ -454,7 +458,7 @@ describe('OAuth token, refresh and /api/mcp (F-038 step 3)', () => {
   it('AC-13: a code approved before an admin unlock (BR-32) gives invalid_grant and makes no connection', async () => {
     const code = await handCode(START);
     await db.user.update({ where: { id: ids.An }, data: { lockedAt: null, sessionsValidFrom: new Date(START.getTime() + 20_000) } });
-    clock.at = new Date(START.getTime() + 30_000);
+    await later(30_000);
     expectGrantError(await exchange(code));
     expect(await db.oAuthConnection.count({ where: { userId: ids.An } })).toBe(0);
   });

@@ -90,7 +90,7 @@ async fn download(url: Url) -> Option<Vec<u8>> {
         .get(url)
         .header(ACCEPT, "*/*")
         .header(ACCEPT_ENCODING, "identity")
-        .header(USER_AGENT, "monsport-api")
+        .header(USER_AGENT, "client-metadata-fetcher/1.0")
         .send()
         .await
         .ok()?;
