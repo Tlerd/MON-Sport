@@ -93,7 +93,8 @@ pub async fn lock_account(pool: &PgPool, id: &str, now_ms: i64) -> Result<(), Ap
 }
 
 pub async fn unlock_account(pool: &PgPool, id: &str, now_ms: i64) -> Result<(), AppError> {
-    sqlx::query(
+    let mut tx = pool.begin().await?;
+    let updated = sqlx::query(
         r#"UPDATE "User"
            SET "lockedAt" = NULL,
                "sessionsValidFrom" = to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
@@ -101,8 +102,15 @@ pub async fn unlock_account(pool: &PgPool, id: &str, now_ms: i64) -> Result<(), 
     )
     .bind(id)
     .bind(now_ms)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
+    if updated.rows_affected() > 0 {
+        sqlx::query(r#"DELETE FROM "PushSubscription" WHERE "userId" = $1::text::uuid"#)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
     Ok(())
 }
 

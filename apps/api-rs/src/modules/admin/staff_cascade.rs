@@ -26,5 +26,16 @@ pub async fn cascade_lock_staff(
     .bind(now_ms)
     .execute(&mut *conn)
     .await?;
+    sqlx::query(
+        r#"DELETE FROM "PushSubscription"
+           WHERE "userId" IN (
+               SELECT id FROM "User"
+               WHERE "staffVenueId" = ANY($1::text[]::uuid[])
+                 AND role = 'STAFF' AND "deletedAt" IS NULL
+           )"#,
+    )
+    .bind(venue_ids)
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }

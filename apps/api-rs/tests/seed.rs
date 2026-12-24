@@ -29,6 +29,17 @@ fn seed_refuses_non_local_host_and_host_query_param() {
 }
 
 #[test]
+fn ac_seed_refuses_hostaddr_query_param() {
+    for bad in [
+        "postgresql://u:p@localhost:5432/x?hostaddr=192.0.2.1",
+        "postgresql://u:p@127.0.0.1:5432/x?sslmode=disable&HOSTADDR=203.0.113.1",
+    ] {
+        let err = validate_local_seed_url(bad).expect_err(bad);
+        assert!(err.to_string().contains("localhost"), "{bad}: {err}");
+    }
+}
+
+#[test]
 fn demo_builder_keeps_future_vn_windows_and_non_overlapping_courts() -> TestResult {
     let date = Date::from_calendar_date(2026, Month::November, 16)?;
     let offset = UtcOffset::from_hms(7, 0, 0)?;

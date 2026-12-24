@@ -1,5 +1,6 @@
 use serde::Serialize;
 use sqlx::{FromRow, PgPool};
+use uuid::Uuid;
 
 use crate::error::AppError;
 use crate::modules::access_tokens::service::hash_token;
@@ -133,6 +134,7 @@ async fn refresh(
 
     let access = mint(OAUTH_ACCESS_TOKEN_PREFIX);
     let next = mint(OAUTH_REFRESH_TOKEN_PREFIX);
+    let mut tx = pool.begin().await?;
     let rotated = sqlx::query(
         r#"UPDATE "OAuthConnection" SET "accessTokenHash" = $2,
            "accessExpiresAt" = to_timestamp($3::bigint::double precision / 1000)::timestamptz(3),
@@ -147,11 +149,25 @@ async fn refresh(
     .bind(hash_token(&next))
     .bind(now_ms)
     .bind(now_ms + REFRESH_IDLE_MS)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
     if rotated.rows_affected() == 0 {
+        tx.rollback().await?;
+        revoke_reused(pool, &old_hash, now_ms).await?;
         return Err(invalid());
     }
+    sqlx::query(
+        r#"INSERT INTO "OAuthRefreshToken" (id, "connectionId", "tokenHash", "rotatedAt")
+           VALUES ($1::text::uuid, $2::text::uuid, $3, to_timestamp($4::bigint::double precision / 1000)::timestamptz(3))
+           ON CONFLICT ("tokenHash") DO NOTHING"#,
+    )
+    .bind(Uuid::now_v7().to_string())
+    .bind(&row.id)
+    .bind(&old_hash)
+    .bind(now_ms)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
     let granted = match row.scope {
         AccessTokenScope::Book => "read book offline_access",
         AccessTokenScope::Read => "read offline_access",
@@ -161,9 +177,16 @@ async fn refresh(
 
 async fn revoke_reused(pool: &PgPool, old_hash: &str, now_ms: i64) -> Result<(), sqlx::Error> {
     sqlx::query(
-        r#"UPDATE "OAuthConnection" SET "revokedAt" = to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
-           WHERE "previousRefreshTokenHash" = $1::text::bpchar AND "revokedAt" IS NULL
-             AND "refreshRotatedAt" <= to_timestamp($3::bigint::double precision / 1000)::timestamptz(3)"#,
+        r#"UPDATE "OAuthConnection"
+           SET "revokedAt" = to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
+           WHERE "revokedAt" IS NULL
+             AND (("previousRefreshTokenHash" = $1::text::bpchar
+                   AND "refreshRotatedAt" <= to_timestamp($3::bigint::double precision / 1000)::timestamptz(3))
+                  OR id IN (
+                      SELECT "connectionId" FROM "OAuthRefreshToken"
+                      WHERE "tokenHash" = $1::text::bpchar
+                        AND "rotatedAt" <= to_timestamp($3::bigint::double precision / 1000)::timestamptz(3)
+                  ))"#,
     )
     .bind(old_hash)
     .bind(now_ms)

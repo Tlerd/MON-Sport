@@ -53,7 +53,9 @@
         "apps/api-rs/src/modules/staff/",
         "apps/api-rs/src/modules/database/",
         "apps/api-rs/src/modules/admin/",
-        "apps/api-rs/src/modules/mcp/"
+        "apps/api-rs/src/modules/mcp/",
+        "apps/api-rs/src/modules/export/",
+        "apps/api-rs/src/modules/retention/"
       ],
       "require": ["rule-review"]
     }

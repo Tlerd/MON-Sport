@@ -244,3 +244,67 @@ async fn ac_8_owner_text_lengths_count_code_points() -> TestResult {
     assert_eq!(long.status, StatusCode::CREATED);
     Ok(())
 }
+
+#[tokio::test]
+async fn ac_unlock_and_cascade_lock_delete_push_subscriptions() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let w = world().await?;
+    let venue =
+        w.h.venue(w.binh, "Sân Bình", "0912345678", 360, 1380)
+            .await?;
+    let staff = w.h.user("Nhân viên", "0988888881", "STAFF", None).await?;
+    sqlx::query(r#"UPDATE "User" SET "staffVenueId" = $1::text::uuid WHERE id = $2::text::uuid"#)
+        .bind(venue.to_string())
+        .bind(staff.to_string())
+        .execute(&w.h.pool)
+        .await?;
+
+    for (user_id, endpoint) in [
+        (w.an, "https://push.example/an"),
+        (staff, "https://push.example/staff"),
+        (w.admin, "https://push.example/keep"),
+    ] {
+        sqlx::query(
+            r#"INSERT INTO "PushSubscription" (id, "userId", endpoint, p256dh, auth)
+               VALUES ($1::text::uuid, $2::text::uuid, $3, 'p', 'a')"#,
+        )
+        .bind(Uuid::now_v7().to_string())
+        .bind(user_id.to_string())
+        .bind(endpoint)
+        .execute(&w.h.pool)
+        .await?;
+    }
+
+    post(&w, &format!("/api/admin/users/{}/lock", w.an), None).await?;
+    let an_subs =
+        w.h.count(&format!(
+            r#"SELECT count(*) FROM "PushSubscription" WHERE "userId" = '{}'"#,
+            w.an
+        ))
+        .await?;
+    assert_eq!(an_subs, 1);
+
+    post(&w, &format!("/api/admin/users/{}/unlock", w.an), None).await?;
+    let an_subs_after =
+        w.h.count(&format!(
+            r#"SELECT count(*) FROM "PushSubscription" WHERE "userId" = '{}'"#,
+            w.an
+        ))
+        .await?;
+    assert_eq!(an_subs_after, 0);
+
+    post(&w, &format!("/api/admin/users/{}/lock", w.binh), None).await?;
+    let staff_subs =
+        w.h.count(&format!(
+            r#"SELECT count(*) FROM "PushSubscription" WHERE "userId" = '{}'"#,
+            staff
+        ))
+        .await?;
+    assert_eq!(staff_subs, 0);
+
+    let kept =
+        w.h.count(r#"SELECT count(*) FROM "PushSubscription""#)
+            .await?;
+    assert_eq!(kept, 1);
+    Ok(())
+}

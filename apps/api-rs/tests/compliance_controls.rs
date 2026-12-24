@@ -1154,3 +1154,200 @@ async fn ac_export_user_redacts_non_app_booking_customer_fields() -> TestResult 
 
     Ok(())
 }
+
+#[tokio::test]
+async fn ac_data_request_trigger_blocks_update_and_young_delete_and_purge_deletes_old() -> TestResult
+{
+    let _guard = DB_LOCK.lock().await;
+    let pool = main_pool(&db_url(), 2)?;
+    clean_tables(&pool).await?;
+
+    let user_id = Uuid::now_v7();
+    let young_id = Uuid::now_v7();
+    let old_id = Uuid::now_v7();
+
+    sqlx::query(
+        r#"INSERT INTO "DataRequest" (id, "userId", requester, basis, "createdAt")
+           VALUES ($1::text::uuid, $2::text::uuid, 'DPO', 'young', now() - interval '35 months'),
+                  ($3::text::uuid, $2::text::uuid, 'DPO', 'old', now() - interval '37 months')"#,
+    )
+    .bind(young_id.to_string())
+    .bind(user_id.to_string())
+    .bind(old_id.to_string())
+    .execute(&pool)
+    .await?;
+
+    let upd =
+        sqlx::query(r#"UPDATE "DataRequest" SET requester = 'other' WHERE id = $1::text::uuid"#)
+            .bind(old_id.to_string())
+            .execute(&pool)
+            .await;
+    assert!(upd.is_err());
+
+    let del_young = sqlx::query(r#"DELETE FROM "DataRequest" WHERE id = $1::text::uuid"#)
+        .bind(young_id.to_string())
+        .execute(&pool)
+        .await;
+    assert!(del_young.is_err());
+
+    let summary = purge_expired(&pool, &SystemClock)
+        .await
+        .map_err(|err| format!("{err:?}"))?;
+    assert_eq!(summary.data_request, 1);
+
+    let remaining: Vec<String> = sqlx::query_scalar(r#"SELECT id::text FROM "DataRequest""#)
+        .fetch_all(&pool)
+        .await?;
+    assert_eq!(remaining, vec![young_id.to_string()]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_logout_deduplicates_by_session_issued_at_equality_not_order() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let url = db_url();
+    let pool = main_pool(&url, 4)?;
+    clean_tables(&pool).await?;
+
+    let start = OffsetDateTime::now_utc();
+    let clock = Arc::new(FixedClock::new(start));
+    let app = build_router(AppState::new(
+        pool.clone(),
+        health_pool(&url, 1)?,
+        clock.clone(),
+    ));
+
+    let user_id = Uuid::now_v7();
+    let pw_hash = Passwords::new()
+        .hash(PASSWORD)
+        .await
+        .map_err(|_| "hash failed")?;
+    sqlx::query(
+        r#"INSERT INTO "User" (id, name, phone, "passwordHash", role, "consentAt", "consentVersion")
+           VALUES ($1::text::uuid, 'An', '0901234567', $2, 'USER'::"Role", now(), '2026-12-03')"#,
+    )
+    .bind(user_id.to_string())
+    .bind(&pw_hash)
+    .execute(&pool)
+    .await?;
+
+    let issued_1 = start;
+    let issued_2 = start + time::Duration::seconds(10);
+    let session_1 = session_cookie(user_id, issued_1)?;
+    let session_2 = session_cookie(user_id, issued_2)?;
+
+    clock.set(start + time::Duration::seconds(20));
+    let (st, _, _) = send_req(
+        &app,
+        Request::post("/api/auth/logout")
+            .header(header::COOKIE, &session_2)
+            .body(Body::empty())?,
+    )
+    .await?;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+
+    clock.set(start + time::Duration::seconds(30));
+    for _ in 0..2 {
+        let (st, _, _) = send_req(
+            &app,
+            Request::post("/api/auth/logout")
+                .header(header::COOKIE, &session_1)
+                .body(Body::empty())?,
+        )
+        .await?;
+        assert_eq!(st, StatusCode::NO_CONTENT);
+    }
+
+    let (st, _, _) = send_req(
+        &app,
+        Request::post("/api/auth/logout")
+            .header(header::COOKIE, &session_2)
+            .body(Body::empty())?,
+    )
+    .await?;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+
+    let rows: Vec<(Option<i64>,)> = sqlx::query_as(
+        r#"SELECT (EXTRACT(EPOCH FROM "sessionIssuedAt") * 1000)::bigint
+           FROM "AuthEvent"
+           WHERE "userId" = $1::text::uuid AND kind = 'LOGOUT'
+           ORDER BY at ASC"#,
+    )
+    .bind(user_id.to_string())
+    .fetch_all(&pool)
+    .await?;
+    assert_eq!(
+        rows,
+        vec![(Some(ms_of(issued_2)?),), (Some(ms_of(issued_1)?),)]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_retention_purge_deletes_expired_oauth_connections_and_refresh_tokens() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let pool = main_pool(&db_url(), 2)?;
+    clean_tables(&pool).await?;
+
+    let user_id = Uuid::now_v7();
+    sqlx::query(
+        r#"INSERT INTO "User" (id, name, phone, "passwordHash")
+           VALUES ($1::text::uuid, 'User', '0904444444', 'hash')"#,
+    )
+    .bind(user_id.to_string())
+    .execute(&pool)
+    .await?;
+
+    let live_conn = Uuid::now_v7();
+    let old_conn = Uuid::now_v7();
+    let revoked_conn = Uuid::now_v7();
+    let expired_conn = Uuid::now_v7();
+
+    sqlx::query(
+        r#"INSERT INTO "OAuthConnection" (id, "userId", "clientId", "clientName", scope, "accessTokenHash", "accessExpiresAt", "refreshTokenHash", "refreshExpiresAt", "revokedAt", "createdAt")
+           VALUES ($1::text::uuid, $5::text::uuid, 'https://c.example', 'C', 'READ', repeat('1', 64), now() + interval '1 hour', repeat('2', 64), now() + interval '10 days', NULL, now() - interval '10 days'),
+                  ($2::text::uuid, $5::text::uuid, 'https://c.example', 'C', 'READ', repeat('3', 64), now() + interval '1 hour', repeat('4', 64), now() + interval '10 days', NULL, now() - interval '91 days'),
+                  ($3::text::uuid, $5::text::uuid, 'https://c.example', 'C', 'READ', repeat('5', 64), now() + interval '1 hour', repeat('6', 64), now() + interval '10 days', now() - interval '2 days', now() - interval '5 days'),
+                  ($4::text::uuid, $5::text::uuid, 'https://c.example', 'C', 'READ', repeat('7', 64), now() - interval '2 days', repeat('8', 64), now() - interval '2 days', NULL, now() - interval '40 days')"#,
+    )
+    .bind(live_conn.to_string())
+    .bind(old_conn.to_string())
+    .bind(revoked_conn.to_string())
+    .bind(expired_conn.to_string())
+    .bind(user_id.to_string())
+    .execute(&pool)
+    .await?;
+
+    for (idx, conn_id) in [live_conn, old_conn, revoked_conn, expired_conn]
+        .into_iter()
+        .enumerate()
+    {
+        sqlx::query(
+            r#"INSERT INTO "OAuthRefreshToken" (id, "connectionId", "tokenHash", "rotatedAt")
+               VALUES ($1::text::uuid, $2::text::uuid, repeat($3, 64), now() - interval '10 days')"#,
+        )
+        .bind(Uuid::now_v7().to_string())
+        .bind(conn_id.to_string())
+        .bind(char::from(b'a' + u8::try_from(idx)?).to_string())
+        .execute(&pool)
+        .await?;
+    }
+
+    let summary = purge_expired(&pool, &SystemClock)
+        .await
+        .map_err(|err| format!("{err:?}"))?;
+    assert_eq!(summary.oauth_connection, 3);
+
+    let remaining_conns: Vec<String> =
+        sqlx::query_scalar(r#"SELECT id::text FROM "OAuthConnection""#)
+            .fetch_all(&pool)
+            .await?;
+    assert_eq!(remaining_conns, vec![live_conn.to_string()]);
+
+    let remaining_tokens: Vec<String> =
+        sqlx::query_scalar(r#"SELECT "connectionId"::text FROM "OAuthRefreshToken""#)
+            .fetch_all(&pool)
+            .await?;
+    assert_eq!(remaining_tokens, vec![live_conn.to_string()]);
+    Ok(())
+}

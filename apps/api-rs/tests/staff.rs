@@ -391,3 +391,77 @@ async fn ac_2_staff_text_lengths_count_code_points() -> TestResult {
     assert_eq!(long.status, StatusCode::CREATED);
     Ok(())
 }
+
+#[tokio::test]
+async fn ac_lock_staff_and_venue_reassignment_delete_push_subscriptions() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let w = world().await?;
+    let s1 = id_of(&create(&w, w.binh, w.venue_binh, "Một", "0988888881").await?)?;
+    let s2 = id_of(&create(&w, w.binh, w.venue_binh, "Hai", "0988888882").await?)?;
+
+    for (uid, ep) in [
+        (s1, "https://push.example/s1"),
+        (s2, "https://push.example/s2"),
+        (w.an, "https://push.example/an"),
+    ] {
+        sqlx::query(
+            r#"INSERT INTO "PushSubscription" (id, "userId", endpoint, p256dh, auth)
+               VALUES ($1::text::uuid, $2::text::uuid, $3, 'p', 'a')"#,
+        )
+        .bind(Uuid::now_v7().to_string())
+        .bind(uid.to_string())
+        .bind(ep)
+        .execute(&w.h.pool)
+        .await?;
+    }
+
+    let lock =
+        w.h.call(
+            "POST",
+            &format!("/api/owner/staff/{s1}/lock"),
+            Some(w.binh),
+            None,
+        )
+        .await?;
+    assert_eq!(lock.status, StatusCode::OK);
+    assert_eq!(
+        w.h.count(&format!(
+            r#"SELECT count(*) FROM "PushSubscription" WHERE "userId" = '{s1}'"#
+        ))
+        .await?,
+        0
+    );
+    assert_eq!(
+        w.h.count(&format!(
+            r#"SELECT count(*) FROM "PushSubscription" WHERE "userId" = '{s2}'"#
+        ))
+        .await?,
+        1
+    );
+
+    let moved =
+        w.h.call(
+            "PATCH",
+            &format!("/api/admin/venues/{}", w.venue_binh),
+            Some(w.admin),
+            Some(json!({ "ownerId": w.dung })),
+        )
+        .await?;
+    assert_eq!(moved.status, StatusCode::OK);
+    assert_eq!(
+        w.h.count(&format!(
+            r#"SELECT count(*) FROM "PushSubscription" WHERE "userId" = '{s2}'"#
+        ))
+        .await?,
+        0
+    );
+    assert_eq!(
+        w.h.count(&format!(
+            r#"SELECT count(*) FROM "PushSubscription" WHERE "userId" = '{}'"#,
+            w.an
+        ))
+        .await?,
+        1
+    );
+    Ok(())
+}

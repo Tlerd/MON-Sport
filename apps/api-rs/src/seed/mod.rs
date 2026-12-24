@@ -137,7 +137,7 @@ pub fn validate_local_seed_url(url: &str) -> Result<(), SeedError> {
     }
     if parsed
         .query_pairs()
-        .any(|(key, _)| key.eq_ignore_ascii_case("host"))
+        .any(|(key, _)| key.eq_ignore_ascii_case("host") || key.eq_ignore_ascii_case("hostaddr"))
     {
         return Err(SeedError::NonLocalDatabase);
     }

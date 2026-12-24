@@ -282,3 +282,68 @@ async fn ac_unfinished_prisma_migration_stops_with_error() -> TestResult {
     let dropped = db.drop().await;
     run.and(dropped)
 }
+
+#[tokio::test]
+async fn ac_unknown_applied_migration_version_is_ignored() -> TestResult {
+    let db = TempDb::create().await?;
+    let run = async {
+        migrate_database(&db.url).await?;
+        let mut conn = db.connect().await?;
+        sqlx::query(
+            "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time)
+             VALUES ($1, 'future_migration', TRUE, $2, 1)",
+        )
+        .bind(20990101000000_i64)
+        .bind(&[1_u8, 2, 3, 4][..])
+        .execute(&mut conn)
+        .await?;
+        drop(conn);
+
+        migrate_database(&db.url).await?;
+
+        let mut conn = db.connect().await?;
+        let total: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations WHERE success = true")
+                .fetch_one(&mut conn)
+                .await?;
+        assert_eq!(total, i64::try_from(MIGRATOR.migrations.len())? + 1);
+        Ok(())
+    }
+    .await;
+    let dropped = db.drop().await;
+    run.and(dropped)
+}
+
+#[tokio::test]
+async fn ac_migration_20261224100000_is_idempotent() -> TestResult {
+    let db = TempDb::create().await?;
+    let run = async {
+        migrate_database(&db.url).await?;
+        let migration = MIGRATOR
+            .iter()
+            .find(|m| m.version == 20261224100000)
+            .ok_or("missing 20261224100000 migration")?;
+        let mut conn = db.connect().await?;
+        let mut tx = conn.begin().await?;
+        tx.execute(&*migration.sql).await?;
+        tx.commit().await?;
+
+        let has_col: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'AuthEvent' AND column_name = 'sessionIssuedAt')",
+        )
+        .fetch_one(&mut conn)
+        .await?;
+        assert!(has_col);
+
+        let has_refresh_table: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'OAuthRefreshToken')",
+        )
+        .fetch_one(&mut conn)
+        .await?;
+        assert!(has_refresh_table);
+        Ok(())
+    }
+    .await;
+    let dropped = db.drop().await;
+    run.and(dropped)
+}

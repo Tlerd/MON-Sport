@@ -33,18 +33,21 @@ impl AuthEventKind {
     }
 }
 
-pub async fn record_auth_event<'e>(
+async fn insert_auth_event<'e>(
     executor: impl PgExecutor<'e>,
     user_id: Uuid,
     kind: AuthEventKind,
     at: OffsetDateTime,
     meta: &ClientMeta,
+    session_issued_at_ms: Option<i64>,
 ) -> Result<(), AppError> {
     let id = Uuid::now_v7();
     let at_ms = instant_ms(at)?;
     sqlx::query(
-        r#"INSERT INTO "AuthEvent" (id, "userId", kind, at, ip, "sourcePort")
-           VALUES ($1::text::uuid, $2::text::uuid, $3::text::"AuthEventKind", to_timestamp($4::bigint::double precision / 1000)::timestamptz(3), $5, $6)"#,
+        r#"INSERT INTO "AuthEvent" (id, "userId", kind, at, ip, "sourcePort", "sessionIssuedAt")
+           VALUES ($1::text::uuid, $2::text::uuid, $3::text::"AuthEventKind",
+                   to_timestamp($4::bigint::double precision / 1000)::timestamptz(3), $5, $6,
+                   to_timestamp($7::bigint::double precision / 1000)::timestamptz(3))"#,
     )
     .bind(id.to_string())
     .bind(user_id.to_string())
@@ -52,9 +55,20 @@ pub async fn record_auth_event<'e>(
     .bind(at_ms)
     .bind(&meta.ip)
     .bind(meta.source_port)
+    .bind(session_issued_at_ms)
     .execute(executor)
     .await?;
     Ok(())
+}
+
+pub async fn record_auth_event<'e>(
+    executor: impl PgExecutor<'e>,
+    user_id: Uuid,
+    kind: AuthEventKind,
+    at: OffsetDateTime,
+    meta: &ClientMeta,
+) -> Result<(), AppError> {
+    insert_auth_event(executor, user_id, kind, at, meta, None).await
 }
 
 pub async fn record_logout_if_valid(
@@ -90,7 +104,7 @@ pub async fn record_logout_if_valid(
                SELECT 1 FROM "AuthEvent"
                WHERE "userId" = $1::text::uuid
                  AND kind = 'LOGOUT'::"AuthEventKind"
-                 AND at >= to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
+                 AND "sessionIssuedAt" = to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
            )"#,
     )
     .bind(&user_str)
@@ -101,7 +115,15 @@ pub async fn record_logout_if_valid(
         tx.commit().await?;
         return Ok(());
     }
-    record_auth_event(&mut *tx, user_id, AuthEventKind::Logout, at, meta).await?;
+    insert_auth_event(
+        &mut *tx,
+        user_id,
+        AuthEventKind::Logout,
+        at,
+        meta,
+        Some(issued_at_ms),
+    )
+    .await?;
     tx.commit().await?;
     Ok(())
 }

@@ -172,9 +172,15 @@ async fn ac_9_bad_exchanges_are_refused_and_do_not_use_the_code() -> TestResult 
 
     assert_eq!(connections(&w).await?, 0);
     assert_eq!(w.token_body(good).await?.status, StatusCode::OK);
+    grant_error(
+        &w.exchange(&code, &[("code_verifier", wrong.as_str())])
+            .await?,
+        "invalid_grant",
+    );
+    assert_eq!(revoked(&w).await?, 0);
     grant_error(&w.exchange(&code, &[]).await?, "invalid_grant");
     assert_eq!(connections(&w).await?, 1);
-    assert_eq!(revoked(&w).await?, 0);
+    assert_eq!(revoked(&w).await?, 1);
 
     let late = w.code(w.an, &[], &["read"]).await?;
     w.h.clock.set(at("2026-12-01T03:01:00Z")?);
@@ -462,5 +468,70 @@ async fn ac_19_list_and_revoke_only_the_callers_valid_connections() -> TestResul
         w.h.call("DELETE", &format!("{path}/{older}"), None, None)
             .await?;
     assert_eq!(guest.status, StatusCode::UNAUTHORIZED);
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_6_reused_code_with_matching_verifier_revokes_connection() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let w = world().await?;
+    let code = w.code(w.an, &[], &["read", "book"]).await?;
+    let reply = w.exchange(&code, &[]).await?;
+    assert_eq!(reply.status, StatusCode::OK);
+    let tokens = reply.json();
+    let access = field(&tokens, "access_token")?;
+    let refresh = field(&tokens, "refresh_token")?;
+    assert!(context(&w, access).await?.is_some());
+
+    let wrong = "w".repeat(43);
+    grant_error(
+        &w.exchange(&code, &[("code_verifier", wrong.as_str())])
+            .await?,
+        "invalid_grant",
+    );
+    assert_eq!(revoked(&w).await?, 0);
+    assert!(context(&w, access).await?.is_some());
+
+    w.h.clock.set(at("2026-12-01T03:05:00Z")?);
+    grant_error(&w.exchange(&code, &[]).await?, "invalid_grant");
+    assert_eq!(revoked(&w).await?, 1);
+    assert!(context(&w, access).await?.is_none());
+    grant_error(&w.refresh(refresh, &[]).await?, "invalid_grant");
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_7_older_rotated_refresh_token_reuse_after_grace_revokes_connection() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let w = world().await?;
+    let first = w.connect(w.an).await?;
+    let r1 = field(&first, "refresh_token")?.to_owned();
+
+    w.h.clock.set(at("2026-12-01T03:10:00Z")?);
+    let second = w.refresh(&r1, &[]).await?;
+    assert_eq!(second.status, StatusCode::OK);
+    let r2 = field(&second.json(), "refresh_token")?.to_owned();
+
+    w.h.clock.set(at("2026-12-01T03:10:30Z")?);
+    let third = w.refresh(&r2, &[]).await?;
+    assert_eq!(third.status, StatusCode::OK);
+    let r3 = field(&third.json(), "refresh_token")?.to_owned();
+    let a3 = field(&third.json(), "access_token")?.to_owned();
+
+    let history: i64 =
+        w.h.count(r#"SELECT COUNT(*) FROM "OAuthRefreshToken""#)
+            .await?;
+    assert_eq!(history, 2);
+
+    w.h.clock.set(at("2026-12-01T03:10:59Z")?);
+    grant_error(&w.refresh(&r1, &[]).await?, "invalid_grant");
+    assert_eq!(revoked(&w).await?, 0);
+    assert!(context(&w, &a3).await?.is_some());
+
+    w.h.clock.set(at("2026-12-01T03:11:00Z")?);
+    grant_error(&w.refresh(&r1, &[]).await?, "invalid_grant");
+    assert_eq!(revoked(&w).await?, 1);
+    assert!(context(&w, &a3).await?.is_none());
+    grant_error(&w.refresh(&r3, &[]).await?, "invalid_grant");
     Ok(())
 }

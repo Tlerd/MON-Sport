@@ -123,10 +123,16 @@ pub async fn lock_staff(
            WHERE id = $1::text::uuid
            RETURNING {USER_COLUMNS}"#
     );
+    let mut tx = state.db.begin().await?;
     let row: UserRow = sqlx::query_as(&sql)
         .bind(&id)
         .bind(now_ms)
-        .fetch_one(&state.db)
+        .fetch_one(&mut *tx)
         .await?;
+    sqlx::query(r#"DELETE FROM "PushSubscription" WHERE "userId" = $1::text::uuid"#)
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
     row.staff_view()
 }

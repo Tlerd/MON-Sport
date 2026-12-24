@@ -10,6 +10,7 @@ use crate::error::AppError;
 use crate::modules::database::Clock;
 use crate::shared::booking_time::DAY_MS;
 use crate::shared::convert::instant_ms;
+use crate::shared::oauth::OAUTH_CONNECTION_MAX_DAYS;
 
 const PURGE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -20,6 +21,8 @@ pub struct PurgeSummary {
     pub auth_throttle: u64,
     pub oauth_request: u64,
     pub auth_event: u64,
+    pub data_request: u64,
+    pub oauth_connection: u64,
 }
 
 pub async fn purge_expired(pool: &PgPool, clock: &dyn Clock) -> Result<PurgeSummary, AppError> {
@@ -75,12 +78,38 @@ pub async fn purge_expired(pool: &PgPool, clock: &dyn Clock) -> Result<PurgeSumm
     .await?
     .rows_affected();
 
+    let data_request = sqlx::query(
+        r#"DELETE FROM "DataRequest"
+           WHERE "createdAt" < to_timestamp($1::bigint::double precision / 1000)::timestamptz(3) - interval '36 months'"#,
+    )
+    .bind(now_ms)
+    .execute(pool)
+    .await?
+    .rows_affected();
+
+    let oauth_max_ago_ms = now_ms - OAUTH_CONNECTION_MAX_DAYS * day_ms;
+    let oauth_connection = sqlx::query(
+        r#"DELETE FROM "OAuthConnection"
+           WHERE "createdAt" < to_timestamp($1::bigint::double precision / 1000)::timestamptz(3)
+              OR "revokedAt" < to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
+              OR ("accessExpiresAt" < to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
+                  AND ("refreshExpiresAt" IS NULL
+                       OR "refreshExpiresAt" < to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)))"#,
+    )
+    .bind(oauth_max_ago_ms)
+    .bind(day_ago_ms)
+    .execute(pool)
+    .await?
+    .rows_affected();
+
     Ok(PurgeSummary {
         phone_otp,
         dev_otp_outbox,
         auth_throttle,
         oauth_request,
         auth_event,
+        data_request,
+        oauth_connection,
     })
 }
 

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use sqlx::migrate::{Migrate, MigrateError, Migrator};
@@ -32,7 +33,14 @@ pub async fn migrate_connection(conn: &mut PgConnection) -> Result<(), MigrateEr
 
 async fn run_locked(conn: &mut PgConnection) -> Result<(), MigrateError> {
     baseline_prisma_migrations(conn).await?;
-    MIGRATOR.run_direct(conn).await
+    let mut migrator = Migrator {
+        migrations: Cow::Borrowed(MIGRATOR.migrations.as_ref()),
+        ignore_missing: MIGRATOR.ignore_missing,
+        locking: MIGRATOR.locking,
+        no_tx: MIGRATOR.no_tx,
+    };
+    migrator.set_ignore_missing(true);
+    migrator.run_direct(conn).await
 }
 
 async fn baseline_prisma_migrations(conn: &mut PgConnection) -> Result<(), MigrateError> {
