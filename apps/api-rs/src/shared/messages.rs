@@ -83,6 +83,13 @@ pub const MSG_TOO_MANY_COMMANDS: &str = "Quá nhiều lệnh. Thử lại sau";
 pub const MSG_OTP_SEND_FAILED: &str = "Không gửi được mã. Thử lại sau";
 pub const MSG_OTP_EXPIRED: &str = "Mã đã hết hạn. Hãy xin mã mới";
 pub const MSG_OTP_WRONG: &str = "Mã không đúng";
+pub const MSG_PHONE_EXISTS_GOOGLE: &str =
+    "Số này đã có tài khoản. Hãy đăng nhập bằng mật khẩu, rồi liên kết Google";
+pub const MSG_GOOGLE_SIGNUP_MISSING: &str = "Thiếu thông tin đăng ký Google";
+pub const MSG_GOOGLE_SIGNUP_BROKEN: &str = "Thiếu hoặc hỏng thông tin đăng ký Google";
+pub const MSG_GOOGLE_VERIFY_MISSING: &str = "Thiếu thông tin xác minh Google";
+pub const MSG_GOOGLE_VERIFY_BROKEN: &str = "Thiếu hoặc hỏng thông tin xác minh Google";
+pub const MSG_SET_PASSWORD_FIRST: &str = "Hãy đặt mật khẩu trước khi gỡ Google";
 pub const OAUTH_DATA_READ: [&str; 4] = [
     "Tên của bạn",
     "Booking của bạn: sân, giờ, giá, trạng thái",

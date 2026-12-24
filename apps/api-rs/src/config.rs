@@ -1,6 +1,7 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
+use crate::modules::auth::google::GoogleConfig;
 use crate::modules::otp::OtpConfig;
 use crate::modules::push::{Vapid, push_timeout};
 
@@ -26,6 +27,7 @@ pub struct Config {
     pub public_origin: Option<String>,
     pub cimd_hosts: Option<String>,
     pub otp: OtpConfig,
+    pub google: GoogleConfig,
 }
 
 impl std::fmt::Debug for Config {
@@ -44,6 +46,7 @@ impl std::fmt::Debug for Config {
             .field("public_origin", &self.public_origin)
             .field("cimd_hosts", &self.cimd_hosts)
             .field("otp", &self.otp)
+            .field("google", &self.google)
             .finish()
     }
 }
@@ -57,6 +60,7 @@ pub enum ConfigError {
     InvalidSessionSecret,
     DevOtpInProduction,
     MissingEsmsConfig,
+    PartialGoogleConfig,
 }
 
 impl std::fmt::Display for ConfigError {
@@ -74,6 +78,10 @@ impl std::fmt::Display for ConfigError {
             Self::MissingEsmsConfig => write!(
                 f,
                 "ESMS_API_KEY, ESMS_SECRET_KEY, and ESMS_BRANDNAME must be set when OTP_PROVIDER is esms."
+            ),
+            Self::PartialGoogleConfig => write!(
+                f,
+                "GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI must all be set if any is set."
             ),
         }
     }
@@ -142,6 +150,7 @@ impl Config {
         let raw_secret = get("SESSION_SECRET");
         assert_session_secret(is_production, raw_secret.as_deref())?;
         let otp = OtpConfig::from_lookup(&get, is_production)?;
+        let google = GoogleConfig::from_lookup(&get)?;
         let session_secret = raw_secret
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| DEV_SESSION_SECRET.to_owned());
@@ -159,6 +168,7 @@ impl Config {
             public_origin: get("PUBLIC_ORIGIN"),
             cimd_hosts: get("OAUTH_CIMD_HOSTS"),
             otp,
+            google,
         })
     }
 

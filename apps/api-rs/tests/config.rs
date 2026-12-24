@@ -116,3 +116,38 @@ fn ac_43_the_daily_cap_reads_like_nestjs() {
         assert_eq!(config.otp.daily_cap, cap, "{raw:?}");
     }
 }
+
+#[test]
+fn ac_20_a_partial_google_config_stops_the_server() {
+    let keys = [
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "GOOGLE_REDIRECT_URI",
+    ];
+    for missing in keys {
+        let mut pairs = vec![("DATABASE_URL", "u")];
+        pairs.extend(
+            keys.iter()
+                .filter(|key| **key != missing)
+                .map(|key| (*key, "x")),
+        );
+        assert_eq!(
+            Config::from_lookup(lookup(&pairs)).unwrap_err(),
+            ConfigError::PartialGoogleConfig,
+            "{missing}"
+        );
+    }
+    let only_blank = [("DATABASE_URL", "u"), ("GOOGLE_CLIENT_ID", "  ")];
+    let config = Config::from_lookup(lookup(&only_blank)).expect("config");
+    assert!(!config.google.enabled);
+
+    let mut all = vec![("DATABASE_URL", "u")];
+    all.extend(keys.map(|key| (key, "hidden-value")));
+    let config = Config::from_lookup(lookup(&all)).expect("config");
+    assert!(!config.google.enabled, "Google needs an OTP provider");
+    all.push(("OTP_PROVIDER", "dev"));
+    let config = Config::from_lookup(lookup(&all)).expect("config");
+    assert!(config.google.enabled);
+    assert_eq!(config.google.client_secret, "hidden-value");
+    assert!(!format!("{:?}", config.google).contains("client_secret: \"hidden-value\""));
+}

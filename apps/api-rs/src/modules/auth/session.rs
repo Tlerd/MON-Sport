@@ -125,14 +125,32 @@ pub fn cookie_value_from_headers(headers: &HeaderMap, name: &str) -> Option<Stri
     None
 }
 
-pub fn format_session_cookie(token: &str, now_ms: i64, secure: bool) -> String {
-    let expires_ms = now_ms.saturating_add(SESSION_MS);
+pub(crate) fn format_cookie(
+    name: &str,
+    value: &str,
+    path: &str,
+    max_age_secs: i64,
+    now_ms: i64,
+    secure: bool,
+) -> String {
+    let expires_ms = now_ms.saturating_add(max_age_secs.saturating_mul(1000));
     let secs = u64::try_from(expires_ms.div_euclid(1000)).unwrap_or(0);
     let ts = std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs);
     let expires = httpdate::fmt_http_date(ts);
     let secure_attr = if secure { "; Secure" } else { "" };
     format!(
-        "{SESSION_COOKIE}={token}; Max-Age={SESSION_MAX_AGE_SECS}; Path=/; Expires={expires}; HttpOnly{secure_attr}; SameSite=Lax"
+        "{name}={value}; Max-Age={max_age_secs}; Path={path}; Expires={expires}; HttpOnly{secure_attr}; SameSite=Lax"
+    )
+}
+
+pub fn format_session_cookie(token: &str, now_ms: i64, secure: bool) -> String {
+    format_cookie(
+        SESSION_COOKIE,
+        token,
+        "/",
+        SESSION_MAX_AGE_SECS,
+        now_ms,
+        secure,
     )
 }
 

@@ -32,10 +32,21 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - extract.rs: MAX_JSON_BYTES, ClientIp, too_large, JsonBody, SentJsonBody
 - guard.rs: AuthUser, compute_session_user, RolePolicy, OwnerUserStaff, OwnerOnly, OwnerOrStaff, …
 - handlers.rs: register, login, logout, me, consent
-- mod.rs: accounts, extract, guard, handlers, passwords, session, …
+- mod.rs: accounts, extract, google, guard, handlers, passwords, …
 - passwords.rs: Passwords
 - session.rs: SESSION_COOKIE, SESSION_MS, SESSION_MAX_AGE_SECS, SessionClaims, hmac_sha256, cookie_key, …
 - throttle.rs: ThrottleCounter, ip_bucket, ThrottleService
+
+## apps/api-rs/src/modules/auth/google/
+- callback.rs: callback
+- config.rs: GoogleConfig
+- cookies.rs: Payload, FlowMode, FlowPayload, PendingPayload, VerifyPayload, set, …
+- mod.rs: router
+- provider.rs: Provider, http_client, Setup, TestSetup, GoogleState
+- signup.rs: pending, otp, complete, verify
+- start.rs: start, link_start, unlink
+- store.rs: Account, NewAccount, phone_taken, link, unlink
+- token.rs: Identity, Grant
 
 ## apps/api-rs/src/modules/bookings/
 - cancel.rs: find_court_id, cancel_own, cancel_as_owner
@@ -127,6 +138,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - service.rs: create_staff, list_staff, lock_staff
 
 ## apps/api-rs/src/modules/test_hooks/
+- google.rs: router
 - mod.rs: TestClock, ClockBody, set_clock, LobbyCapsBody, set_lobby_caps, CimdBody, …
 - otp.rs: router
 
@@ -152,6 +164,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - common_passwords.rs: COMMON_PASSWORDS, is_weak_password
 - convert.rs: instant_ms, iso_from_ms, iso_from_ms_opt, path_uuid, db_uuid
 - finance.rs: FinancialPeriod, FinancialQuery, FinancialChartPoint, FinancialDashboardView, parse_financial_query
+- google_auth.rs: OtpRequest, CompleteRequest, validate_otp_request, validate_complete, validate_verify_code, link_password
 - match_input.rs: LobbyQuery, NewMatch, Rating, parse_lobby_query, is_zod_uuid, validate_create_match, …
 - match_views.rs: JoinMode, MatchViewerRole, RequestState, MatchView, MatchPlayerView, MatchDetailView, …
 - messages.rs: LEGAL_DOCS_VERSION, MSG_INVALID, MSG_PUSH_OFF, MSG_COURT_NOT_FOUND, MSG_CONSENT, MSG_PASSWORD_LENGTH, …

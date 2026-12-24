@@ -145,6 +145,67 @@ impl<'a> ThrottleService<'a> {
         Ok(retry_after)
     }
 
+    pub async fn consume_otp_request(
+        &self,
+        ip: Option<&str>,
+        sub: &str,
+    ) -> Result<Option<i64>, AppError> {
+        self.consume_ip_and_sub(ThrottleCounter::OtpIp, ThrottleCounter::OtpSub, ip, sub)
+            .await
+    }
+
+    pub async fn consume_google_complete(
+        &self,
+        ip: Option<&str>,
+        sub: &str,
+    ) -> Result<Option<i64>, AppError> {
+        let (by_ip, by_sub) = (ThrottleCounter::CompleteIp, ThrottleCounter::CompleteSub);
+        self.consume_ip_and_sub(by_ip, by_sub, ip, sub).await
+    }
+
+    async fn consume_ip_and_sub(
+        &self,
+        by_ip: ThrottleCounter,
+        by_sub: ThrottleCounter,
+        ip: Option<&str>,
+        sub: &str,
+    ) -> Result<Option<i64>, AppError> {
+        let mut retry_after = self.hit(by_ip, &ip_bucket(ip)).await?;
+        if retry_after.is_none() {
+            retry_after = self.hit(by_sub, sub).await?;
+        }
+        self.cleanup_old().await?;
+        Ok(retry_after)
+    }
+
+    pub async fn otp_request_blocked(
+        &self,
+        ip: Option<&str>,
+        sub: &str,
+    ) -> Result<Option<i64>, AppError> {
+        let bucket = ip_bucket(ip);
+        let now_ms = self.now_ms()?;
+        for (counter, value) in [
+            (ThrottleCounter::OtpIp, bucket.as_str()),
+            (ThrottleCounter::OtpSub, sub),
+        ] {
+            let (_, max, window_ms) = counter.spec();
+            let row: Option<HitRow> = sqlx::query_as(
+                r#"SELECT count, (EXTRACT(EPOCH FROM "windowStart") * 1000)::bigint AS "windowStartMs" FROM "AuthThrottle" WHERE key = $1"#,
+            )
+            .bind(self.key(counter, value)?)
+            .fetch_optional(self.pool)
+            .await?;
+            if let Some(row) = row
+                && row.window_start_ms + window_ms > now_ms
+                && row.count >= max
+            {
+                return Ok(Some(seconds_up(row.window_start_ms + window_ms - now_ms)));
+            }
+        }
+        Ok(None)
+    }
+
     pub async fn cleanup_old(&self) -> Result<(), AppError> {
         let now_ms = self.now_ms()?;
         let day_ms = i64::try_from(DAY_MS)
@@ -204,12 +265,10 @@ impl<'a> ThrottleService<'a> {
         if row.count <= max {
             return Ok(None);
         }
-        let diff_ms = row.window_start_ms + window_ms - now_ms;
-        let secs = if diff_ms <= 0 {
-            1
-        } else {
-            (diff_ms + 999) / 1000
-        };
-        Ok(Some(secs.max(1)))
+        Ok(Some(seconds_up(row.window_start_ms + window_ms - now_ms)))
     }
+}
+
+fn seconds_up(millis: i64) -> i64 {
+    (millis.saturating_add(999) / 1000).max(1)
 }

@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use monsport_api::app::{AppState, AuthState, api_router};
 use monsport_api::config::Config;
+use monsport_api::modules::auth::google::GoogleState;
 use monsport_api::modules::database::{Clock, health_pool, main_pool};
 use monsport_api::modules::express_parity::express_parity;
 use monsport_api::modules::matches::lobby::{Lobby, LobbyCaps};
@@ -63,6 +64,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         vapid: config.vapid.clone().map(Arc::new),
         oauth,
         otp: OtpState::new(config.otp.clone()),
+        google: GoogleState::new(config.google.clone()),
     }));
     let listener = tokio::net::TcpListener::bind(config.addr).await?;
     axum::serve(

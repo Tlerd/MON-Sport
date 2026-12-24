@@ -1,5 +1,6 @@
 pub mod accounts;
 pub mod extract;
+pub mod google;
 pub mod guard;
 pub mod handlers;
 pub mod passwords;

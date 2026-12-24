@@ -9,6 +9,7 @@ use serde::Deserialize;
 use time::serde::rfc3339;
 use time::{OffsetDateTime, UtcOffset};
 
+mod google;
 mod otp;
 
 use super::database::Clock;
@@ -91,6 +92,7 @@ pub fn router(
 ) -> Router<AppState> {
     Router::new()
         .merge(otp::router())
+        .merge(google::router())
         .route("/api/__test/clock", post(set_clock).with_state(clock))
         .route("/api/__test/cimd", post(set_cimd).with_state(fetcher))
         .route(

@@ -7,6 +7,7 @@ use sqlx::PgPool;
 
 use crate::config::{Config, DEV_SESSION_SECRET};
 use crate::modules::auth::Passwords;
+use crate::modules::auth::google::{self, GoogleState};
 use crate::modules::database::Clock;
 use crate::modules::express_parity::express_parity;
 use crate::modules::matches::lobby::Lobby;
@@ -65,6 +66,7 @@ pub struct AppState {
     pub vapid: Option<Arc<Vapid>>,
     pub oauth: OAuthState,
     pub otp: OtpState,
+    pub google: GoogleState,
 }
 
 impl AppState {
@@ -78,6 +80,7 @@ impl AppState {
             vapid: None,
             oauth: OAuthState::default(),
             otp: OtpState::default(),
+            google: GoogleState::default(),
         }
     }
 }
@@ -95,6 +98,7 @@ pub fn api_router() -> Router<AppState> {
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/consent", post(auth::consent))
+        .merge(google::router())
         .merge(venues::owner_router())
         .merge(bookings::router())
         .merge(matches::handlers::router())
