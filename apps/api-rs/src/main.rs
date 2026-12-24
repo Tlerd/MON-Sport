@@ -8,11 +8,12 @@ use monsport_api::app::{AppState, AuthState, api_router};
 use monsport_api::config::Config;
 use monsport_api::modules::auth::google::GoogleState;
 use monsport_api::modules::database::{Clock, health_pool, main_pool};
-use monsport_api::modules::express_parity::express_parity;
+use monsport_api::modules::express_parity::express_parity_with_static;
 use monsport_api::modules::matches::lobby::{Lobby, LobbyCaps};
 use monsport_api::modules::oauth::OAuthState;
 use monsport_api::modules::otp::OtpState;
 use monsport_api::modules::push::{PushWorker, Vapid, WebPushSender};
+use monsport_api::serve_web::StaticDirs;
 use sqlx::PgPool;
 use sqlx::postgres::PgConnectOptions;
 use tokio::sync::watch;
@@ -55,17 +56,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (stop_push, stopping) = watch::channel(false);
     let push = start_push(&config, db.clone(), clock.clone(), stopping)?;
 
-    let app = express_parity(router.with_state(AppState {
-        db,
-        health_pool: health,
-        clock,
-        auth,
-        lobby: lobby.clone(),
-        vapid: config.vapid.clone().map(Arc::new),
-        oauth,
-        otp: OtpState::new(config.otp.clone()),
-        google: GoogleState::new(config.google.clone()),
-    }));
+    let static_dirs = StaticDirs::from(&config);
+    let app = express_parity_with_static(
+        router.with_state(AppState {
+            db,
+            health_pool: health,
+            clock,
+            auth,
+            lobby: lobby.clone(),
+            vapid: config.vapid.clone().map(Arc::new),
+            oauth,
+            otp: OtpState::new(config.otp.clone()),
+            google: GoogleState::new(config.google.clone()),
+        }),
+        static_dirs,
+    );
     let listener = tokio::net::TcpListener::bind(config.addr).await?;
     axum::serve(
         listener,

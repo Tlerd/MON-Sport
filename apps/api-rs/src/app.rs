@@ -9,7 +9,7 @@ use crate::config::{Config, DEV_SESSION_SECRET};
 use crate::modules::auth::Passwords;
 use crate::modules::auth::google::{self, GoogleState};
 use crate::modules::database::Clock;
-use crate::modules::express_parity::express_parity;
+use crate::modules::express_parity::express_parity_with_static;
 use crate::modules::matches::lobby::Lobby;
 use crate::modules::oauth::OAuthState;
 use crate::modules::otp::OtpState;
@@ -18,6 +18,7 @@ use crate::modules::{
     access_tokens, admin, auth, bookings, finance, health, matches, mcp, notifications, oauth,
     push, staff, venues,
 };
+use crate::serve_web::StaticDirs;
 
 #[derive(Clone)]
 pub struct AuthState {
@@ -113,6 +114,10 @@ pub fn api_router() -> Router<AppState> {
         .layer(DefaultBodyLimit::max(auth::extract::MAX_JSON_BYTES))
 }
 
+pub fn build_router_with_static(state: AppState, static_dirs: StaticDirs) -> Router {
+    express_parity_with_static(api_router().with_state(state), static_dirs)
+}
+
 pub fn build_router(state: AppState) -> Router {
-    express_parity(api_router().with_state(state))
+    build_router_with_static(state, StaticDirs::default())
 }

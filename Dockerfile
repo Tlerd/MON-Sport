@@ -20,11 +20,11 @@ FROM node:26-slim
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends openssl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
-ENV NODE_ENV=production WEB_DIST=/app/apps/web/dist PORT=8080 RUST_BIN=/app/bin/monsport-api MIGRATE_ON_START=1
+ENV NODE_ENV=production WEB_DIST=/app/apps/web/dist PORT=8080 RUST_HOST=0.0.0.0 RUST_POOL_MAX=6 RUST_HEALTH_POOL_MAX=2
 COPY --from=build /app /app
 COPY --from=rust-build /src/target/release/monsport-api /app/bin/monsport-api
 WORKDIR /app/apps/api
 USER node
 EXPOSE 8080
-# Migrations run in dist/main.js when pending before the server starts. Prisma takes an advisory lock; if it fails, the container exits and Cloud Run restarts it.
-CMD ["node", "dist/main.js"]
+# Migrations run in dist/migrate.js when pending before Rust starts. Prisma takes an advisory lock; if it fails, the container exits and Cloud Run restarts it.
+CMD ["sh", "-c", "node dist/migrate.js && exec /app/bin/monsport-api"]

@@ -36,6 +36,45 @@ fn ac_5a_config_rejects_missing_url_bad_port_and_oversized_pool() {
         Config::from_lookup(big_pool).unwrap_err(),
         ConfigError::BadPool("7".into())
     );
+    let bad_env_port = lookup(&[("DATABASE_URL", "u"), ("PORT", "bad")]);
+    assert_eq!(
+        Config::from_lookup(bad_env_port).unwrap_err(),
+        ConfigError::BadPort("bad".into())
+    );
+}
+
+#[test]
+fn ac_5b_config_uses_port_when_rust_port_is_unset_and_reads_dist_dirs() {
+    use std::path::PathBuf;
+
+    let front = Config::from_lookup(lookup(&[("DATABASE_URL", "u"), ("PORT", "8080")]))
+        .expect("front config");
+    assert_eq!(front.addr.to_string(), "0.0.0.0:8080");
+
+    let strangler = Config::from_lookup(lookup(&[
+        ("DATABASE_URL", "u"),
+        ("PORT", "8080"),
+        ("RUST_PORT", "3001"),
+    ]))
+    .expect("strangler config");
+    assert_eq!(strangler.addr.to_string(), "127.0.0.1:3001");
+
+    let explicit_host = Config::from_lookup(lookup(&[
+        ("DATABASE_URL", "u"),
+        ("PORT", "8080"),
+        ("RUST_HOST", "127.0.0.1"),
+    ]))
+    .expect("explicit host");
+    assert_eq!(explicit_host.addr.to_string(), "127.0.0.1:8080");
+
+    let dists = Config::from_lookup(lookup(&[
+        ("DATABASE_URL", "u"),
+        ("WEB_DIST", "/app/apps/web/dist"),
+        ("MOBILE_DIST", ""),
+    ]))
+    .expect("dist config");
+    assert_eq!(dists.web_dist, Some(PathBuf::from("/app/apps/web/dist")));
+    assert_eq!(dists.mobile_dist, None);
 }
 
 #[test]

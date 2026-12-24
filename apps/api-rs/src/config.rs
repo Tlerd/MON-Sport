@@ -1,4 +1,5 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::modules::auth::google::GoogleConfig;
@@ -28,6 +29,8 @@ pub struct Config {
     pub cimd_hosts: Option<String>,
     pub otp: OtpConfig,
     pub google: GoogleConfig,
+    pub web_dist: Option<PathBuf>,
+    pub mobile_dist: Option<PathBuf>,
 }
 
 impl std::fmt::Debug for Config {
@@ -47,6 +50,8 @@ impl std::fmt::Debug for Config {
             .field("cimd_hosts", &self.cimd_hosts)
             .field("otp", &self.otp)
             .field("google", &self.google)
+            .field("web_dist", &self.web_dist)
+            .field("mobile_dist", &self.mobile_dist)
             .finish()
     }
 }
@@ -67,7 +72,7 @@ impl std::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::MissingDatabaseUrl => write!(f, "DATABASE_URL is not set"),
-            Self::BadPort(v) => write!(f, "RUST_PORT is not a port number: {v}"),
+            Self::BadPort(v) => write!(f, "RUST_PORT or PORT is not a port number: {v}"),
             Self::BadHost(v) => write!(f, "RUST_HOST is not an IP address: {v}"),
             Self::BadPool(v) => write!(f, "pool size is not a number from 1 to 6: {v}"),
             Self::InvalidSessionSecret => write!(
@@ -130,12 +135,21 @@ impl Config {
         let database_url = get("DATABASE_URL")
             .filter(|v| !v.is_empty())
             .ok_or(ConfigError::MissingDatabaseUrl)?;
-        let port = match get("RUST_PORT") {
-            Some(v) => v.parse::<u16>().map_err(|_| ConfigError::BadPort(v))?,
-            None => DEFAULT_PORT,
+        let rust_port = get("RUST_PORT").filter(|v| !v.is_empty());
+        let env_port = get("PORT").filter(|v| !v.is_empty());
+        let (port, has_front_port) = match rust_port {
+            Some(v) => (
+                v.parse::<u16>().map_err(|_| ConfigError::BadPort(v))?,
+                false,
+            ),
+            None => match env_port {
+                Some(v) => (v.parse::<u16>().map_err(|_| ConfigError::BadPort(v))?, true),
+                None => (DEFAULT_PORT, false),
+            },
         };
-        let host = match get("RUST_HOST") {
+        let host = match get("RUST_HOST").filter(|v| !v.is_empty()) {
             Some(v) => v.parse::<IpAddr>().map_err(|_| ConfigError::BadHost(v))?,
+            None if has_front_port => IpAddr::V4(Ipv4Addr::UNSPECIFIED),
             None => IpAddr::V4(Ipv4Addr::LOCALHOST),
         };
         let pool = |key: &str, default: u32| match get(key) {
@@ -169,6 +183,10 @@ impl Config {
             cimd_hosts: get("OAUTH_CIMD_HOSTS"),
             otp,
             google,
+            web_dist: get("WEB_DIST").filter(|v| !v.is_empty()).map(PathBuf::from),
+            mobile_dist: get("MOBILE_DIST")
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from),
         })
     }
 
