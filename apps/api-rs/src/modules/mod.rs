@@ -3,6 +3,7 @@ pub mod admin;
 pub mod auth;
 pub mod bookings;
 pub mod database;
+pub mod export;
 pub mod express_parity;
 pub mod finance;
 pub mod health;
@@ -12,6 +13,7 @@ pub mod notifications;
 pub mod oauth;
 pub mod otp;
 pub mod push;
+pub mod retention;
 pub mod staff;
 #[cfg(feature = "test-hooks")]
 pub mod test_hooks;

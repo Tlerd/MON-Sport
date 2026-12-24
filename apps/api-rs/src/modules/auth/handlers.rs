@@ -15,9 +15,13 @@ use crate::shared::messages::{
 };
 
 use super::accounts::create_user;
-use super::extract::{ClientIp, JsonBody, SentJsonBody};
+use super::events::{AuthEventKind, record_auth_event};
+use super::extract::{ClientMeta, JsonBody, SentJsonBody};
 use super::guard::{AuthUser, OwnerUserStaff, RoleGuard, compute_session_user};
-use super::session::{clear_session_cookie, format_session_cookie, issue_session};
+use super::session::{
+    SESSION_COOKIE, clear_session_cookie, cookie_value_from_headers, format_session_cookie,
+    issue_session, read_session,
+};
 use super::throttle::ThrottleService;
 
 #[derive(sqlx::FromRow)]
@@ -62,13 +66,13 @@ fn start_session_headers(
 
 pub async fn register(
     State(state): State<AppState>,
-    ClientIp(ip): ClientIp,
+    meta: ClientMeta,
     SentJsonBody(body): SentJsonBody,
 ) -> Result<(StatusCode, HeaderMap, Json<SessionUser>), AppError> {
     let input = validate_register(&body).map_err(AppError::bad_request)?;
     let throttle =
         ThrottleService::new(&state.db, state.clock.as_ref(), &state.auth.session_secret);
-    if let Some(retry_after) = throttle.consume_register(ip.as_deref()).await? {
+    if let Some(retry_after) = throttle.consume_register(meta.raw_ip.as_deref()).await? {
         return Err(AppError::too_many_requests(
             retry_after,
             MSG_TOO_MANY_ATTEMPTS,
@@ -76,19 +80,23 @@ pub async fn register(
     }
     let now = state.clock.now();
     let user = create_user(&state.db, &state.auth.passwords, &input, now).await?;
-    let headers = start_session_headers(&state.auth, &user.id.to_string(), state.clock.now())?;
+    record_auth_event(&state.db, user.id, AuthEventKind::Login, now, &meta).await?;
+    let headers = start_session_headers(&state.auth, &user.id.to_string(), now)?;
     Ok((StatusCode::CREATED, headers, Json(user)))
 }
 
 pub async fn login(
     State(state): State<AppState>,
-    ClientIp(ip): ClientIp,
+    meta: ClientMeta,
     JsonBody(body): JsonBody,
 ) -> Result<(StatusCode, HeaderMap, Json<SessionUser>), AppError> {
     let input = validate_login(&body).map_err(AppError::bad_request)?;
     let throttle =
         ThrottleService::new(&state.db, state.clock.as_ref(), &state.auth.session_secret);
-    if let Some(retry_after) = throttle.consume_login(&input.phone, ip.as_deref()).await? {
+    if let Some(retry_after) = throttle
+        .consume_login(&input.phone, meta.raw_ip.as_deref())
+        .await?
+    {
         return Err(AppError::too_many_requests(
             retry_after,
             MSG_TOO_MANY_ATTEMPTS,
@@ -124,7 +132,9 @@ pub async fn login(
     }
     let user_id = Uuid::parse_str(&user.id)
         .map_err(|err| AppError::Db(sqlx::Error::Decode(Box::new(err))))?;
-    let headers = start_session_headers(&state.auth, &user.id, state.clock.now())?;
+    let now = state.clock.now();
+    record_auth_event(&state.db, user_id, AuthEventKind::Login, now, &meta).await?;
+    let headers = start_session_headers(&state.auth, &user.id, now)?;
     let session_user = compute_session_user(
         user_id,
         user.name,
@@ -134,7 +144,21 @@ pub async fn login(
     Ok((StatusCode::OK, headers, Json(session_user)))
 }
 
-pub async fn logout() -> (StatusCode, HeaderMap) {
+pub async fn logout(
+    State(state): State<AppState>,
+    meta: ClientMeta,
+    request_headers: HeaderMap,
+) -> (StatusCode, HeaderMap) {
+    let now = state.clock.now();
+    if let Ok(now_ms) = i64::try_from(to_unix_ms(now))
+        && let Some(cookie) = cookie_value_from_headers(&request_headers, SESSION_COOKIE)
+        && let Some(claims) = read_session(&state.auth.session_secret, Some(&cookie), now_ms)
+        && let Ok(user_id) = Uuid::parse_str(&claims.user_id)
+        && let Err(err) =
+            record_auth_event(&state.db, user_id, AuthEventKind::Logout, now, &meta).await
+    {
+        eprintln!("AuthEvent logout insert failed: {err:?}");
+    }
     let mut headers = HeaderMap::new();
     headers.insert(
         header::SET_COOKIE,

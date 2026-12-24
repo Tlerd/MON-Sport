@@ -90,23 +90,23 @@ async fn fresh_database_receives_all_migrations_and_is_idempotent() -> TestResul
                 .fetch_one(&mut conn)
                 .await?;
         assert_eq!(applied, i64::try_from(MIGRATOR.migrations.len())?);
-        assert_eq!(applied, 18);
+        assert_eq!(applied, 19);
 
         let tables: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM information_schema.tables
              WHERE table_schema = 'public'
-               AND table_name IN ('User', 'Venue', 'Court', 'Booking', 'Match', 'MatchPlayer', 'Notification', 'PushSubscription', 'OAuthConnection')",
+               AND table_name IN ('User', 'Venue', 'Court', 'Booking', 'Match', 'MatchPlayer', 'Notification', 'PushSubscription', 'OAuthConnection', 'AuthEvent', 'DataRequest')",
         )
         .fetch_one(&mut conn)
         .await?;
-        assert_eq!(tables, 9);
+        assert_eq!(tables, 11);
 
         let triggers: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM pg_trigger WHERE tgname IN ('Match_notify_lobby', 'Notification_notify_push')",
+            "SELECT count(*) FROM pg_trigger WHERE tgname IN ('Match_notify_lobby', 'Notification_notify_push', 'AuthEvent_append_only', 'DataRequest_append_only')",
         )
         .fetch_one(&mut conn)
         .await?;
-        assert_eq!(triggers, 2);
+        assert_eq!(triggers, 4);
         Ok(())
     }
     .await;

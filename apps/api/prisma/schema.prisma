@@ -356,5 +356,32 @@ model PlayerRating {
   @@index([playerId])
 }
 
+enum AuthEventKind {
+  LOGIN
+  LOGOUT
+}
+
+model AuthEvent {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  userId     String        @db.Uuid
+  kind       AuthEventKind
+  at         DateTime      @default(now()) @db.Timestamptz(3)
+  ip         String
+  sourcePort Int?
+
+  @@index([userId, at])
+  @@index([at])
+}
+
+model DataRequest {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @db.Uuid
+  requester String
+  basis     String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
+}
+
 
 

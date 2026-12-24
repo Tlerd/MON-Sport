@@ -2,6 +2,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, Uri};
 use axum::response::Response;
 use url::Url;
+use uuid::Uuid;
 
 use super::cookies::{self, FlowMode, FlowPayload, PendingPayload, VerifyPayload};
 use super::provider::{Provider, Setup};
@@ -11,6 +12,7 @@ use super::{Enabled, internal, now_ms, redirect, session_cookie};
 use crate::app::AppState;
 use crate::error::AppError;
 use crate::modules::auth::session::{SESSION_COOKIE, cookie_value_from_headers, read_session};
+use crate::modules::auth::{AuthEventKind, ClientMeta, record_auth_event};
 use crate::modules::database::is_unique_violation;
 
 const KNOWN_ERRORS: [&str; 7] = [
@@ -94,6 +96,7 @@ impl Query {
 pub(super) async fn callback(
     Enabled(setup): Enabled,
     State(state): State<AppState>,
+    meta: ClientMeta,
     uri: Uri,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
@@ -105,6 +108,16 @@ pub(super) async fn callback(
     let mut set = vec![cookies::clear::<FlowPayload>()];
     set.extend(outcome.cookie);
     if let Some(user_id) = outcome.session_user {
+        if let Ok(uuid) = Uuid::parse_str(&user_id) {
+            record_auth_event(
+                &state.db,
+                uuid,
+                AuthEventKind::Login,
+                state.clock.now(),
+                &meta,
+            )
+            .await?;
+        }
         set.push(session_cookie(&state, &user_id)?);
     }
     redirect(&outcome.location, &set)

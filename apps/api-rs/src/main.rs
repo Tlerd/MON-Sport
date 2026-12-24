@@ -7,12 +7,16 @@ use std::time::Duration;
 use monsport_api::app::{AppState, AuthState, api_router};
 use monsport_api::config::{Config, ConfigError};
 use monsport_api::modules::auth::google::GoogleState;
-use monsport_api::modules::database::{Clock, health_pool, main_pool, migrate_database};
+use monsport_api::modules::database::{
+    Clock, SystemClock, health_pool, main_pool, migrate_database,
+};
+use monsport_api::modules::export::{ExportUserArgs, export_user, parse_export_args};
 use monsport_api::modules::express_parity::express_parity_with_static;
 use monsport_api::modules::matches::lobby::{Lobby, LobbyCaps};
 use monsport_api::modules::oauth::OAuthState;
 use monsport_api::modules::otp::OtpState;
 use monsport_api::modules::push::{PushWorker, Vapid, WebPushSender};
+use monsport_api::modules::retention::start_retention_purge;
 use monsport_api::serve_web::StaticDirs;
 use sqlx::PgPool;
 use sqlx::postgres::PgConnectOptions;
@@ -24,31 +28,52 @@ const PUSH_DRAIN: Duration = Duration::from_secs(7);
 enum Command {
     Serve,
     Migrate,
+    ExportUser(ExportUserArgs),
 }
 
 fn parse_command() -> Result<Command, Box<dyn std::error::Error>> {
     let mut args = std::env::args();
     let _bin = args.next();
-    let cmd = match args.next().as_deref() {
-        None | Some("serve") => Command::Serve,
-        Some("migrate") => Command::Migrate,
-        Some(other) => return Err(format!("Unknown command: {other}").into()),
-    };
-    if let Some(extra) = args.next() {
-        return Err(format!("Unexpected argument: {extra}").into());
+    match args.next().as_deref() {
+        None | Some("serve") => {
+            if let Some(extra) = args.next() {
+                return Err(format!("Unexpected argument: {extra}").into());
+            }
+            Ok(Command::Serve)
+        }
+        Some("migrate") => {
+            if let Some(extra) = args.next() {
+                return Err(format!("Unexpected argument: {extra}").into());
+            }
+            Ok(Command::Migrate)
+        }
+        Some("export-user") => Ok(Command::ExportUser(parse_export_args(args)?)),
+        Some(other) => Err(format!("Unknown command: {other}").into()),
     }
-    Ok(cmd)
+}
+
+fn database_url_from_env() -> Result<String, ConfigError> {
+    std::env::var("DATABASE_URL")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .ok_or(ConfigError::MissingDatabaseUrl)
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     match parse_command()? {
         Command::Migrate => {
-            let url = std::env::var("DATABASE_URL")
-                .ok()
-                .filter(|v| !v.is_empty())
-                .ok_or(ConfigError::MissingDatabaseUrl)?;
+            let url = database_url_from_env()?;
             migrate_database(&url).await?;
+            Ok(())
+        }
+        Command::ExportUser(args) => {
+            let url = database_url_from_env()?;
+            let pool = main_pool(&url, 1)?;
+            let doc = export_user(&pool, &SystemClock, args.id, &args.requester, &args.basis)
+                .await
+                .map_err(|err| format!("{err:?}"))?;
+            println!("{}", serde_json::to_string_pretty(&doc)?);
             Ok(())
         }
         Command::Serve => serve().await,
@@ -81,13 +106,11 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         )
     };
     #[cfg(not(feature = "test-hooks"))]
-    let (clock, router) = (
-        Arc::new(monsport_api::modules::database::SystemClock) as Arc<dyn Clock>,
-        api_router(),
-    );
+    let (clock, router) = (Arc::new(SystemClock) as Arc<dyn Clock>, api_router());
 
-    let (stop_push, stopping) = watch::channel(false);
-    let push = start_push(&config, db.clone(), clock.clone(), stopping)?;
+    let (stop_workers, stopping) = watch::channel(false);
+    let push = start_push(&config, db.clone(), clock.clone(), stopping.clone())?;
+    let retention = start_retention_purge(db.clone(), clock.clone(), stopping);
 
     let static_dirs = StaticDirs::from(&config);
     let app = express_parity_with_static(
@@ -112,7 +135,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     .with_graceful_shutdown(async move {
         shutdown().await;
         lobby.close();
-        stop_push.send_replace(true);
+        stop_workers.send_replace(true);
     })
     .await?;
     if let Some(push) = push
@@ -120,6 +143,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     {
         eprintln!("Push sends still running at shutdown");
     }
+    let _ = tokio::time::timeout(Duration::from_secs(2), retention).await;
     Ok(())
 }
 

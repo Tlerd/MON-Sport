@@ -35,10 +35,11 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 
 ## apps/api-rs/src/modules/auth/
 - accounts.rs: create_user
-- extract.rs: MAX_JSON_BYTES, ClientIp, too_large, JsonBody, SentJsonBody
+- events.rs: AuthEventKind, record_auth_event
+- extract.rs: MAX_JSON_BYTES, ClientIp, ClientMeta, too_large, JsonBody, SentJsonBody
 - guard.rs: AuthUser, compute_session_user, RolePolicy, OwnerUserStaff, OwnerOnly, OwnerOrStaff, …
 - handlers.rs: register, login, logout, me, consent
-- mod.rs: accounts, extract, google, guard, handlers, passwords, …
+- mod.rs: accounts, events, extract, google, guard, handlers, …
 - passwords.rs: Passwords
 - session.rs: SESSION_COOKIE, SESSION_MS, SESSION_MAX_AGE_SECS, SessionClaims, hmac_sha256, cookie_key, …
 - throttle.rs: ThrottleCounter, ip_bucket, ThrottleService
@@ -74,9 +75,15 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - mod.rs
 - pool.rs: HEALTH_TIMEOUT, IDLE_PING_THRESHOLD, should_ping_idle, main_pool, health_pool
 
+## apps/api-rs/src/modules/export/
+- activity_queries.rs: fetch_ratings, fetch_notifications, fetch_auth_events
+- mod.rs: ExportUserArgs, UserExport, parse_export_args, export_user
+- types.rs: ExportProfile, ExportBooking, ExportMatch, ExportRating, ExportNotification, ExportAuthEvent
+- user_queries.rs: fetch_profile, fetch_bookings, fetch_matches
+
 ## apps/api-rs/src/modules/
 - express_parity.rs: express_parity_with_static, express_parity
-- mod.rs: access_tokens, admin, auth, bookings, database, express_parity, …
+- mod.rs: access_tokens, admin, auth, bookings, database, export, …
 
 ## apps/api-rs/src/modules/finance/
 - handlers.rs: get_financials, router
@@ -138,6 +145,9 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - subscriptions.rs: MAX_SUBSCRIPTIONS, subscribe, unsubscribe
 - vapid.rs: Vapid, decode_key
 - worker.rs: push_timeout, PushWorker
+
+## apps/api-rs/src/modules/retention/
+- mod.rs: PurgeSummary, purge_expired, start_retention_purge
 
 ## apps/api-rs/src/modules/staff/
 - handlers.rs: create_staff, list_staff, lock_staff, router

@@ -8,10 +8,13 @@ use super::store::{self, Account, NewAccount};
 use super::{Enabled, now_ms, session_cookie, set_cookies};
 use crate::app::AppState;
 use crate::error::AppError;
-use crate::modules::auth::{ClientIp, SentJsonBody, ThrottleService};
+use crate::modules::auth::{
+    AuthEventKind, ClientIp, ClientMeta, SentJsonBody, ThrottleService, record_auth_event,
+};
 use crate::modules::database::is_unique_violation;
 use crate::modules::otp::OtpService;
 use crate::shared::booking::SessionUser;
+use crate::shared::convert::db_uuid;
 use crate::shared::google_auth::{
     OtpRequest, validate_complete, validate_otp_request, validate_verify_code,
 };
@@ -104,16 +107,17 @@ pub(super) async fn otp(
 pub(super) async fn complete(
     Enabled(_): Enabled,
     State(state): State<AppState>,
-    ClientIp(ip): ClientIp,
+    meta: ClientMeta,
     headers: HeaderMap,
     SentJsonBody(body): SentJsonBody,
 ) -> Result<(StatusCode, HeaderMap, Json<SessionUser>), AppError> {
+    let now_dt = state.clock.now();
     let now = now_ms(&state)?;
     let pending = cookie::<PendingPayload>(&state, &headers)?
         .ok_or_else(|| AppError::bad_request(MSG_GOOGLE_SIGNUP_BROKEN))?;
     let input = validate_complete(&body).map_err(AppError::bad_request)?;
     let limits = throttle(&state);
-    let ip = ip.as_deref();
+    let ip = meta.raw_ip.as_deref();
     refuse(limits.otp_request_blocked(ip, &pending.sub).await?)?;
     refuse(limits.consume_google_complete(ip, &pending.sub).await?)?;
     if store::phone_taken(&state.db, &input.phone).await? {
@@ -143,6 +147,7 @@ pub(super) async fn complete(
         }
         Err(error) => return Err(AppError::Db(error)),
     };
+    record_auth_event(&mut *tx, user.id, AuthEventKind::Login, now_dt, &meta).await?;
     tx.commit().await?;
 
     let set = [
@@ -155,9 +160,11 @@ pub(super) async fn complete(
 pub(super) async fn verify(
     Enabled(_): Enabled,
     State(state): State<AppState>,
+    meta: ClientMeta,
     headers: HeaderMap,
     SentJsonBody(body): SentJsonBody,
 ) -> Result<(HeaderMap, Json<SessionUser>), AppError> {
+    let now_dt = state.clock.now();
     let now = now_ms(&state)?;
     let verify = cookie::<VerifyPayload>(&state, &headers)?
         .ok_or_else(|| AppError::bad_request(MSG_GOOGLE_VERIFY_BROKEN))?;
@@ -174,6 +181,14 @@ pub(super) async fn verify(
         .await?
         .ok_or_else(locked)?;
     let user = updated.session_user()?;
+    record_auth_event(
+        &mut *tx,
+        db_uuid(&updated.id)?,
+        AuthEventKind::Login,
+        now_dt,
+        &meta,
+    )
+    .await?;
     tx.commit().await?;
 
     let set = [

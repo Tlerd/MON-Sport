@@ -14,30 +14,86 @@ pub const MAX_JSON_BYTES: usize = 100 * 1024;
 
 pub struct ClientIp(pub Option<String>);
 
+pub struct ClientMeta {
+    pub raw_ip: Option<String>,
+    pub ip: String,
+    pub source_port: Option<i32>,
+}
+
+fn last_header_segment<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a [u8]> {
+    let mut last: Option<&[u8]> = None;
+    for value in headers.get_all(name) {
+        for segment in value.as_bytes().split(|&b| b == b',') {
+            let trimmed = segment.trim_ascii();
+            if !trimmed.is_empty() {
+                last = Some(trimmed);
+            }
+        }
+    }
+    last
+}
+
+fn extract_client_ip(parts: &Parts) -> Option<String> {
+    let from_xff =
+        last_header_segment(&parts.headers, "x-forwarded-for").map(
+            |bytes| match std::str::from_utf8(bytes) {
+                Ok(s) => s.to_owned(),
+                Err(_) => "invalid".to_owned(),
+            },
+        );
+    from_xff.or_else(|| {
+        parts
+            .extensions
+            .get::<ConnectInfo<SocketAddr>>()
+            .map(|ci| ci.0.ip().to_string())
+    })
+}
+
+fn parse_mapped_ipv4(ip: &str) -> Option<&str> {
+    let prefix = ip.get(..7)?;
+    if !prefix.eq_ignore_ascii_case("::ffff:") {
+        return None;
+    }
+    let rest = ip.get(7..)?;
+    let mut parts = rest.split('.');
+    for _ in 0..4 {
+        let part = parts.next()?;
+        if part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+    }
+    parts.next().is_none().then_some(rest)
+}
+
+fn normalize_event_ip(ip: Option<&str>) -> String {
+    let Some(ip) = ip.filter(|s| !s.is_empty()) else {
+        return "unknown".to_owned();
+    };
+    if let Some(v4) = parse_mapped_ipv4(ip) {
+        return v4.to_owned();
+    }
+    ip.to_owned()
+}
+
 impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
     type Rejection = Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        let mut last_segment: Option<&[u8]> = None;
-        for value in parts.headers.get_all("x-forwarded-for") {
-            for segment in value.as_bytes().split(|&b| b == b',') {
-                let trimmed = segment.trim_ascii();
-                if !trimmed.is_empty() {
-                    last_segment = Some(trimmed);
-                }
-            }
-        }
-        let from_xff = last_segment.map(|bytes| match std::str::from_utf8(bytes) {
-            Ok(s) => s.to_owned(),
-            Err(_) => "invalid".to_owned(),
-        });
-        let ip = from_xff.or_else(|| {
-            parts
-                .extensions
-                .get::<ConnectInfo<SocketAddr>>()
-                .map(|ci| ci.0.ip().to_string())
-        });
-        Ok(Self(ip))
+        Ok(Self(extract_client_ip(parts)))
+    }
+}
+
+impl<S: Send + Sync> FromRequestParts<S> for ClientMeta {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        let raw_ip = extract_client_ip(parts);
+        let ip = normalize_event_ip(raw_ip.as_deref());
+        Ok(Self {
+            raw_ip,
+            ip,
+            source_port: None,
+        })
     }
 }
 

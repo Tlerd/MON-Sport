@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod events;
 pub mod extract;
 pub mod google;
 pub mod guard;
@@ -7,7 +8,8 @@ pub mod passwords;
 pub mod session;
 pub mod throttle;
 
-pub use extract::{ClientIp, JsonBody, SentJsonBody};
+pub use events::{AuthEventKind, record_auth_event};
+pub use extract::{ClientIp, ClientMeta, JsonBody, SentJsonBody};
 pub use guard::{
     AdminOnly, AuthUser, OwnerOnly, OwnerOrStaff, OwnerUserStaff, RoleGuard, RolePolicy, UserOnly,
     UserOwnerAdmin, compute_session_user,
