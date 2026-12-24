@@ -1,11 +1,10 @@
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use reqwest::header::ACCEPT;
 use reqwest::redirect::Policy;
 use serde::Deserialize;
 use serde_json::Value;
-use tokio::sync::OnceCell;
 use url::Url;
 
 use super::config::GoogleConfig;
@@ -72,7 +71,7 @@ async fn discover(url: &str) -> Option<Arc<Provider>> {
 
 pub(super) struct Setup {
     pub(super) config: GoogleConfig,
-    provider: OnceCell<Arc<Provider>>,
+    provider: OnceLock<Arc<Provider>>,
     #[cfg(feature = "test-hooks")]
     discovery_url: Option<String>,
 }
@@ -81,7 +80,7 @@ impl Setup {
     fn new(config: GoogleConfig) -> Self {
         Self {
             config,
-            provider: OnceCell::new(),
+            provider: OnceLock::new(),
             #[cfg(feature = "test-hooks")]
             discovery_url: None,
         }
@@ -98,11 +97,11 @@ impl Setup {
     }
 
     pub(super) async fn provider(&self) -> Option<Arc<Provider>> {
-        let discovered = self
-            .provider
-            .get_or_try_init(|| async { discover(self.discovery_url()).await.ok_or(()) })
-            .await;
-        discovered.ok().cloned()
+        if let Some(known) = self.provider.get() {
+            return Some(known.clone());
+        }
+        let found = discover(self.discovery_url()).await?;
+        Some(self.provider.get_or_init(|| found).clone())
     }
 }
 
@@ -149,9 +148,13 @@ impl GoogleState {
     #[cfg(feature = "test-hooks")]
     pub fn set_test_setup(&self, test: Option<TestSetup>) {
         let setup = test.map(|test| {
+            let provider = OnceLock::new();
+            if let Some(known) = test.provider {
+                provider.get_or_init(|| Arc::new(known));
+            }
             Arc::new(Setup {
                 config: test.config,
-                provider: OnceCell::new_with(test.provider.map(Arc::new)),
+                provider,
                 discovery_url: test.discovery_url,
             })
         });

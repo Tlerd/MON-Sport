@@ -159,7 +159,9 @@ async fn resolve(
         FlowMode::Link => link(state, headers, flow.user_id.as_deref(), &identity.sub).await,
     };
     Ok(landed.unwrap_or_else(|error| {
-        eprintln!("Google callback failed: {error:?}");
+        if let AppError::Db(cause) = error {
+            eprintln!("Google callback failed: {cause}");
+        }
         Outcome::error("unknown")
     }))
 }
