@@ -126,10 +126,10 @@ pub async fn login(
     if user.deleted || !password_ok {
         return Err(AppError::unauthorized(MSG_BAD_CREDENTIALS));
     }
-    throttle.login_succeeded(&input.phone).await?;
     if user.locked {
         return Err(AppError::forbidden(MSG_ACCOUNT_LOCKED));
     }
+    throttle.login_succeeded(&input.phone).await?;
     let user_id = Uuid::parse_str(&user.id)
         .map_err(|err| AppError::Db(sqlx::Error::Decode(Box::new(err))))?;
     let now = state.clock.now();

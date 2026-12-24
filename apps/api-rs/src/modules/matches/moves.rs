@@ -103,6 +103,9 @@ async fn apply_leave(
     let mine = current.player_status.as_deref();
     let user = user_id.to_string();
     if mine == Some("PENDING") {
+        if !current.is_live(now_ms) {
+            return Ok(Err(MSG_NOT_IN_MATCH));
+        }
         let sql = if current.left_ms.is_some() {
             r#"UPDATE "MatchPlayer" SET status = 'LEFT', "joinedAt" = "leftAt"
                WHERE "matchId" = $1::text::uuid AND "userId" = $2::text::uuid"#

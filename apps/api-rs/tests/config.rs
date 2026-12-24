@@ -183,10 +183,47 @@ fn ac_20_a_partial_google_config_stops_the_server() {
     let mut all = vec![("DATABASE_URL", "u")];
     all.extend(keys.map(|key| (key, "hidden-value")));
     let config = Config::from_lookup(lookup(&all)).expect("config");
-    assert!(!config.google.enabled, "Google needs an OTP provider");
+    assert!(config.google.enabled);
+    assert!(matches!(config.otp.provider, OtpProvider::Unset));
     all.push(("OTP_PROVIDER", "dev"));
     let config = Config::from_lookup(lookup(&all)).expect("config");
     assert!(config.google.enabled);
+    assert!(matches!(config.otp.provider, OtpProvider::Dev));
     assert_eq!(config.google.client_secret, "hidden-value");
     assert!(!format!("{:?}", config.google).contains("client_secret: \"hidden-value\""));
+}
+
+#[test]
+fn ac_1_google_is_enabled_with_only_three_google_vars_and_empty_otp_provider() {
+    let config = Config::from_lookup(lookup(&[
+        ("DATABASE_URL", "u"),
+        ("GOOGLE_CLIENT_ID", "id"),
+        ("GOOGLE_CLIENT_SECRET", "sec"),
+        ("GOOGLE_REDIRECT_URI", "https://example.com/cb"),
+        ("OTP_PROVIDER", ""),
+    ]))
+    .expect("config");
+    assert!(config.google.enabled);
+    assert!(matches!(config.otp.provider, OtpProvider::Unset));
+}
+
+#[test]
+fn ac_1_otp_provider_skips_only_when_unset_or_blank_and_keeps_unknown_required() {
+    for blank in [None, Some(""), Some("   \t\n  ")] {
+        let mut pairs = vec![("DATABASE_URL", "u")];
+        pairs.extend(blank.map(|value| ("OTP_PROVIDER", value)));
+        let config = Config::from_lookup(lookup(&pairs)).expect("config");
+        assert!(
+            matches!(config.otp.provider, OtpProvider::Unset),
+            "{blank:?}"
+        );
+    }
+    for typo in ["esms-typo", "DEV", " esms ", "zalo"] {
+        let config = Config::from_lookup(lookup(&[("DATABASE_URL", "u"), ("OTP_PROVIDER", typo)]))
+            .expect("config");
+        assert!(
+            matches!(config.otp.provider, OtpProvider::Unknown),
+            "{typo}"
+        );
+    }
 }

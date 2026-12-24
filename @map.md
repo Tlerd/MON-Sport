@@ -48,7 +48,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - callback.rs: callback
 - config.rs: GoogleConfig
 - cookies.rs: Payload, FlowMode, FlowPayload, PendingPayload, VerifyPayload, set, …
-- mod.rs: test_link_user, router
+- mod.rs: test_link_user, otp_required, router
 - provider.rs: Provider, http_client, Setup, TestSetup, GoogleState
 - signup.rs: pending, otp, complete, verify
 - start.rs: start, link_start, unlink

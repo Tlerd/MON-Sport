@@ -13,7 +13,7 @@ pub enum OtpRequest {
 pub struct CompleteRequest {
     pub name: String,
     pub phone: String,
-    pub code: String,
+    pub code: Option<String>,
 }
 
 type Fields = Map<String, Value>;
@@ -69,12 +69,19 @@ pub fn validate_otp_request(value: &Value) -> Result<OtpRequest, &'static str> {
     }
 }
 
-pub fn validate_complete(value: &Value) -> Result<CompleteRequest, &'static str> {
+pub fn validate_complete(
+    value: &Value,
+    otp_required: bool,
+) -> Result<CompleteRequest, &'static str> {
     let fields = fields(value)?;
     let request = CompleteRequest {
         name: name(fields)?,
         phone: phone(fields)?,
-        code: code(fields)?,
+        code: if otp_required {
+            Some(code(fields)?)
+        } else {
+            None
+        },
     };
     consent(fields)?;
     Ok(request)

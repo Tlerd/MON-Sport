@@ -100,35 +100,46 @@ pub async fn lock_staff(
     owner_id: Uuid,
 ) -> Result<StaffView, AppError> {
     let id = staff_id.to_string();
-    let found: Option<(Option<String>,)> = sqlx::query_as(
-        r#"SELECT v."ownerId"::text
-           FROM "User" u
-           LEFT JOIN "Venue" v ON v.id = u."staffVenueId"
-           WHERE u.id = $1::text::uuid AND u.role = 'STAFF' AND u."deletedAt" IS NULL"#,
+    let now_ms = instant_ms(state.clock.now())?;
+    let mut tx = state.db.begin().await?;
+    let venue_id: Option<String> = sqlx::query_scalar(
+        r#"SELECT "staffVenueId"::text FROM "User"
+           WHERE id = $1::text::uuid AND role = 'STAFF' AND "deletedAt" IS NULL"#,
     )
     .bind(&id)
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *tx)
+    .await?
+    .flatten();
+    let venue_id = venue_id.ok_or_else(|| AppError::not_found(MSG_STAFF_NOT_FOUND))?;
+    let venue_owner: Option<String> = sqlx::query_scalar(
+        r#"SELECT "ownerId"::text FROM "Venue" WHERE id = $1::text::uuid FOR SHARE"#,
+    )
+    .bind(&venue_id)
+    .fetch_optional(&mut *tx)
     .await?;
-    let venue_owner = found
-        .and_then(|(owner,)| owner)
-        .ok_or_else(|| AppError::not_found(MSG_STAFF_NOT_FOUND))?;
+    let Some(venue_owner) = venue_owner else {
+        return Err(AppError::not_found(MSG_STAFF_NOT_FOUND));
+    };
     if db_uuid(&venue_owner)? != owner_id {
         return Err(AppError::not_found(MSG_STAFF_NOT_FOUND));
     }
-    let now_ms = instant_ms(state.clock.now())?;
     let sql = format!(
         r#"UPDATE "User"
            SET "lockedAt" = COALESCE("lockedAt", to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)),
                "sessionsValidFrom" = to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
            WHERE id = $1::text::uuid
+             AND "staffVenueId" = $3::text::uuid
+             AND role = 'STAFF'
+             AND "deletedAt" IS NULL
            RETURNING {USER_COLUMNS}"#
     );
-    let mut tx = state.db.begin().await?;
-    let row: UserRow = sqlx::query_as(&sql)
+    let row: Option<UserRow> = sqlx::query_as(&sql)
         .bind(&id)
         .bind(now_ms)
-        .fetch_one(&mut *tx)
+        .bind(&venue_id)
+        .fetch_optional(&mut *tx)
         .await?;
+    let row = row.ok_or_else(|| AppError::not_found(MSG_STAFF_NOT_FOUND))?;
     sqlx::query(r#"DELETE FROM "PushSubscription" WHERE "userId" = $1::text::uuid"#)
         .bind(&id)
         .execute(&mut *tx)

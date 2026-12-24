@@ -27,7 +27,12 @@ export function GoogleComplete({ onLogin }: { onLogin: (user: SessionUser) => vo
         if (data?.name) setName(data.name);
       })
       .catch((err) => {
-        if (active && err instanceof ApiError && err.status === 404) setExpired(true);
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 404) {
+          setExpired(true);
+          return;
+        }
+        setError(errorMessage(err, 'Không tải được thông tin đăng ký'));
       });
     return () => {
       active = false;
@@ -75,7 +80,8 @@ export function GoogleComplete({ onLogin }: { onLogin: (user: SessionUser) => vo
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!codeSent) {
+    if (!pending) return;
+    if (otpRequired && !codeSent) {
       await handleSendOtp();
       return;
     }
@@ -84,7 +90,7 @@ export function GoogleComplete({ onLogin }: { onLogin: (user: SessionUser) => vo
     try {
       const user = await api<SessionUser>('/api/auth/google/complete', {
         method: 'POST',
-        json: { name, phone, code, consent },
+        json: otpRequired ? { name, phone, code, consent } : { name, phone, consent },
       });
       onLogin(user);
     } catch (err) {
@@ -106,6 +112,8 @@ export function GoogleComplete({ onLogin }: { onLogin: (user: SessionUser) => vo
     );
   }
 
+  const ready = pending !== null;
+  const otpRequired = pending?.otpRequired ?? true;
   const sendLabel = codeSent ? 'Gửi lại mã' : 'Gửi mã';
 
   return (
@@ -142,11 +150,11 @@ export function GoogleComplete({ onLogin }: { onLogin: (user: SessionUser) => vo
               autoComplete="tel-national"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              readOnly={codeSent}
+              readOnly={ready && otpRequired && codeSent}
               required
             />
           </label>
-          {codeSent && (
+          {ready && otpRequired && codeSent && (
             <button type="button" className="link" onClick={handleChangePhone}>
               Đổi số
             </button>
@@ -188,18 +196,20 @@ export function GoogleComplete({ onLogin }: { onLogin: (user: SessionUser) => vo
           </p>
         </div>
 
-        <div>
-          <button
-            type="button"
-            className="btn ghost wide"
-            onClick={handleSendOtp}
-            disabled={!consent || !phone || sendingOtp || countdown > 0}
-          >
-            {countdown > 0 ? `${sendLabel} (${countdown}s)` : sendLabel}
-          </button>
-        </div>
+        {ready && otpRequired && (
+          <div>
+            <button
+              type="button"
+              className="btn ghost wide"
+              onClick={handleSendOtp}
+              disabled={!consent || !phone || sendingOtp || countdown > 0}
+            >
+              {countdown > 0 ? `${sendLabel} (${countdown}s)` : sendLabel}
+            </button>
+          </div>
+        )}
 
-        {codeSent && (
+        {ready && otpRequired && codeSent && (
           <div>
             <label className="fld">
               <span>Mã OTP</span>
@@ -223,11 +233,17 @@ export function GoogleComplete({ onLogin }: { onLogin: (user: SessionUser) => vo
           </p>
         )}
 
-        <div>
-          <button type="submit" className="btn lime wide" disabled={!codeSent || !code || busy}>
-            Hoàn tất
-          </button>
-        </div>
+        {ready && (
+          <div>
+            <button
+              type="submit"
+              className="btn lime wide"
+              disabled={otpRequired ? !codeSent || !code || busy : !consent || !phone || busy}
+            >
+              Hoàn tất
+            </button>
+          </div>
+        )}
       </form>
     </AuthCard>
   );

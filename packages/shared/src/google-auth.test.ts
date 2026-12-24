@@ -3,6 +3,7 @@ import { errorMessage, Messages } from './account.ts';
 import {
   GoogleCompleteRequest,
   GoogleOtpRequest,
+  GooglePendingView,
   GoogleVerifyRequest,
   OtpCode,
   OtpResponse,
@@ -115,6 +116,24 @@ describe('google auth schemas', () => {
       expect(OtpResponse.parse({ resendAfter: 60 })).toEqual({ resendAfter: 60 });
       expect(OtpResponse.safeParse({ resendAfter: -1 }).success).toBe(false);
       expect(OtpResponse.safeParse({ resendAfter: 1.5 }).success).toBe(false);
+    });
+
+    it('AC-7: validates GooglePendingView with otpRequired', () => {
+      expect(GooglePendingView.parse({ name: 'Lan', email: 'lan@example.com', otpRequired: true })).toEqual({
+        name: 'Lan',
+        email: 'lan@example.com',
+        otpRequired: true,
+      });
+      expect(GooglePendingView.parse({ name: 'Lan', email: null, otpRequired: false })).toEqual({
+        name: 'Lan',
+        email: null,
+        otpRequired: false,
+      });
+      expect(GooglePendingView.parse({ name: 'Lan', email: null })).toEqual({
+        name: 'Lan',
+        email: null,
+      });
+      expect(GooglePendingView.safeParse({ name: 'Lan', email: null, otpRequired: 'no' }).success).toBe(false);
     });
   });
 });

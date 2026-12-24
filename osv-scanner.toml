@@ -39,7 +39,7 @@ reason = "minimatch 9 comes with @swc/cli, a build tool. The fix is minimatch 11
 [[IgnoredVulns]]
 id = "RUSTSEC-2023-0071"
 effectiveUntil = 2027-02-19
-reason = "rsa is in Cargo.lock only as an optional sqlx MySQL dependency. It is not compiled (cargo tree -i rsa@0.9.10 prints nothing)."
+reason = "rsa 0.9 (sqlx MySQL) is not compiled; rsa 0.10 is compiled through web-push-native but never called (only ES256 is used)."
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0459"

@@ -2,7 +2,7 @@
 style: ste80
 lang: vi
 ---
-<!-- vi: translated from docs/en/requirements/2026/10/2026-10-16-intake-monsport-v1.md sha256:ca335d0c569b. Edit the English file, then run pnpm docs:vi. -->
+<!-- vi: translated from docs/en/requirements/2026/10/2026-10-16-intake-monsport-v1.md sha256:c79458b2ceed. Edit the English file, then run pnpm docs:vi. -->
 
 # Intake: MONSPORT bản đầu
 
@@ -265,7 +265,7 @@ Mỗi ví dụ dùng sân "Sân 1" của đơn vị "Cầu lông A", ngày 20/11
 - Thứ tự ra mắt: UC-1, UC-10, UC-11 → UC-2 đến UC-6 → UC-7 đến UC-9 → UC-14 → UC-12, UC-13.
 - Booking chủ sân nhập cho khách gọi điện lưu tên khách và số điện thoại, cả hai không bắt buộc.
 - Trận chuyển sang "Đã đá xong" một cách tự động khi qua giờ kết thúc.
-- Người dùng đăng nhập hoặc đăng ký bằng Google. Tài khoản Google phải xác minh số điện thoại bằng mã OTP gửi qua SMS (brief F-004).
+- Người dùng đăng nhập hoặc đăng ký bằng Google. Tài khoản Google chỉ xác minh số điện thoại bằng mã OTP gửi qua SMS khi `OTP_PROVIDER` được thiết lập (quyết định của chủ sở hữu 2026-12-25; brief F-004 và `2026-12-25-google-signup-without-sms.md`).
 - Người dùng đăng nhập hoặc đăng ký bằng Zalo. Số điện thoại của tài khoản Zalo được xác minh qua Zalo (brief F-018).
 - Đăng ký bằng số điện thoại và mật khẩu giữ như hiện tại, không cần OTP. Đây là giả định của agent ngày 23/10/2026, chờ bạn xác nhận (Open item 6).
 - Admin đếm người dùng hoạt động theo hoạt động trong tuần (booking, vào trận, tạo trận), không theo lần đăng nhập (brief F-016).

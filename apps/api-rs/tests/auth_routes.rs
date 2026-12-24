@@ -726,7 +726,7 @@ async fn login_timing_locked_deleted_and_logout_match_nestjs() -> Result<(), Box
             .bind(format!("login-phone:{phone_digest}"))
             .fetch_one(&f.pool)
             .await?;
-    assert_eq!(remaining, 0);
+    assert_eq!(remaining, 1);
 
     let (out_st, out_headers, _) = send(
         &f.app,
@@ -1171,5 +1171,71 @@ async fn ac_17_blocked_ip_does_not_count_on_phone_and_cleans_old() -> Result<(),
     assert!(!window_starts.is_empty());
     let next_day_ms = dt_ms(next_day)?;
     assert!(window_starts.into_iter().all(|ms| ms == next_day_ms));
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_locked_login_returns_403_without_clearing_throttle() -> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup("2026-10-17T10:00:00+07:00").await?;
+    let pw = f
+        .passwords
+        .hash("test-password")
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    let locked_id = insert_user(
+        &f.pool,
+        "Locked",
+        "0901111111",
+        "USER",
+        Some(&pw),
+        None,
+        None,
+    )
+    .await?;
+    sqlx::query(r#"UPDATE "User" SET "lockedAt" = now() WHERE id = $1::text::uuid"#)
+        .bind(locked_id.to_string())
+        .execute(&f.pool)
+        .await?;
+
+    for i in 1..=9 {
+        let (st, _, _) = post_json(
+            &f.app,
+            "/api/auth/login",
+            &json!({ "phone": "0901111111", "password": "wrong" }),
+            Some(&format!("203.0.113.{i}")),
+            None,
+        )
+        .await?;
+        assert_eq!(st, StatusCode::UNAUTHORIZED);
+    }
+
+    let (locked_st, _, locked_body) = post_json(
+        &f.app,
+        "/api/auth/login",
+        &json!({ "phone": "0901111111", "password": "test-password" }),
+        Some("203.0.113.10"),
+        None,
+    )
+    .await?;
+    assert_eq!(locked_st, StatusCode::FORBIDDEN);
+    assert_eq!(locked_body["message"], MSG_ACCOUNT_LOCKED);
+
+    let phone_digest = keyed_digest(DEV_SESSION_SECRET, "0901111111").ok_or("digest")?;
+    let count: i32 = sqlx::query_scalar(r#"SELECT count FROM "AuthThrottle" WHERE key = $1"#)
+        .bind(format!("login-phone:{phone_digest}"))
+        .fetch_one(&f.pool)
+        .await?;
+    assert_eq!(count, 10);
+
+    let (throttled_st, _, _) = post_json(
+        &f.app,
+        "/api/auth/login",
+        &json!({ "phone": "0901111111", "password": "test-password" }),
+        Some("203.0.113.11"),
+        None,
+    )
+    .await?;
+    assert_eq!(throttled_st, StatusCode::TOO_MANY_REQUESTS);
     Ok(())
 }

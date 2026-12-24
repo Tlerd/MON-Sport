@@ -293,3 +293,45 @@ async fn ac_12a_rate_checks_host_first_uses_clock_and_locks_in_order() -> TestRe
     assert_eq!(stars_after, 5);
     Ok(())
 }
+
+#[tokio::test]
+async fn ac_pending_leave_on_cancelled_or_started_match_returns_not_in_match() -> TestResult {
+    let _lock = DB_LOCK.lock().await;
+    let w = world().await?;
+
+    let cancelled_id = w.open_match(w.an, "20:00", "21:00", 2, "APPROVAL").await?;
+    let asked_cancelled = w.move_in(w.chi, &cancelled_id, "join").await?;
+    assert_eq!(asked_cancelled.body["myRequest"], "PENDING");
+    let cancel_res = w.move_in(w.an, &cancelled_id, "cancel").await?;
+    assert_eq!(cancel_res.status, StatusCode::OK);
+    let leave_cancelled = w.move_in(w.chi, &cancelled_id, "leave").await?;
+    assert_eq!(leave_cancelled.status, StatusCode::CONFLICT);
+    assert_eq!(message(&leave_cancelled), "Bạn không ở trong trận này");
+    let cancelled_status: String = sqlx::query_scalar(
+        r#"SELECT status::text FROM "MatchPlayer" WHERE "matchId" = $1::text::uuid AND "userId" = $2::text::uuid"#,
+    )
+    .bind(&cancelled_id)
+    .bind(w.chi.to_string())
+    .fetch_one(&w.h.pool)
+    .await?;
+    assert_eq!(cancelled_status, "PENDING");
+
+    let started_id = w.open_match(w.an, "21:00", "22:00", 2, "APPROVAL").await?;
+    let booking = w.booking_of(&started_id).await?;
+    w.act(w.binh, &booking, "confirm").await?;
+    let asked_started = w.move_in(w.chi, &started_id, "join").await?;
+    assert_eq!(asked_started.body["myRequest"], "PENDING");
+    w.set_time("21:00")?;
+    let leave_started = w.move_in(w.chi, &started_id, "leave").await?;
+    assert_eq!(leave_started.status, StatusCode::CONFLICT);
+    assert_eq!(message(&leave_started), "Bạn không ở trong trận này");
+    let started_status: String = sqlx::query_scalar(
+        r#"SELECT status::text FROM "MatchPlayer" WHERE "matchId" = $1::text::uuid AND "userId" = $2::text::uuid"#,
+    )
+    .bind(&started_id)
+    .bind(w.chi.to_string())
+    .fetch_one(&w.h.pool)
+    .await?;
+    assert_eq!(started_status, "PENDING");
+    Ok(())
+}

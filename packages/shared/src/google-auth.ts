@@ -51,6 +51,7 @@ export type GoogleVerifyRequest = z.infer<typeof GoogleVerifyRequest>;
 export const GooglePendingView = z.object({
   name: z.string(),
   email: z.string().nullable(),
+  otpRequired: z.boolean().optional(),
 });
 export type GooglePendingView = z.infer<typeof GooglePendingView>;
 

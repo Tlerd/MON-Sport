@@ -8,7 +8,7 @@ use super::cookies::{self, FlowMode, FlowPayload, PendingPayload, VerifyPayload}
 use super::provider::{Provider, Setup};
 use super::store::{self, Account};
 use super::token::{Grant, Identity};
-use super::{Enabled, internal, now_ms, redirect, session_cookie};
+use super::{Enabled, internal, now_ms, otp_required, redirect, session_cookie};
 use crate::app::AppState;
 use crate::error::AppError;
 use crate::modules::auth::session::{SESSION_COOKIE, cookie_value_from_headers, read_session};
@@ -200,7 +200,7 @@ async fn login(state: &AppState, identity: Identity) -> Result<Outcome, AppError
     if account.locked || account.deleted {
         return Ok(Outcome::error("locked"));
     }
-    if account.verified {
+    if account.verified || !otp_required(state) {
         return Ok(Outcome {
             session_user: Some(account.id),
             ..Outcome::to("/")

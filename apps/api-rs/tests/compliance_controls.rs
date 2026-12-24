@@ -1351,3 +1351,37 @@ async fn ac_retention_purge_deletes_expired_oauth_connections_and_refresh_tokens
     assert_eq!(remaining_tokens, vec![live_conn.to_string()]);
     Ok(())
 }
+
+#[tokio::test]
+async fn ac_data_request_purge_clamps_each_timestamp_before_subtracting_36_months() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let pool = main_pool(&db_url(), 2)?;
+    clean_tables(&pool).await?;
+
+    let user_id = Uuid::now_v7();
+    let young_id = Uuid::now_v7();
+    let old_id = Uuid::now_v7();
+
+    sqlx::query(
+        r#"INSERT INTO "DataRequest" (id, "userId", requester, basis, "createdAt")
+           VALUES ($1::text::uuid, $2::text::uuid, 'DPO', 'young', now() - interval '35 months'),
+                  ($3::text::uuid, $2::text::uuid, 'DPO', 'old', now() - interval '37 months')"#,
+    )
+    .bind(young_id.to_string())
+    .bind(user_id.to_string())
+    .bind(old_id.to_string())
+    .execute(&pool)
+    .await?;
+
+    let future_clock = FixedClock::new(OffsetDateTime::now_utc() + time::Duration::days(365));
+    let summary = purge_expired(&pool, &future_clock)
+        .await
+        .map_err(|err| format!("{err:?}"))?;
+    assert_eq!(summary.data_request, 1);
+
+    let remaining: Vec<String> = sqlx::query_scalar(r#"SELECT id::text FROM "DataRequest""#)
+        .fetch_all(&pool)
+        .await?;
+    assert_eq!(remaining, vec![young_id.to_string()]);
+    Ok(())
+}

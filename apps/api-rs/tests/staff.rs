@@ -465,3 +465,58 @@ async fn ac_lock_staff_and_venue_reassignment_delete_push_subscriptions() -> Tes
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn ac_lock_staff_waits_for_venue_lock_and_sees_new_owner() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let w = world().await?;
+    let staff = id_of(&create(&w, w.binh, w.venue_binh, "Chờ khóa", "0988888891").await?)?;
+    sqlx::query(
+        r#"INSERT INTO "PushSubscription" (id, "userId", endpoint, p256dh, auth)
+           VALUES ($1::text::uuid, $2::text::uuid, 'https://push.example/wait', 'p', 'a')"#,
+    )
+    .bind(Uuid::now_v7().to_string())
+    .bind(staff.to_string())
+    .execute(&w.h.pool)
+    .await?;
+
+    let mut holder = w.h.pool.begin().await?;
+    sqlx::query(r#"SELECT 1 FROM "Venue" WHERE id = $1::text::uuid FOR UPDATE"#)
+        .bind(w.venue_binh.to_string())
+        .execute(&mut *holder)
+        .await?;
+    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *holder)
+        .await?;
+
+    let mut tasks = JoinSet::new();
+    tasks.spawn(send_owned(
+        w.h.app.clone(),
+        "POST",
+        format!("/api/owner/staff/{staff}/lock"),
+        Some(session_cookie(w.binh, w.h.clock.now())?),
+        None,
+    ));
+    let waited = wait_blocked_by(&w.h.pool, pid).await?;
+    sqlx::query(r#"UPDATE "Venue" SET "ownerId" = $2::text::uuid WHERE id = $1::text::uuid"#)
+        .bind(w.venue_binh.to_string())
+        .bind(w.dung.to_string())
+        .execute(&mut *holder)
+        .await?;
+    holder.commit().await?;
+
+    let reply = tasks.join_next().await.ok_or("no reply")???;
+    assert!(waited);
+    assert_eq!(reply.status, StatusCode::NOT_FOUND);
+    assert_eq!(message(&reply), "Không tìm thấy nhân viên");
+    assert_eq!(w.h.user_ms(staff, "lockedAt").await?, None);
+    assert_eq!(w.h.user_ms(staff, "sessionsValidFrom").await?, None);
+    assert_eq!(
+        w.h.count(&format!(
+            r#"SELECT count(*) FROM "PushSubscription" WHERE "userId" = '{staff}'"#
+        ))
+        .await?,
+        1
+    );
+    Ok(())
+}
