@@ -47,7 +47,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 
 ## apps/api/src/modules/bookings/
 - booking-sync.ts: TAKEN, BUSY, NOT_CANCELLABLE, MAX_BOOKING_MS, overlapWhere, InsertBookingFields, …
-- booking-views.ts: iso, toView, BookingWithVenue, toMyView, toOwnerView
+- booking-views.ts: UP_TO_YEAR_9999, iso, toView, BookingWithVenue, toMyView, toOwnerView
 - bookings.controller.ts: BookingsController, OwnerBookingsController
 - bookings.module.ts: BookingsModule
 - bookings.service.ts: BookingsService
@@ -388,6 +388,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - oauth.ts: OAUTH_ACCESS_TOKEN_PREFIX, OAUTH_REFRESH_TOKEN_PREFIX, OAUTH_ACCESS_TTL_SECONDS, OAUTH_REFRESH_IDLE_DAYS, OAUTH_CONNECTION_MAX_DAYS, MAX_ACTIVE_OAUTH_CONNECTIONS, …
 - push.ts: PUSH_HOST_ALLOWLIST, isAllowedPushEndpoint, PushSubscribeRequest, PushUnsubscribeRequest, PushPublicKeyResponse, PushPayload
 - rating.ts: RATE_WINDOW_DAYS, RATE_TOO_EARLY, RATE_TOO_LATE, RATE_CANCELLED, RATE_NOT_PLAYER, RatePlayerRequest, …
+- time-input.ts: DateInput, InstantInput
 
 ## packages/shared/src/legal/
 - bao-mat.ts: BAO_MAT

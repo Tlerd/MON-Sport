@@ -25,6 +25,15 @@ describe('finance contract, brief F-015', () => {
     expect(FinancialQuerySchema.safeParse({ date: '20-11-2026' }).success).toBe(false);
   });
 
+  it('AC-2: FinancialQuerySchema refuses a date that is not real or is outside the years 2000 to 2999', () => {
+    for (const date of ['0000-01-01', '1999-12-31', '3000-01-01', '9999-12-31', '2026-02-30', '2026-13-45']) {
+      expect(FinancialQuerySchema.safeParse({ date }).success, date).toBe(false);
+    }
+    for (const date of ['2000-01-01', '2999-12-31']) {
+      expect(FinancialQuerySchema.safeParse({ date }).success, date).toBe(true);
+    }
+  });
+
   it('validates FinancialChartPoint', () => {
     const point = {
       label: 'T2 16/11',

@@ -10,6 +10,7 @@ import {
 } from '@monsport/shared';
 import { Prisma } from '../../generated/prisma/client.js';
 import { expireBookings, finishPastMatches, lockVenueOf, syncMatchByBooking } from '../bookings/booking-sync.js';
+import { UP_TO_YEAR_9999 } from '../bookings/booking-views.js';
 import { Clock } from '../database/clock.js';
 import { conflictOnDeadlock, PrismaService, retryOnDeadlock } from '../database/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -138,6 +139,7 @@ export class MatchesService {
         booking: {
           status: { in: ['PENDING', 'CONFIRMED'] },
           startAt: startAtFilter,
+          endAt: UP_TO_YEAR_9999,
         },
       },
       include: WITH_RELATIONS,
@@ -166,6 +168,7 @@ export class MatchesService {
         players: {
           some: { userId, status: 'ACTIVE' },
         },
+        booking: { endAt: UP_TO_YEAR_9999 },
       },
       include: WITH_RELATIONS,
       orderBy: [{ booking: { startAt: 'desc' } }, { id: 'desc' }],
