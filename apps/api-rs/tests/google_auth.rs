@@ -14,7 +14,9 @@ use common::{DB_LOCK, FixedClock, PASSWORD, TestResult, at, db_url, session_cook
 use http_body_util::BodyExt;
 use monsport_api::app::{AppState, build_router};
 use monsport_api::modules::auth::Passwords;
-use monsport_api::modules::auth::google::{GoogleConfig, GoogleState, Provider, TestSetup};
+use monsport_api::modules::auth::google::{
+    GoogleConfig, GoogleState, Provider, TestSetup, test_link_user,
+};
 use monsport_api::modules::database::{health_pool, main_pool};
 use monsport_api::modules::otp::{OtpConfig, OtpProvider, OtpState};
 use monsport_api::shared::messages::{
@@ -795,6 +797,101 @@ async fn ac_45_a_locked_user_cannot_verify() -> TestResult {
         assert_eq!(sent.status, StatusCode::FORBIDDEN, "{path}");
         assert_eq!(message(&sent), MSG_ACCOUNT_LOCKED);
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_google_callback_survives_auth_event_failure() -> TestResult {
+    let world = World::new().await?;
+    let id = world.user(PHONE, Some("g-111"), false).await?;
+
+    sqlx::query(
+        r#"CREATE OR REPLACE FUNCTION test_fail_auth_event() RETURNS trigger AS $$
+           BEGIN
+             RAISE EXCEPTION 'simulated AuthEvent failure';
+           END;
+           $$ LANGUAGE plpgsql"#,
+    )
+    .execute(&world.pool)
+    .await?;
+    sqlx::query(
+        r#"CREATE TRIGGER test_fail_auth_event_trg
+           BEFORE INSERT ON "AuthEvent"
+           FOR EACH ROW EXECUTE FUNCTION test_fail_auth_event()"#,
+    )
+    .execute(&world.pool)
+    .await?;
+
+    let sent_res = world.sign_in("g-111").await;
+
+    let _ = sqlx::query(r#"DROP TRIGGER IF EXISTS test_fail_auth_event_trg ON "AuthEvent""#)
+        .execute(&world.pool)
+        .await;
+    let _ = sqlx::query(r#"DROP FUNCTION IF EXISTS test_fail_auth_event()"#)
+        .execute(&world.pool)
+        .await;
+
+    let sent = sent_res?;
+    assert_eq!(sent.status, StatusCode::FOUND);
+    assert_eq!(sent.location, "/");
+    assert!(sent.clears("google_flow"));
+    let session = sent.cookie("session")?;
+    let me = world.get("/api/auth/me", &session).await?;
+    assert_eq!(me.body["id"], id.to_string());
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_google_link_rejects_revoked_session_and_locked_or_deleted_update() -> TestResult {
+    let world = World::new().await?;
+    let id = world.user(PHONE, None, true).await?;
+    let issued_at = OffsetDateTime::now_utc().replace_year(2026)?;
+    let session = session_cookie(id, issued_at)?;
+
+    let sent = world
+        .post(
+            "/api/auth/google/link-start",
+            &session,
+            json!({ "password": PASSWORD }),
+        )
+        .await?;
+    assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
+    let url = sent.body["url"].as_str().ok_or("no url")?.to_owned();
+    let flow = world.read_flow(&url, &sent)?;
+
+    let valid_from_ms = common::ms_of(issued_at)? + 1000;
+    sqlx::query(
+        r#"UPDATE "User"
+           SET "sessionsValidFrom" = to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
+           WHERE id = $1::text::uuid"#,
+    )
+    .bind(id.to_string())
+    .bind(valid_from_ms)
+    .execute(&world.pool)
+    .await?;
+
+    let rejected = world
+        .callback(&flow, &claims("g-revoked", &flow.nonce), &session)
+        .await?;
+    assert_eq!(rejected.location, "/?google_error=session");
+    assert_eq!(world.google_sub(id).await?, None);
+
+    sqlx::query(r#"UPDATE "User" SET "sessionsValidFrom" = NULL, "lockedAt" = now() WHERE id = $1::text::uuid"#)
+        .bind(id.to_string())
+        .execute(&world.pool)
+        .await?;
+    assert!(!test_link_user(&world.pool, &id.to_string(), "g-locked").await?);
+    assert_eq!(world.google_sub(id).await?, None);
+
+    sqlx::query(
+        r#"UPDATE "User" SET "lockedAt" = NULL, "deletedAt" = now() WHERE id = $1::text::uuid"#,
+    )
+    .bind(id.to_string())
+    .execute(&world.pool)
+    .await?;
+    assert!(!test_link_user(&world.pool, &id.to_string(), "g-deleted").await?);
+    assert_eq!(world.google_sub(id).await?, None);
+
     Ok(())
 }
 

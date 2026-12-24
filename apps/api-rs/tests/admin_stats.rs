@@ -2,6 +2,7 @@ mod common;
 
 use axum::http::StatusCode;
 use common::{DB_LOCK, Harness, Reply, TestResult, at, message};
+use monsport_api::modules::admin::stats_queries::{FROM, NOW, TO};
 use monsport_api::modules::admin::stats_service::expiry_rate;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -477,4 +478,20 @@ async fn ac_12_the_default_date_is_today_in_vietnam() -> TestResult {
     assert_eq!(body["weekStart"], "2026-11-23");
     assert_eq!(body["weekEnd"], "2026-11-29");
     Ok(())
+}
+
+#[test]
+fn ac_stats_queries_cast_timestamps_to_timestamptz_3() {
+    assert_eq!(
+        FROM,
+        "to_timestamp($1::bigint::double precision / 1000)::timestamptz(3)"
+    );
+    assert_eq!(
+        TO,
+        "to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)"
+    );
+    assert_eq!(
+        NOW,
+        "to_timestamp($3::bigint::double precision / 1000)::timestamptz(3)"
+    );
 }

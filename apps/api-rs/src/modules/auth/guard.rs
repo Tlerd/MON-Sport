@@ -46,6 +46,10 @@ pub fn compute_session_user(
     }
 }
 
+pub fn is_session_revoked(sessions_valid_from_ms: Option<i64>, issued_at_ms: i64) -> bool {
+    sessions_valid_from_ms.is_some_and(|valid_from_ms| issued_at_ms < valid_from_ms)
+}
+
 #[derive(sqlx::FromRow)]
 struct GuardUserRow {
     id: String,
@@ -89,9 +93,7 @@ impl FromRequestParts<AppState> for AuthUser {
         .await?;
 
         let row = row.ok_or_else(|| AppError::unauthorized(MSG_UNAUTHORIZED))?;
-        let revoked = row
-            .sessions_valid_from_ms
-            .is_some_and(|valid_from_ms| session.issued_at_ms < valid_from_ms);
+        let revoked = is_session_revoked(row.sessions_valid_from_ms, session.issued_at_ms);
         if row.locked || row.deleted || revoked {
             return Err(AppError::unauthorized(MSG_UNAUTHORIZED));
         }

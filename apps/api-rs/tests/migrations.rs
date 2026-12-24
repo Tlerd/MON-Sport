@@ -239,3 +239,46 @@ async fn migration_waits_for_postgres_advisory_lock() -> TestResult {
     let dropped = db.drop().await;
     run.and(dropped)
 }
+
+#[tokio::test]
+async fn ac_unfinished_prisma_migration_stops_with_error() -> TestResult {
+    let db = TempDb::create().await?;
+    let run = async {
+        let mut conn = db.connect().await?;
+        create_prisma_table(&mut conn).await?;
+        let mut iter = MIGRATOR.iter();
+        if let Some(first) = iter.next() {
+            apply_prisma_migration(&mut conn, first).await?;
+        }
+        if let Some(second) = iter.next() {
+            let name = format!(
+                "{}_{}",
+                second.version,
+                second.description.replace(' ', "_")
+            );
+            sqlx::query(
+                r#"INSERT INTO "_prisma_migrations" (id, checksum, finished_at, rolled_back_at, migration_name, applied_steps_count)
+                   VALUES ($1, '0', NULL, NULL, $2, 0)"#,
+            )
+            .bind(Uuid::new_v4().to_string())
+            .bind(name)
+            .execute(&mut conn)
+            .await?;
+        }
+        drop(conn);
+
+        assert!(migrate_database(&db.url).await.is_err());
+
+        let mut conn = db.connect().await?;
+        let has_sqlx_table: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = '_sqlx_migrations')",
+        )
+        .fetch_one(&mut conn)
+        .await?;
+        assert!(!has_sqlx_table);
+        Ok(())
+    }
+    .await;
+    let dropped = db.drop().await;
+    run.and(dropped)
+}

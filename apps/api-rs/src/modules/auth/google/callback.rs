@@ -12,7 +12,7 @@ use super::{Enabled, internal, now_ms, redirect, session_cookie};
 use crate::app::AppState;
 use crate::error::AppError;
 use crate::modules::auth::session::{SESSION_COOKIE, cookie_value_from_headers, read_session};
-use crate::modules::auth::{AuthEventKind, ClientMeta, record_auth_event};
+use crate::modules::auth::{AuthEventKind, ClientMeta, is_session_revoked, record_auth_event};
 use crate::modules::database::is_unique_violation;
 
 const KNOWN_ERRORS: [&str; 7] = [
@@ -108,15 +108,17 @@ pub(super) async fn callback(
     let mut set = vec![cookies::clear::<FlowPayload>()];
     set.extend(outcome.cookie);
     if let Some(user_id) = outcome.session_user {
-        if let Ok(uuid) = Uuid::parse_str(&user_id) {
-            record_auth_event(
+        if let Ok(uuid) = Uuid::parse_str(&user_id)
+            && let Err(err) = record_auth_event(
                 &state.db,
                 uuid,
                 AuthEventKind::Login,
                 state.clock.now(),
                 &meta,
             )
-            .await?;
+            .await
+        {
+            eprintln!("AuthEvent google login insert failed: {err:?}");
         }
         set.push(session_cookie(&state, &user_id)?);
     }
@@ -227,14 +229,17 @@ async fn link(
         cookie.as_deref(),
         now_ms(state)?,
     );
-    let user_id = match (session, flow_user) {
-        (Some(session), Some(user_id)) if session.user_id == user_id => user_id,
+    let (session, user_id) = match (session, flow_user) {
+        (Some(session), Some(user_id)) if session.user_id == user_id => (session, user_id),
         _ => return Ok(Outcome::error("session")),
     };
     let account = Account::by_id(&state.db, user_id).await?;
     let Some(account) = account.filter(|account| !account.locked && !account.deleted) else {
         return Ok(Outcome::error("locked"));
     };
+    if is_session_revoked(account.sessions_valid_from_ms, session.issued_at_ms) {
+        return Ok(Outcome::error("session"));
+    }
     if account.google_sub.is_some() {
         return Ok(Outcome::error("taken"));
     }

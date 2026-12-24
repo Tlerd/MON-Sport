@@ -11,9 +11,9 @@ pub struct Week {
     pub now_ms: i64,
 }
 
-const FROM: &str = "to_timestamp($1::bigint::double precision / 1000)";
-const TO: &str = "to_timestamp($2::bigint::double precision / 1000)";
-const NOW: &str = "to_timestamp($3::bigint::double precision / 1000)";
+pub const FROM: &str = "to_timestamp($1::bigint::double precision / 1000)::timestamptz(3)";
+pub const TO: &str = "to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)";
+pub const NOW: &str = "to_timestamp($3::bigint::double precision / 1000)::timestamptz(3)";
 
 pub async fn new_users(conn: &mut PgConnection, week: &Week) -> Result<i64, AppError> {
     let sql = format!(

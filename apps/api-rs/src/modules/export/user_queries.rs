@@ -148,7 +148,9 @@ pub(super) async fn fetch_bookings(
                   (EXTRACT(EPOCH FROM "startAt") * 1000)::bigint AS "startMs",
                   (EXTRACT(EPOCH FROM "endAt") * 1000)::bigint AS "endMs",
                   status, source, "createdById"::text AS "createdById",
-                  "customerName", "customerPhone", "priceTotal", "paidAtVenue",
+                  CASE WHEN source = 'APP' THEN "customerName" END AS "customerName",
+                  CASE WHEN source = 'APP' THEN "customerPhone" END AS "customerPhone",
+                  "priceTotal", "paidAtVenue",
                   (EXTRACT(EPOCH FROM "confirmDeadline") * 1000)::bigint AS "deadlineMs",
                   (EXTRACT(EPOCH FROM "confirmedAt") * 1000)::bigint AS "confirmedMs",
                   (EXTRACT(EPOCH FROM "cancelledAt") * 1000)::bigint AS "cancelledMs",
@@ -162,6 +164,7 @@ pub(super) async fn fetch_bookings(
     .await?;
     rows.into_iter()
         .map(|r| {
+            let is_app = r.source == BookingSource::App;
             Ok(ExportBooking {
                 id: db_uuid(&r.id)?,
                 court_id: db_uuid(&r.court_id)?,
@@ -171,8 +174,8 @@ pub(super) async fn fetch_bookings(
                 status: r.status,
                 source: r.source,
                 created_by_id: db_uuid(&r.created_by_id)?,
-                customer_name: r.customer_name,
-                customer_phone: r.customer_phone,
+                customer_name: is_app.then_some(r.customer_name).flatten(),
+                customer_phone: is_app.then_some(r.customer_phone).flatten(),
                 price_total: r.price_total,
                 paid_at_venue: r.paid_at_venue,
                 confirm_deadline: iso_from_ms_opt(r.deadline_ms)?,

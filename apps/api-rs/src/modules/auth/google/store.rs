@@ -9,7 +9,8 @@ use crate::shared::messages::LEGAL_DOCS_VERSION;
 
 const COLUMNS: &str = r#"id::text AS id, name, phone, role, "consentVersion", "passwordHash", "googleSub",
     "lockedAt" IS NOT NULL AS locked, "deletedAt" IS NOT NULL AS deleted,
-    "phoneVerifiedAt" IS NOT NULL AS verified"#;
+    "phoneVerifiedAt" IS NOT NULL AS verified,
+    (EXTRACT(EPOCH FROM "sessionsValidFrom") * 1000)::bigint AS "sessionsValidFromMs""#;
 
 #[derive(sqlx::FromRow)]
 pub(super) struct Account {
@@ -26,6 +27,8 @@ pub(super) struct Account {
     pub locked: bool,
     pub deleted: bool,
     pub verified: bool,
+    #[sqlx(rename = "sessionsValidFromMs")]
+    pub sessions_valid_from_ms: Option<i64>,
 }
 
 impl Account {
@@ -118,7 +121,11 @@ pub(super) async fn phone_taken(pool: &PgPool, phone: &str) -> Result<bool, sqlx
 
 pub(super) async fn link(pool: &PgPool, id: &str, sub: &str) -> Result<bool, sqlx::Error> {
     let updated = sqlx::query(
-        r#"UPDATE "User" SET "googleSub" = $2 WHERE id = $1::text::uuid AND "googleSub" IS NULL"#,
+        r#"UPDATE "User" SET "googleSub" = $2
+           WHERE id = $1::text::uuid
+             AND "googleSub" IS NULL
+             AND "lockedAt" IS NULL
+             AND "deletedAt" IS NULL"#,
     )
     .bind(id)
     .bind(sub)

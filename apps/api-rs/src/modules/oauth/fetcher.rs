@@ -38,6 +38,7 @@ impl ClientMetadataFetcher {
         let url = Url::parse(client_id).ok()?;
         let host = url.host_str()?.to_lowercase();
         let allowed = url.scheme() == "https"
+            && url.port().is_none_or(|port| port == 443)
             && url.username().is_empty()
             && url.password().is_none_or(str::is_empty)
             && self.hosts.contains(&host);

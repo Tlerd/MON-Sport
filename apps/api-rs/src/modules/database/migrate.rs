@@ -44,6 +44,16 @@ async fn baseline_prisma_migrations(conn: &mut PgConnection) -> Result<(), Migra
     if !has_prisma {
         return Ok(());
     }
+    let unfinished: Option<String> = sqlx::query_scalar(
+        "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL LIMIT 1",
+    )
+    .fetch_optional(&mut *conn)
+    .await?;
+    if let Some(name) = unfinished {
+        return Err(MigrateError::Source(
+            format!("_prisma_migrations has unfinished migration: {name}").into(),
+        ));
+    }
     conn.ensure_migrations_table().await?;
     let rows = sqlx::query(
         "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL",

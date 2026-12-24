@@ -25,6 +25,10 @@ use crate::shared::booking_time::to_unix_ms;
 pub use config::GoogleConfig;
 #[cfg(feature = "test-hooks")]
 pub use provider::TestSetup;
+#[cfg(feature = "test-hooks")]
+pub async fn test_link_user(pool: &sqlx::PgPool, id: &str, sub: &str) -> Result<bool, sqlx::Error> {
+    store::link(pool, id, sub).await
+}
 pub use provider::{GoogleState, Provider};
 
 use provider::Setup;

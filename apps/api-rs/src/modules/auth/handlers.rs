@@ -15,7 +15,7 @@ use crate::shared::messages::{
 };
 
 use super::accounts::create_user;
-use super::events::{AuthEventKind, record_auth_event};
+use super::events::{AuthEventKind, record_auth_event, record_logout_if_valid};
 use super::extract::{ClientMeta, JsonBody, SentJsonBody};
 use super::guard::{AuthUser, OwnerUserStaff, RoleGuard, compute_session_user};
 use super::session::{
@@ -155,7 +155,7 @@ pub async fn logout(
         && let Some(claims) = read_session(&state.auth.session_secret, Some(&cookie), now_ms)
         && let Ok(user_id) = Uuid::parse_str(&claims.user_id)
         && let Err(err) =
-            record_auth_event(&state.db, user_id, AuthEventKind::Logout, now, &meta).await
+            record_logout_if_valid(&state.db, user_id, claims.issued_at_ms, now, &meta).await
     {
         eprintln!("AuthEvent logout insert failed: {err:?}");
     }

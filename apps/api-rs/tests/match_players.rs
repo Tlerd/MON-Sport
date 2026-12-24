@@ -4,9 +4,14 @@ mod match_world;
 
 use axum::http::StatusCode;
 use booking_world::world;
-use common::{DB_LOCK, MISSING, TestResult, message, send_owned, session_cookie};
+use common::{
+    DB_LOCK, MISSING, TestResult, db_url, message, ms_of, send_owned, session_cookie,
+    wait_blocked_by,
+};
 use monsport_api::modules::database::Clock;
+use monsport_api::shared::messages::MSG_FORBIDDEN;
 use serde_json::{Value, json};
+use sqlx::{Connection, PgConnection};
 
 #[tokio::test]
 async fn ac_8_only_the_host_reads_player_phones() -> TestResult {
@@ -165,5 +170,126 @@ async fn ac_12_the_host_rates_players_inside_the_window() -> TestResult {
     );
     let listed = w.get(&format!("/api/matches/{id}/ratings"), w.an).await?;
     assert_eq!(listed.body, json!([second.body]));
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_12a_rate_checks_host_first_uses_clock_and_locks_in_order() -> TestResult {
+    let _lock = DB_LOCK.lock().await;
+    let w = world().await?;
+
+    let pending_match = w.open_match(w.an, "20:00", "21:00", 4, "INSTANT").await?;
+    w.move_in(w.chi, &pending_match, "join").await?;
+    let pending_booking = w.booking_of(&pending_match).await?;
+    sqlx::query(
+        r#"UPDATE "Booking" SET "confirmDeadline" = to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
+           WHERE id = $1::text::uuid"#,
+    )
+    .bind(&pending_booking)
+    .bind(ms_of(w.h.clock.now())? - 1000)
+    .execute(&w.h.pool)
+    .await?;
+
+    let denied =
+        w.h.call(
+            "PUT",
+            &format!("/api/matches/{pending_match}/ratings/{}", w.chi),
+            Some(w.chi),
+            Some(json!({ "stars": 5, "noShow": false })),
+        )
+        .await?;
+    assert_eq!(denied.status, StatusCode::FORBIDDEN);
+    assert_eq!(message(&denied), MSG_FORBIDDEN);
+    assert_eq!(w.status(&pending_booking).await?, "PENDING");
+
+    let live_match = w.open_match(w.an, "22:00", "23:00", 4, "INSTANT").await?;
+    w.move_in(w.chi, &live_match, "join").await?;
+    let live_booking = w.booking_of(&live_match).await?;
+    w.act(w.binh, &live_booking, "confirm").await?;
+    w.set_time("22:00")?;
+
+    let path = format!("/api/matches/{live_match}/ratings/{}", w.chi);
+    let first =
+        w.h.call(
+            "PUT",
+            &path,
+            Some(w.an),
+            Some(json!({ "stars": 4, "noShow": false })),
+        )
+        .await?;
+    assert_eq!(first.status, StatusCode::OK);
+    let t1_ms = ms_of(w.h.clock.now())?;
+    let (created_1, updated_1): (i64, i64) = sqlx::query_as(
+        r#"SELECT (EXTRACT(EPOCH FROM "createdAt") * 1000)::bigint,
+                  (EXTRACT(EPOCH FROM "updatedAt") * 1000)::bigint
+           FROM "PlayerRating"
+           WHERE "matchId" = $1::text::uuid AND "playerId" = $2::text::uuid"#,
+    )
+    .bind(&live_match)
+    .bind(w.chi.to_string())
+    .fetch_one(&w.h.pool)
+    .await?;
+    assert_eq!(created_1, t1_ms);
+    assert_eq!(updated_1, t1_ms);
+
+    w.set_time("22:05")?;
+    let second =
+        w.h.call(
+            "PUT",
+            &path,
+            Some(w.an),
+            Some(json!({ "stars": 5, "noShow": false })),
+        )
+        .await?;
+    assert_eq!(second.status, StatusCode::OK);
+    let t2_ms = ms_of(w.h.clock.now())?;
+    let (created_2, updated_2): (i64, i64) = sqlx::query_as(
+        r#"SELECT (EXTRACT(EPOCH FROM "createdAt") * 1000)::bigint,
+                  (EXTRACT(EPOCH FROM "updatedAt") * 1000)::bigint
+           FROM "PlayerRating"
+           WHERE "matchId" = $1::text::uuid AND "playerId" = $2::text::uuid"#,
+    )
+    .bind(&live_match)
+    .bind(w.chi.to_string())
+    .fetch_one(&w.h.pool)
+    .await?;
+    assert_eq!(created_2, t1_ms);
+    assert_eq!(updated_2, t2_ms);
+
+    let mut blocker = PgConnection::connect(&db_url()).await?;
+    let mut tx = blocker.begin().await?;
+    let blocker_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *tx)
+        .await?;
+    sqlx::query(r#"SELECT 1 FROM "Court" WHERE id = $1::text::uuid FOR UPDATE"#)
+        .bind(w.a1.to_string())
+        .execute(&mut *tx)
+        .await?;
+
+    let handle = tokio::spawn(send_owned(
+        w.h.app.clone(),
+        "PUT",
+        path,
+        Some(session_cookie(w.an, w.h.clock.now())?),
+        Some(json!({ "stars": 3, "noShow": false })),
+    ));
+    assert!(wait_blocked_by(&w.h.pool, blocker_pid).await?);
+
+    sqlx::query(r#"UPDATE "Match" SET status = 'CANCELLED' WHERE id = $1::text::uuid"#)
+        .bind(&live_match)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+
+    let reply = handle.await??;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST);
+    let stars_after: i32 = sqlx::query_scalar(
+        r#"SELECT stars FROM "PlayerRating" WHERE "matchId" = $1::text::uuid AND "playerId" = $2::text::uuid"#,
+    )
+    .bind(&live_match)
+    .bind(w.chi.to_string())
+    .fetch_one(&w.h.pool)
+    .await?;
+    assert_eq!(stars_after, 5);
     Ok(())
 }

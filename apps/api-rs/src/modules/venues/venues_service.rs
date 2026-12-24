@@ -35,6 +35,19 @@ fn parse_uuid(raw: &str) -> Result<Uuid, AppError> {
     Uuid::parse_str(raw).map_err(|err| AppError::Db(sqlx::Error::Decode(Box::new(err))))
 }
 
+fn ilike_contains(text: &str) -> String {
+    let mut pattern = String::with_capacity(text.len() + 2);
+    pattern.push('%');
+    for ch in text.chars() {
+        if matches!(ch, '\\' | '%' | '_') {
+            pattern.push('\\');
+        }
+        pattern.push(ch);
+    }
+    pattern.push('%');
+    pattern
+}
+
 pub async fn list_venues(pool: &PgPool) -> Result<Vec<VenueView>, AppError> {
     search_venues(pool, None, None).await
 }
@@ -47,11 +60,11 @@ pub async fn search_venues(
     let venue_rows: Vec<VenueRow> = sqlx::query_as(
         r#"SELECT id::text, name, address, phone, "opensAt", "closesAt" FROM "Venue" v
            WHERE ($1::text IS NULL OR EXISTS (SELECT 1 FROM "Court" c WHERE c."venueId" = v.id AND c.sport::text = $1))
-             AND ($2::text IS NULL OR v.name ILIKE $2 OR EXISTS (SELECT 1 FROM "Court" c WHERE c."venueId" = v.id AND c.name ILIKE $2))
+             AND ($2::text IS NULL OR v.name ILIKE $2 ESCAPE '\' OR EXISTS (SELECT 1 FROM "Court" c WHERE c."venueId" = v.id AND c.name ILIKE $2 ESCAPE '\'))
            ORDER BY name ASC"#,
     )
     .bind(sport)
-    .bind(name.map(|text| format!("%{text}%")))
+    .bind(name.map(ilike_contains))
     .fetch_all(pool)
     .await?;
 

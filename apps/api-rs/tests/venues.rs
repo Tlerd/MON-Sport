@@ -8,6 +8,7 @@ use http_body_util::BodyExt;
 use monsport_api::app::{AppState, build_router};
 use monsport_api::modules::database::{Clock, health_pool, main_pool};
 use monsport_api::modules::venues::availability_service::{AVAILABILITY_SQL, get_availability};
+use monsport_api::modules::venues::venues_service::search_venues;
 use monsport_api::shared::booking_time::to_unix_ms;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -721,5 +722,82 @@ async fn availability_error_precedence_checks_court_before_date() -> Result<(), 
         .err()
         .ok_or("expected 400")?;
     assert_eq!(bad_date_err.status(), StatusCode::BAD_REQUEST);
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_search_venues_escapes_ilike_wildcards() -> Result<(), Box<dyn Error>> {
+    let _guard = DB_LOCK.lock().await;
+    let f = setup().await?;
+
+    let names = [
+        ("Sân 100%", "Court A"),
+        ("Sân 1000", "Court B"),
+        ("Sân A_B", "Court C"),
+        ("Sân AXB", "Court D"),
+        ("Sân A\\B", "Court E"),
+        ("Sân AB", "Court F"),
+        ("Venue X", "Cầu 50%"),
+        ("Venue Y", "Cầu 500"),
+    ];
+    for (idx, (venue_name, court_name)) in names.into_iter().enumerate() {
+        let vid = Uuid::now_v7();
+        let cid = Uuid::now_v7();
+        sqlx::query(
+            r#"INSERT INTO "Venue" (id, "ownerId", name, address, phone, "opensAt", "closesAt")
+               VALUES ($1::text::uuid, $2::text::uuid, $3, 'Addr', $4, 360, 1380)"#,
+        )
+        .bind(vid.to_string())
+        .bind(f.binh_id.to_string())
+        .bind(venue_name)
+        .bind(format!("091234500{idx}"))
+        .execute(&f.pool)
+        .await?;
+        sqlx::query(
+            r#"INSERT INTO "Court" (id, "venueId", name, sport, "priceNormal", "pricePeak")
+               VALUES ($1::text::uuid, $2::text::uuid, $3, 'BADMINTON'::"Sport", 80000, 120000)"#,
+        )
+        .bind(cid.to_string())
+        .bind(vid.to_string())
+        .bind(court_name)
+        .execute(&f.pool)
+        .await?;
+    }
+
+    let pct = search_venues(&f.pool, None, Some("100%"))
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    assert_eq!(
+        pct.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(),
+        vec!["Sân 100%"]
+    );
+
+    let under = search_venues(&f.pool, None, Some("A_B"))
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    assert_eq!(
+        under.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(),
+        vec!["Sân A_B"]
+    );
+
+    let slash = search_venues(&f.pool, None, Some("A\\B"))
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    assert_eq!(
+        slash.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(),
+        vec!["Sân A\\B"]
+    );
+
+    let court_pct = search_venues(&f.pool, None, Some("50%"))
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    assert_eq!(
+        court_pct
+            .iter()
+            .map(|v| v.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Venue X"]
+    );
+
     Ok(())
 }

@@ -28,16 +28,16 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - mod.rs: accounts_db, accounts_handlers, db_errors, staff_cascade, stats_handlers, stats_queries, …
 - staff_cascade.rs: cascade_lock_staff
 - stats_handlers.rs: get_stats
-- stats_queries.rs: Week, new_users, active_users, avg_confirm_minutes, count_expired, count_decided, …
+- stats_queries.rs: Week, FROM, TO, NOW, new_users, active_users, …
 - stats_service.rs: expiry_rate, build
 - venues_db.rs: list, create, update, add_court, update_court
 - venues_handlers.rs: list, create, update, add_court, update_court, router
 
 ## apps/api-rs/src/modules/auth/
 - accounts.rs: create_user
-- events.rs: AuthEventKind, record_auth_event
+- events.rs: AuthEventKind, record_auth_event, record_logout_if_valid
 - extract.rs: MAX_JSON_BYTES, ClientIp, ClientMeta, too_large, JsonBody, SentJsonBody
-- guard.rs: AuthUser, compute_session_user, RolePolicy, OwnerUserStaff, OwnerOnly, OwnerOrStaff, …
+- guard.rs: AuthUser, compute_session_user, is_session_revoked, RolePolicy, OwnerUserStaff, OwnerOnly, …
 - handlers.rs: register, login, logout, me, consent
 - mod.rs: accounts, events, extract, google, guard, handlers, …
 - passwords.rs: Passwords
@@ -48,7 +48,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - callback.rs: callback
 - config.rs: GoogleConfig
 - cookies.rs: Payload, FlowMode, FlowPayload, PendingPayload, VerifyPayload, set, …
-- mod.rs: router
+- mod.rs: test_link_user, router
 - provider.rs: Provider, http_client, Setup, TestSetup, GoogleState
 - signup.rs: pending, otp, complete, verify
 - start.rs: start, link_start, unlink

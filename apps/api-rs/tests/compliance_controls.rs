@@ -12,7 +12,7 @@ use axum::response::IntoResponse;
 use axum::routing::post;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use common::{DB_LOCK, FixedClock, PASSWORD, TestResult, db_url};
+use common::{DB_LOCK, FixedClock, PASSWORD, TestResult, db_url, ms_of, session_cookie};
 use http_body_util::BodyExt;
 use monsport_api::app::{AppState, build_router};
 use monsport_api::modules::auth::Passwords;
@@ -930,6 +930,227 @@ async fn ac_5_export_user_prints_json_records_data_request_and_refuses_empty() -
         .execute(&pool)
         .await;
     assert!(del_req.is_err());
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_logout_records_once_per_valid_session_only() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let url = db_url();
+    let pool = main_pool(&url, 4)?;
+    clean_tables(&pool).await?;
+
+    let start = OffsetDateTime::now_utc();
+    let clock = Arc::new(FixedClock::new(start));
+    let app = build_router(AppState::new(
+        pool.clone(),
+        health_pool(&url, 1)?,
+        clock.clone(),
+    ));
+
+    let user_id = Uuid::now_v7();
+    let pw_hash = Passwords::new()
+        .hash(PASSWORD)
+        .await
+        .map_err(|_| "hash failed")?;
+    sqlx::query(
+        r#"INSERT INTO "User" (id, name, phone, "passwordHash", role, "consentAt", "consentVersion")
+           VALUES ($1::text::uuid, 'An', '0901234567', $2, 'USER'::"Role", now(), '2026-12-03')"#,
+    )
+    .bind(user_id.to_string())
+    .bind(&pw_hash)
+    .execute(&pool)
+    .await?;
+
+    let session_1 = session_cookie(user_id, start)?;
+    let logout_count = || async {
+        sqlx::query_scalar::<_, i64>(
+            r#"SELECT count(*) FROM "AuthEvent" WHERE "userId" = $1::text::uuid AND kind = 'LOGOUT'"#,
+        )
+        .bind(user_id.to_string())
+        .fetch_one(&pool)
+        .await
+    };
+
+    for _ in 0..2 {
+        let (st, cookies, _) = send_req(
+            &app,
+            Request::post("/api/auth/logout")
+                .header(header::COOKIE, &session_1)
+                .body(Body::empty())?,
+        )
+        .await?;
+        assert_eq!(st, StatusCode::NO_CONTENT);
+        assert!(
+            cookies
+                .iter()
+                .any(|c| c.starts_with("session=;") && c.contains("Thu, 01 Jan 1970"))
+        );
+    }
+    assert_eq!(logout_count().await?, 1);
+
+    let t2 = start + time::Duration::seconds(2);
+    clock.set(t2);
+    let session_2 = session_cookie(user_id, t2)?;
+    let (st, _, _) = send_req(
+        &app,
+        Request::post("/api/auth/logout")
+            .header(header::COOKIE, &session_2)
+            .body(Body::empty())?,
+    )
+    .await?;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert_eq!(logout_count().await?, 2);
+
+    let t3 = t2 + time::Duration::seconds(2);
+    clock.set(t3);
+    let session_3 = session_cookie(user_id, t3)?;
+    sqlx::query(
+        r#"UPDATE "User" SET "sessionsValidFrom" = to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
+           WHERE id = $1::text::uuid"#,
+    )
+    .bind(user_id.to_string())
+    .bind(ms_of(t3)? + 1)
+    .execute(&pool)
+    .await?;
+    let (st, cookies, _) = send_req(
+        &app,
+        Request::post("/api/auth/logout")
+            .header(header::COOKIE, &session_3)
+            .body(Body::empty())?,
+    )
+    .await?;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert!(cookies.iter().any(|c| c.starts_with("session=;")));
+    assert_eq!(logout_count().await?, 2);
+
+    let t4 = t3 + time::Duration::seconds(2);
+    clock.set(t4);
+    let session_4 = session_cookie(user_id, t4)?;
+    sqlx::query(
+        r#"UPDATE "User" SET "sessionsValidFrom" = NULL, "lockedAt" = now() WHERE id = $1::text::uuid"#,
+    )
+    .bind(user_id.to_string())
+    .execute(&pool)
+    .await?;
+    let (st, cookies, _) = send_req(
+        &app,
+        Request::post("/api/auth/logout")
+            .header(header::COOKIE, &session_4)
+            .body(Body::empty())?,
+    )
+    .await?;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert!(cookies.iter().any(|c| c.starts_with("session=;")));
+    assert_eq!(logout_count().await?, 2);
+
+    sqlx::query(
+        r#"UPDATE "User" SET "lockedAt" = NULL, "deletedAt" = now() WHERE id = $1::text::uuid"#,
+    )
+    .bind(user_id.to_string())
+    .execute(&pool)
+    .await?;
+    let (st, cookies, _) = send_req(
+        &app,
+        Request::post("/api/auth/logout")
+            .header(header::COOKIE, &session_4)
+            .body(Body::empty())?,
+    )
+    .await?;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert!(cookies.iter().any(|c| c.starts_with("session=;")));
+    assert_eq!(logout_count().await?, 2);
+
+    let ghost_cookie = session_cookie(Uuid::now_v7(), t4)?;
+    let (st, cookies, _) = send_req(
+        &app,
+        Request::post("/api/auth/logout")
+            .header(header::COOKIE, &ghost_cookie)
+            .body(Body::empty())?,
+    )
+    .await?;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert!(cookies.iter().any(|c| c.starts_with("session=;")));
+    let total_logouts: i64 =
+        sqlx::query_scalar(r#"SELECT count(*) FROM "AuthEvent" WHERE kind = 'LOGOUT'"#)
+            .fetch_one(&pool)
+            .await?;
+    assert_eq!(total_logouts, 2);
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_export_user_redacts_non_app_booking_customer_fields() -> TestResult {
+    let _guard = DB_LOCK.lock().await;
+    let pool = main_pool(&db_url(), 2)?;
+    clean_tables(&pool).await?;
+
+    let owner_id = Uuid::now_v7();
+    let venue_id = Uuid::now_v7();
+    let court_id = Uuid::now_v7();
+    let app_booking_id = Uuid::now_v7();
+    let phone_booking_id = Uuid::now_v7();
+
+    sqlx::query(
+        r#"INSERT INTO "User" (id, name, phone, role)
+           VALUES ($1::text::uuid, 'Owner', '0906666666', 'OWNER'::"Role")"#,
+    )
+    .bind(owner_id.to_string())
+    .execute(&pool)
+    .await?;
+    sqlx::query(
+        r#"INSERT INTO "Venue" (id, "ownerId", name, address, phone, "opensAt", "closesAt")
+           VALUES ($1::text::uuid, $2::text::uuid, 'V', 'Addr', '0906666666', 360, 1380)"#,
+    )
+    .bind(venue_id.to_string())
+    .bind(owner_id.to_string())
+    .execute(&pool)
+    .await?;
+    sqlx::query(
+        r#"INSERT INTO "Court" (id, "venueId", name, sport, "priceNormal", "pricePeak")
+           VALUES ($1::text::uuid, $2::text::uuid, 'C1', 'BADMINTON', 100000, 120000)"#,
+    )
+    .bind(court_id.to_string())
+    .bind(venue_id.to_string())
+    .execute(&pool)
+    .await?;
+
+    sqlx::query(
+        r#"INSERT INTO "Booking" (id, "courtId", "startAt", "endAt", status, source, "createdById", "customerName", "customerPhone", "priceTotal")
+           VALUES ($1::text::uuid, $2::text::uuid, now() + interval '1 day', now() + interval '1 day 1 hour', 'CONFIRMED', 'APP', $3::text::uuid, 'App Name', '0901111111', 100000),
+                  ($4::text::uuid, $2::text::uuid, now() + interval '2 days', now() + interval '2 days 1 hour', 'CONFIRMED', 'PHONE', $3::text::uuid, 'Third Party', '0999888777', 100000)"#,
+    )
+    .bind(app_booking_id.to_string())
+    .bind(court_id.to_string())
+    .bind(owner_id.to_string())
+    .bind(phone_booking_id.to_string())
+    .execute(&pool)
+    .await?;
+
+    let exported = export_user(&pool, &SystemClock, owner_id, "DPO", "DSAR")
+        .await
+        .map_err(|err| format!("{err:?}"))?;
+    let json = serde_json::to_string(&exported)?;
+    assert!(!json.contains("Third Party"));
+    assert!(!json.contains("0999888777"));
+
+    let app_b = exported
+        .bookings
+        .iter()
+        .find(|b| b.id == app_booking_id)
+        .ok_or("missing APP booking")?;
+    assert_eq!(app_b.customer_name.as_deref(), Some("App Name"));
+    assert_eq!(app_b.customer_phone.as_deref(), Some("0901111111"));
+
+    let phone_b = exported
+        .bookings
+        .iter()
+        .find(|b| b.id == phone_booking_id)
+        .ok_or("missing PHONE booking")?;
+    assert_eq!(phone_b.customer_name, None);
+    assert_eq!(phone_b.customer_phone, None);
 
     Ok(())
 }

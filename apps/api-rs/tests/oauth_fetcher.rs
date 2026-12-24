@@ -19,7 +19,7 @@ fn ac_5_only_https_client_ids_on_an_allowed_host_pass() {
     for ok in [
         CLIENT,
         "https://CLAUDE.ai/x",
-        "https://claude.ai:8443/x",
+        "https://claude.ai:443/x",
         "https://@claude.ai/x",
         "HTTPS://claude.ai/x",
     ] {
@@ -27,6 +27,9 @@ fn ac_5_only_https_client_ids_on_an_allowed_host_pass() {
     }
     for bad in [
         "http://claude.ai/x",
+        "https://claude.ai:8443/x",
+        "https://claude.ai:80/x",
+        "https://claude.ai:8080/x",
         "https://claude.ai.evil.test/x",
         "https://evil.test/https://claude.ai/",
         "https://evil.test/?claude.ai",
@@ -161,4 +164,22 @@ fn ac_7_the_redirect_url_sets_parameters_like_url_search_params() {
     );
     assert_eq!(public_origin(Some("  ")), None);
     assert_eq!(public_origin(None), None);
+}
+
+#[tokio::test]
+async fn ac_5a_fetcher_rejects_non_443_ports_with_test_origin() -> TestResult {
+    let stub = Stub::start().await?;
+    let fetcher = fetcher(None);
+    fetcher.set_test_origin(Some(stub.origin.clone()));
+
+    assert!(fetcher.fetch(CLIENT).await.is_some());
+    let hits_before = stub.hits().len();
+    assert!(
+        fetcher
+            .fetch("https://claude.ai:8443/oauth/mcp-oauth-client-metadata")
+            .await
+            .is_none()
+    );
+    assert_eq!(stub.hits().len(), hits_before);
+    Ok(())
 }
