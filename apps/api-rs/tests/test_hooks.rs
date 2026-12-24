@@ -6,6 +6,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use monsport_api::app::{AppState, AuthState, api_router};
 use monsport_api::modules::database::{Clock, health_pool, main_pool};
+use monsport_api::modules::matches::lobby::Lobby;
 use monsport_api::modules::test_hooks::{TestClock, router};
 use time::UtcOffset;
 use time::macros::datetime;
@@ -19,8 +20,10 @@ fn app(clock: Arc<TestClock>) -> axum::Router {
         health_pool: health_pool(URL, 1).expect("pool"),
         clock: clock.clone(),
         auth: AuthState::default(),
+        lobby: Lobby::default(),
     };
-    api_router().merge(router(clock)).with_state(state)
+    let lobby = state.lobby.clone();
+    api_router().merge(router(clock, lobby)).with_state(state)
 }
 
 fn post(body: &str) -> Request<Body> {

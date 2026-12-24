@@ -9,6 +9,7 @@ use crate::config::{Config, DEV_SESSION_SECRET};
 use crate::modules::auth::Passwords;
 use crate::modules::database::Clock;
 use crate::modules::express_parity::express_parity;
+use crate::modules::matches::lobby::Lobby;
 use crate::modules::{
     access_tokens, admin, auth, bookings, finance, health, matches, notifications, staff, venues,
 };
@@ -56,6 +57,7 @@ pub struct AppState {
     pub health_pool: PgPool,
     pub clock: Arc<dyn Clock>,
     pub auth: AuthState,
+    pub lobby: Lobby,
 }
 
 impl AppState {
@@ -65,6 +67,7 @@ impl AppState {
             health_pool,
             clock,
             auth: AuthState::default(),
+            lobby: Lobby::default(),
         }
     }
 }

@@ -3,6 +3,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 pub const DEFAULT_PORT: u16 = 3001;
 pub const DEFAULT_POOL_MAX: u32 = 2;
 pub const DEFAULT_HEALTH_POOL_MAX: u32 = 1;
+const LOBBY_STREAM_PATH: &str = "/api/matches/stream";
 pub const DEV_SESSION_SECRET: &str = "local-development-only";
 
 #[derive(Clone)]
@@ -13,6 +14,7 @@ pub struct Config {
     pub health_pool_max: u32,
     pub session_secret: String,
     pub is_production: bool,
+    pub lobby_listen: bool,
 }
 
 impl std::fmt::Debug for Config {
@@ -24,6 +26,7 @@ impl std::fmt::Debug for Config {
             .field("health_pool_max", &self.health_pool_max)
             .field("session_secret", &"[REDACTED]")
             .field("is_production", &self.is_production)
+            .field("lobby_listen", &self.lobby_listen)
             .finish()
     }
 }
@@ -53,6 +56,21 @@ impl std::fmt::Display for ConfigError {
 }
 
 impl std::error::Error for ConfigError {}
+
+pub fn serves_lobby_stream(rust_routes: Option<&str>) -> bool {
+    let routes: Vec<&str> = rust_routes
+        .unwrap_or("")
+        .split(',')
+        .map(str::trim)
+        .filter(|route| route.starts_with('/'))
+        .collect();
+    routes.is_empty()
+        || routes.iter().any(|route| {
+            LOBBY_STREAM_PATH
+                .strip_prefix(route)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+}
 
 pub fn assert_session_secret(
     is_production: bool,
@@ -102,6 +120,7 @@ impl Config {
             health_pool_max: pool("RUST_HEALTH_POOL_MAX", DEFAULT_HEALTH_POOL_MAX)?,
             session_secret,
             is_production,
+            lobby_listen: serves_lobby_stream(get("RUST_ROUTES").as_deref()),
         })
     }
 

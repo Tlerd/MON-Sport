@@ -14,7 +14,7 @@ use crate::shared::match_views::{MatchDetailView, MatchRequestView, MatchView, P
 use crate::shared::messages::MSG_INVALID;
 
 use super::requests::Decision;
-use super::{lifecycle, moves, ratings, requests, service};
+use super::{lifecycle, moves, ratings, requests, service, stream};
 
 type User = RoleGuard<UserOnly>;
 type Reply<T> = Result<Json<T>, AppError>;
@@ -143,6 +143,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/matches", get(list).post(create))
         .route("/api/matches/joined", get(joined))
+        .route("/api/matches/stream", get(stream::stream))
         .route("/api/matches/{id}", get(detail))
         .route("/api/matches/{id}/requests", get(list_requests))
         .route("/api/matches/{id}/ratings", get(list_ratings))

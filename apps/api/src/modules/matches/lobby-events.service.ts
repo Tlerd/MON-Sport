@@ -1,10 +1,12 @@
 import { Injectable, type MessageEvent, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import pg from 'pg';
 import { interval, map, merge, Observable, startWith, Subject } from 'rxjs';
+import { matchesRoute, parseRustRoutes } from '../../rust-proxy.js';
 import { ipBucket } from '../auth/throttle.service.js';
 
 const PING_INTERVAL_MS = 25_000;
 const RECONNECT_DELAY_MS = 1_000;
+const STREAM_PATH = '/api/matches/stream';
 const DEFAULT_MAX_STREAMS = 40;
 const DEFAULT_MAX_STREAMS_PER_IP = 4;
 const RETRY_WHEN_FULL_MS = 30_000;
@@ -24,10 +26,13 @@ export class LobbyEvents implements OnModuleInit, OnModuleDestroy {
   private client: pg.Client | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+  private handedOver = false;
   private open = 0;
   private readonly openByIp = new Map<string, number>();
 
   async onModuleInit(): Promise<void> {
+    this.handedOver = matchesRoute(parseRustRoutes(process.env.RUST_ROUTES), STREAM_PATH);
+    if (this.handedOver) return;
     await this.connect();
   }
 
@@ -54,7 +59,7 @@ export class LobbyEvents implements OnModuleInit, OnModuleDestroy {
     const merged = merge(pings, this.events.asObservable());
     return new Observable<MessageEvent>((subscriber) => {
       const bucketCount = this.openByIp.get(bucket) ?? 0;
-      if (this.open >= maxStreams() || bucketCount >= maxStreamsPerIp()) {
+      if (this.handedOver || this.open >= maxStreams() || bucketCount >= maxStreamsPerIp()) {
         subscriber.next({ type: 'ping', data: '', retry: RETRY_WHEN_FULL_MS });
         subscriber.complete();
         return undefined;

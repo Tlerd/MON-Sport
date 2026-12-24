@@ -7,6 +7,13 @@ const POOL_MAX = 6;
 
 export const ORACLE_BASE_URL = process.env.ORACLE_BASE_URL?.trim() || undefined;
 
+export const ORACLE_STREAM_BASE_URL = process.env.ORACLE_STREAM_BASE_URL?.trim() || undefined;
+
+export async function oracleLobbyCaps(total?: number, perIp?: number): Promise<void> {
+  if (!ORACLE_BASE_URL) return;
+  await request(ORACLE_BASE_URL).post('/api/__test/lobby-caps').send({ total, perIp }).expect(204);
+}
+
 let clockAt: Date | null = null;
 
 export const oracleClock = {

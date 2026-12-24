@@ -94,6 +94,7 @@ async fn setup(now_iso: &str) -> Result<Fixtures, Box<dyn Error>> {
         health_pool: health,
         clock: clock.clone(),
         auth,
+        lobby: Default::default(),
     };
     let app = build_router(state.clone());
 

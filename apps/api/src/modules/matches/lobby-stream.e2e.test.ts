@@ -9,29 +9,30 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { ORACLE_STREAM_BASE_URL, oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 // Brief F-012 (AC-9, UC-8): two separate API instances A and B running against the same database.
 // An opens, Chi joins, and An cancels on instance A. A guest SSE client connected to instance B receives
 // 3 match events with {"id":"<matchId>"} within 2 seconds of each response from A.
 const vn = (hhmm: string) => `2026-11-20T${hhmm}:00+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 
 let appA: INestApplication;
 let appB: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 const ids: Record<string, string> = {};
 
 beforeAll(async () => {
-  const modA = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  const modA = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   appA = setupApp(modA.createNestApplication());
   await appA.init();
 
-  const modB = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  const modB = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   appB = setupApp(modB.createNestApplication());
   await appB.listen(0);
 
-  db = appA.get(PrismaService);
+  db = oracleDb();
+  await oracleClock.set(new Date(vn('10:00')));
   await db.$executeRawUnsafe('TRUNCATE "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   const passwordHash = await hash('test-password');
   const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
@@ -48,8 +49,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await appA?.close();
   await appB?.close();
+  await db?.$disconnect();
 });
 
 describe('lobby SSE stream across instances (F-012, AC-9)', () => {
@@ -57,8 +60,10 @@ describe('lobby SSE stream across instances (F-012, AC-9)', () => {
     const address = appB.getHttpServer().address();
     const port = typeof address === 'object' && address ? address.port : 0;
     expect(port).toBeGreaterThan(0);
+    const streamBase = ORACLE_STREAM_BASE_URL ?? `http://127.0.0.1:${port}`;
+    const api = oracleHttp(appA);
 
-    const asA = (who: string) => (r: request.Test) => r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`);
+    const asA = (who: string) => (r: request.Test) => r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`);
 
     // Create booking for An on instance A.
     const startAt = new Date(vn('20:00'));
@@ -80,7 +85,7 @@ describe('lobby SSE stream across instances (F-012, AC-9)', () => {
     let sseRes: http.IncomingMessage | null = null;
 
     const streamConnected = new Promise<void>((resolve, reject) => {
-      sseReq = http.get(`http://127.0.0.1:${port}/api/matches/stream`, (res) => {
+      sseReq = http.get(`${streamBase}/api/matches/stream`, (res) => {
         sseRes = res;
         expect(res.headers['content-type']).toMatch(/text\/event-stream/);
         let buffer = '';
@@ -110,18 +115,18 @@ describe('lobby SSE stream across instances (F-012, AC-9)', () => {
 
     // Action 1: An opens match on instance A.
     const t0 = Date.now();
-    const openRes = await asA('An')(request(appA.getHttpServer()).post('/api/matches'))
+    const openRes = await asA('An')(api().post('/api/matches'))
       .send({ bookingId: booking.id, capacity: 4, pricePerSlot: 50_000 })
       .expect(201);
     const matchId = openRes.body.id as string;
 
     // Action 2: Chi joins match on instance A.
     const t1 = Date.now();
-    await asA('Chi')(request(appA.getHttpServer()).post(`/api/matches/${matchId}/join`)).expect(200);
+    await asA('Chi')(api().post(`/api/matches/${matchId}/join`)).expect(200);
 
     // Action 3: An cancels match on instance A.
     const t2 = Date.now();
-    await asA('An')(request(appA.getHttpServer()).post(`/api/matches/${matchId}/cancel`)).expect(200);
+    await asA('An')(api().post(`/api/matches/${matchId}/cancel`)).expect(200);
 
     // Wait up to 2 seconds after t2 for all 3 events to arrive at instance B.
     const deadline = t2 + 2000;

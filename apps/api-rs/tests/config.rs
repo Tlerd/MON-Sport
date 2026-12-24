@@ -36,3 +36,23 @@ fn ac_5a_config_rejects_missing_url_bad_port_and_oversized_pool() {
         ConfigError::BadPool("7".into())
     );
 }
+
+#[test]
+fn ac_19_rust_listens_only_when_it_serves_the_lobby_stream() {
+    use monsport_api::config::serves_lobby_stream;
+    for routes in [
+        None,
+        Some(""),
+        Some("/api/matches"),
+        Some("/api/venues, /api/matches"),
+    ] {
+        assert!(serves_lobby_stream(routes), "{routes:?}");
+    }
+    for routes in [
+        Some("/api/venues"),
+        Some("/api/match"),
+        Some("/api/matches/joined"),
+    ] {
+        assert!(!serves_lobby_stream(routes), "{routes:?}");
+    }
+}

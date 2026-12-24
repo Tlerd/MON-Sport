@@ -10,6 +10,7 @@ use time::serde::rfc3339;
 use time::{OffsetDateTime, UtcOffset};
 
 use super::database::Clock;
+use super::matches::lobby::{Lobby, LobbyCaps};
 use crate::app::AppState;
 
 #[derive(Default)]
@@ -48,6 +49,30 @@ pub async fn set_clock(
     StatusCode::NO_CONTENT
 }
 
-pub fn router(clock: Arc<TestClock>) -> Router<AppState> {
-    Router::new().route("/api/__test/clock", post(set_clock).with_state(clock))
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LobbyCapsBody {
+    pub total: Option<usize>,
+    pub per_ip: Option<usize>,
+}
+
+pub async fn set_lobby_caps(
+    State(lobby): State<Lobby>,
+    Json(body): Json<LobbyCapsBody>,
+) -> StatusCode {
+    let caps = LobbyCaps::default();
+    lobby.set_caps(LobbyCaps {
+        total: body.total.unwrap_or(caps.total),
+        per_ip: body.per_ip.unwrap_or(caps.per_ip),
+    });
+    StatusCode::NO_CONTENT
+}
+
+pub fn router(clock: Arc<TestClock>, lobby: Lobby) -> Router<AppState> {
+    Router::new()
+        .route("/api/__test/clock", post(set_clock).with_state(clock))
+        .route(
+            "/api/__test/lobby-caps",
+            post(set_lobby_caps).with_state(lobby),
+        )
 }

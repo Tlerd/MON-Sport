@@ -92,7 +92,7 @@ jobs:
           flags: --concurrency=60
           env_vars: |-
             PUBLIC_ORIGIN=https://monsport-774323404592.asia-southeast1.run.app
-            RUST_ROUTES=/api/health\,/api/venues\,/api/courts\,/api/auth/register\,/api/auth/login\,/api/auth/logout\,/api/auth/me\,/api/auth/consent\,/api/admin\,/api/owner/courts\,/api/owner/staff\,/api/owner/venues\,/api/me/access-tokens\,/api/notifications\,/api/bookings\,/api/owner/bookings
+            RUST_ROUTES=/api/health\,/api/venues\,/api/courts\,/api/auth/register\,/api/auth/login\,/api/auth/logout\,/api/auth/me\,/api/auth/consent\,/api/admin\,/api/owner/courts\,/api/owner/staff\,/api/owner/venues\,/api/me/access-tokens\,/api/notifications\,/api/bookings\,/api/owner/bookings\,/api/matches
           env_vars_update_strategy: merge
       # A past rollback pins the traffic to one revision. Send it to the new revision before the check.
       - name: The new revision takes the traffic

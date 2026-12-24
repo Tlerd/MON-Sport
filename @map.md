@@ -72,13 +72,15 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/api-rs/src/modules/matches/
 - handlers.rs: router
 - lifecycle.rs: create, cancel
-- mod.rs: handlers, lifecycle, moves, players, ratings, requests, …
+- lobby.rs: LobbyCaps, Lobby, Seat
+- mod.rs: handlers, lifecycle, lobby, moves, players, ratings, …
 - moves.rs: join, leave
 - players.rs: Target, Locked, find_target, lock_match_for_player, notify_lobby, set_joined_count
 - ratings.rs: list, rate
 - requests.rs: list, Decision, decide
 - rows.rs: MatchRow, Detail, match_sql, fetch_match, load_detail, booking_of_match, …
 - service.rs: list, joined, detail
+- stream.rs: stream
 
 ## apps/api-rs/src/modules/notifications/
 - handlers.rs: list, read_all, read_one, router
@@ -91,7 +93,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - service.rs: create_staff, list_staff, lock_staff
 
 ## apps/api-rs/src/modules/test_hooks/
-- mod.rs: TestClock, ClockBody, set_clock, router
+- mod.rs: TestClock, ClockBody, set_clock, LobbyCapsBody, set_lobby_caps, router
 
 ## apps/api-rs/src/modules/venues/
 - availability_service.rs: AVAILABILITY_SQL, get_availability
@@ -253,7 +255,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/api/test/
 - database-url.ts: TEST_DATABASE_URL
 - migrate.ts: setup
-- oracle-target.ts: ORACLE_BASE_URL, oracleClock, oracleHttp, oracleDb
+- oracle-target.ts: ORACLE_BASE_URL, ORACLE_STREAM_BASE_URL, oracleLobbyCaps, oracleClock, oracleHttp, oracleDb
 
 ## apps/mobile/src/app/
 - App.tsx: ShellContextType, App

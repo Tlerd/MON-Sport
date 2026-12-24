@@ -770,6 +770,7 @@ dependencies = [
  "argon2",
  "axum",
  "base64",
+ "futures-util",
  "hex",
  "hmac",
  "http-body-util",
