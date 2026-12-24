@@ -5,9 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use monsport_api::app::{AppState, AuthState, api_router};
-use monsport_api::config::Config;
+use monsport_api::config::{Config, ConfigError};
 use monsport_api::modules::auth::google::GoogleState;
-use monsport_api::modules::database::{Clock, health_pool, main_pool};
+use monsport_api::modules::database::{Clock, health_pool, main_pool, migrate_database};
 use monsport_api::modules::express_parity::express_parity_with_static;
 use monsport_api::modules::matches::lobby::{Lobby, LobbyCaps};
 use monsport_api::modules::oauth::OAuthState;
@@ -21,8 +21,41 @@ use tokio::task::JoinHandle;
 
 const PUSH_DRAIN: Duration = Duration::from_secs(7);
 
+enum Command {
+    Serve,
+    Migrate,
+}
+
+fn parse_command() -> Result<Command, Box<dyn std::error::Error>> {
+    let mut args = std::env::args();
+    let _bin = args.next();
+    let cmd = match args.next().as_deref() {
+        None | Some("serve") => Command::Serve,
+        Some("migrate") => Command::Migrate,
+        Some(other) => return Err(format!("Unknown command: {other}").into()),
+    };
+    if let Some(extra) = args.next() {
+        return Err(format!("Unexpected argument: {extra}").into());
+    }
+    Ok(cmd)
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    match parse_command()? {
+        Command::Migrate => {
+            let url = std::env::var("DATABASE_URL")
+                .ok()
+                .filter(|v| !v.is_empty())
+                .ok_or(ConfigError::MissingDatabaseUrl)?;
+            migrate_database(&url).await?;
+            Ok(())
+        }
+        Command::Serve => serve().await,
+    }
+}
+
+async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
     let auth = AuthState::from_config(&config);
     auth.passwords.warm()?;

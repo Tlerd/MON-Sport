@@ -94,6 +94,14 @@ test('every migration from FIRST_CHECKED on passes', () => {
   expect(failures.map((f) => f.message)).toEqual([]);
 });
 
+test('every SQLx migration in apps/api-rs/migrations from FIRST_CHECKED on passes', () => {
+  const dir = 'apps/api-rs/migrations';
+  const checked = readdirSync(dir).filter((m) => m.endsWith('.sql') && m >= FIRST_CHECKED);
+  expect(checked.length).toBeGreaterThan(0);
+  const failures = checked.flatMap((m) => migrationFailures(m, readFileSync(join(dir, m), 'utf8')));
+  expect(failures.map((f) => f.message)).toEqual([]);
+});
+
 test('DROP TABLE needs expand-contract, and DROP TRIGGER on an existing table needs lock_timeout', () => {
   expect(rules(`${LOCK}DROP TABLE "User";`)).toEqual(['expand-contract']);
   expect(rules('DROP TRIGGER "t" ON "Match";')).toEqual(['lock-timeout']);

@@ -1,0 +1,126 @@
+use crate::shared::match_views::JoinMode;
+
+pub struct MatchSpec {
+    pub court: usize,
+    pub day: i64,
+    pub hour: i64,
+    pub hours: i64,
+    pub host: &'static str,
+    pub others: &'static [&'static str],
+    pub pending: &'static [&'static str],
+    pub capacity: i32,
+    pub mode: JoinMode,
+}
+
+const fn spec(
+    slot: (usize, i64, i64, i64),
+    host: &'static str,
+    others: &'static [&'static str],
+    pending: &'static [&'static str],
+    capacity: i32,
+    mode: JoinMode,
+) -> MatchSpec {
+    MatchSpec {
+        court: slot.0,
+        day: slot.1,
+        hour: slot.2,
+        hours: slot.3,
+        host,
+        others,
+        pending,
+        capacity,
+        mode,
+    }
+}
+
+pub const MATCHES: &[MatchSpec] = &[
+    spec(
+        (0, 1, 18, 2),
+        "Minh Quân",
+        &["Lan Anh"],
+        &[],
+        4,
+        JoinMode::Instant,
+    ),
+    spec(
+        (1, 1, 19, 1),
+        "An",
+        &["Chi", "Tuấn Kiệt"],
+        &["Thu Hương"],
+        6,
+        JoinMode::Approval,
+    ),
+    spec(
+        (2, 2, 8, 2),
+        "Lan Anh",
+        &["Đăng Khoa", "Ngọc Mai"],
+        &[],
+        6,
+        JoinMode::Instant,
+    ),
+    spec((3, 2, 20, 1), "Thu Hương", &[], &[], 4, JoinMode::Instant),
+    spec(
+        (4, 1, 19, 2),
+        "Tuấn Kiệt",
+        &["An", "Chi", "Hoàng Phúc", "Bảo Trân", "Ngọc Mai"],
+        &[],
+        10,
+        JoinMode::Instant,
+    ),
+    spec(
+        (5, 2, 18, 2),
+        "Đăng Khoa",
+        &["An", "Minh Quân", "Ngọc Mai"],
+        &["Chi"],
+        10,
+        JoinMode::Approval,
+    ),
+    spec(
+        (4, 3, 17, 2),
+        "Minh Quân",
+        &[
+            "An",
+            "Lan Anh",
+            "Tuấn Kiệt",
+            "Thu Hương",
+            "Đăng Khoa",
+            "Hoàng Phúc",
+        ],
+        &[],
+        14,
+        JoinMode::Instant,
+    ),
+    spec(
+        (0, 3, 7, 1),
+        "Ngọc Mai",
+        &["Hoàng Phúc"],
+        &[],
+        4,
+        JoinMode::Instant,
+    ),
+    spec(
+        (2, 4, 19, 2),
+        "Hoàng Phúc",
+        &["Chi", "Lan Anh"],
+        &[],
+        4,
+        JoinMode::Instant,
+    ),
+    spec(
+        (5, 4, 20, 2),
+        "An",
+        &["Đăng Khoa"],
+        &[],
+        12,
+        JoinMode::Instant,
+    ),
+    spec((1, 5, 9, 1), "Chi", &[], &[], 4, JoinMode::Instant),
+    spec(
+        (4, 6, 18, 2),
+        "Lan Anh",
+        &["Tuấn Kiệt", "Ngọc Mai"],
+        &[],
+        10,
+        JoinMode::Instant,
+    ),
+];

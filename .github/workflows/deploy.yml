@@ -78,7 +78,6 @@ jobs:
           else
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           fi
-      # RUST_ROUTES lists the path prefixes that Rust serves. Every NestJS route under a prefix must exist in apps/api-rs.
       # The service keeps its Cloud SQL link, secrets, and memory from the first deploy.
       # Concurrency is set here, so a deploy never goes back to the default of 80 (docs/en/van-hanh/2026/10/2026-10-17-deploy-gcp.md).
       - id: deploy
@@ -92,7 +91,6 @@ jobs:
           flags: --concurrency=60
           env_vars: |-
             PUBLIC_ORIGIN=https://monsport-774323404592.asia-southeast1.run.app
-            RUST_ROUTES=/api/health\,/api/venues\,/api/courts\,/api/auth\,/api/admin\,/api/owner/courts\,/api/owner/staff\,/api/owner/venues\,/api/me/access-tokens\,/api/notifications\,/api/bookings\,/api/owner/bookings\,/api/matches\,/api/push\,/api/oauth\,/api/me/oauth-connections\,/.well-known/oauth-protected-resource\,/.well-known/oauth-authorization-server\,/api/mcp
           env_vars_update_strategy: merge
       # A past rollback pins the traffic to one revision. Send it to the new revision before the check.
       - name: The new revision takes the traffic

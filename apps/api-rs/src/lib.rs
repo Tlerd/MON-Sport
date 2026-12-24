@@ -5,6 +5,7 @@ pub mod config;
 pub mod error;
 pub mod modules;
 pub mod security_headers;
+pub mod seed;
 pub mod serve_web;
 pub mod shared;
 pub mod static_files;

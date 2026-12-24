@@ -7,11 +7,14 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - app.rs: AuthState, AppState, api_router, build_router_with_static, build_router
 - config.rs: DEFAULT_PORT, DEFAULT_POOL_MAX, DEFAULT_HEALTH_POOL_MAX, DEV_SESSION_SECRET, Config, ConfigError, …
 - error.rs: AppError
-- lib.rs: app, config, error, modules, security_headers, serve_web, …
+- lib.rs: app, config, error, modules, security_headers, seed, …
 - main.rs
 - security_headers.rs: security_headers, deny_framing
 - serve_web.rs: StaticDirs, accepts_html, serve_static_or_spa
 - static_files.rs: read_under, build_file_response
+
+## apps/api-rs/src/bin/
+- seed.rs
 
 ## apps/api-rs/src/modules/access_tokens/
 - handlers.rs: list, create, revoke, router
@@ -67,6 +70,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/api-rs/src/modules/database/
 - clock.rs: Clock, SystemClock
 - deadlock.rs: is_deadlock, is_exclusion_violation, is_unique_violation, is_app_unique_violation, retry_on_deadlock, conflict_on_deadlock
+- migrate.rs: MIGRATOR, MIGRATE_LOCK_ID, migrate_database, migrate_connection
 - mod.rs
 - pool.rs: HEALTH_TIMEOUT, IDLE_PING_THRESHOLD, should_ping_idle, main_pool, health_pool
 
@@ -153,6 +157,12 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - owner_service.rs: VenueScope, scope_of, list_mine, update_venue, update_court
 - venue_store.rs: VENUE_COLUMNS, COURT_COLUMNS, VenueRecord, CourtRecord, court_views, venue_views, …
 - venues_service.rs: list_venues, search_venues
+
+## apps/api-rs/src/seed/
+- data.rs: build_demo_data
+- match_specs.rs: MatchSpec, MATCHES
+- mod.rs: SeedError, SeedUser, SeedCourt, SeedVenue, SeedBooking, SeedMatch, …
+- specs.rs: UserSpec, VenueSpec, PlainBookingSpec, BASE_USERS, DEMO_USERS, BASE_VENUES, …
 
 ## apps/api-rs/src/shared/
 - access_token.rs: ACCESS_TOKEN_PREFIX, MAX_ACTIVE_ACCESS_TOKENS, AccessTokenScope, CreateAccessTokenInput, AccessTokenView, CreateAccessTokenResponse, …
