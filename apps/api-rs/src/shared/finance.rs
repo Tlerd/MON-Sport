@@ -78,7 +78,8 @@ pub fn parse_financial_query(pairs: &[(String, String)]) -> Option<FinancialQuer
                 _ => return None,
             });
         } else if key == "date" {
-            if date.is_some() || !is_real_date(value) {
+            let in_range = ("2000-01-01"..="2999-12-31").contains(&value.as_str());
+            if date.is_some() || !in_range || !is_real_date(value) {
                 return None;
             }
             date = Some(value.clone());

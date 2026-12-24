@@ -112,7 +112,9 @@ async fn sync_mine(state: &AppState, user_id: &str) -> Result<(), AppError> {
 async fn rows_of(pool: &PgPool, user_id: &str) -> Result<Vec<DetailRow>, AppError> {
     let sql = format!(
         r#"{} ORDER BY b."createdAt" DESC, b.id DESC"#,
-        detail_sql(r#"b."createdById" = $1::text::uuid"#)
+        detail_sql(
+            r#"b."createdById" = $1::text::uuid AND b."endAt" <= '9999-12-31 23:59:59.999+00'"#
+        )
     );
     Ok(sqlx::query_as(&sql).bind(user_id).fetch_all(pool).await?)
 }

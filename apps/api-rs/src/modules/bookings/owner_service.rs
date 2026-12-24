@@ -138,6 +138,7 @@ pub async fn for_owner(
            JOIN "Venue" v ON v.id = c."venueId"
            JOIN "User" u ON u.id = b."createdById"
            WHERE b.status = $1::text::"BookingStatus" AND {filter} = $2::text::uuid
+             AND b."endAt" <= '9999-12-31 23:59:59.999+00'
            ORDER BY b."startAt" ASC"#
     );
     let rows: Vec<ListRow> = sqlx::query_as(&sql)

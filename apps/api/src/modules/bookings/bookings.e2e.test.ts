@@ -203,6 +203,13 @@ describe('booking time bounds', () => {
     expect(await db.booking.count()).toBe(0);
   });
 
+  it('AC-1: a recurring series whose last week ends after the year 2999 answers 400 and stores nothing', async () => {
+    const late = { courtId: ids.san1, startAt: '2999-12-31T19:00:00+07:00', endAt: '2999-12-31T20:00:00+07:00', weeks: 2 };
+    const res = await http().post('/api/owner/bookings/recurring').set('Cookie', cookie('binh')).send(late).expect(400);
+    expect(res.body.message).toBe('Dữ liệu đặt sân không hợp lệ');
+    expect(await db.booking.count()).toBe(0);
+  });
+
   it('AC-3: a stored booking past year 9999 leaves every list working', async () => {
     const good = (await ask('an', '20:00', '21:00').expect(201)).body.id as string;
     const bad = (await ask('an', '19:00', '20:00').expect(201)).body.id as string;

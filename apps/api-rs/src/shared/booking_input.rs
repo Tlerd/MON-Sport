@@ -11,6 +11,9 @@ use super::messages::{MSG_BOOKING_INVALID, MSG_PAID_INVALID, MSG_PHONE};
 const NAME_MAX: usize = 100;
 const WEEKS_MIN: f64 = 2.0;
 const WEEKS_MAX: f64 = 12.0;
+const FIRST_INSTANT_MS: i128 = 946_684_800_000;
+const LAST_INSTANT_MS: i128 = 32_503_679_999_999;
+const WEEK_MS: i128 = 604_800_000;
 
 type Fail = &'static str;
 
@@ -82,7 +85,10 @@ pub fn parse_instant(text: &str) -> Option<OffsetDateTime> {
 }
 
 fn instant_field(obj: &Map<String, Value>, key: &str) -> Option<OffsetDateTime> {
-    obj.get(key).and_then(Value::as_str).and_then(parse_instant)
+    obj.get(key)
+        .and_then(Value::as_str)
+        .and_then(parse_instant)
+        .filter(|at| (FIRST_INSTANT_MS..=LAST_INSTANT_MS).contains(&to_unix_ms(*at)))
 }
 
 fn slot(obj: &Map<String, Value>) -> Option<SlotRequest> {
@@ -155,6 +161,10 @@ pub fn validate_recurring_booking(value: &Value) -> Result<RecurringRequest, Fai
         .and_then(Value::as_f64)
         .filter(|w| w.fract() == 0.0 && (WEEKS_MIN..=WEEKS_MAX).contains(w))
         .ok_or(MSG_BOOKING_INVALID)?;
+    let last_end = to_unix_ms(booking.slot.end_at) + (weeks as i128 - 1) * WEEK_MS;
+    if last_end > LAST_INSTANT_MS {
+        return Err(MSG_BOOKING_INVALID);
+    }
     Ok(RecurringRequest {
         booking,
         weeks: weeks as u32,

@@ -87,7 +87,7 @@ pub async fn list_for_user(
            JOIN "Booking" b ON b.id = n."bookingId"
            JOIN "Court" c ON c.id = b."courtId"
            JOIN "Venue" v ON v.id = c."venueId"
-           WHERE n."userId" = $1::text::uuid
+           WHERE n."userId" = $1::text::uuid AND b."endAt" <= '9999-12-31 23:59:59.999+00'
            ORDER BY n."createdAt" DESC, n.id DESC
            LIMIT $2"#,
     )
@@ -97,7 +97,9 @@ pub async fn list_for_user(
     .await?;
 
     let unread_count: i64 = sqlx::query_scalar(
-        r#"SELECT COUNT(*)::bigint FROM "Notification" WHERE "userId" = $1::text::uuid AND "readAt" IS NULL"#,
+        r#"SELECT COUNT(*)::bigint FROM "Notification" n JOIN "Booking" b ON b.id = n."bookingId"
+           WHERE n."userId" = $1::text::uuid AND n."readAt" IS NULL
+             AND b."endAt" <= '9999-12-31 23:59:59.999+00'"#,
     )
     .bind(&user_str)
     .fetch_one(pool)

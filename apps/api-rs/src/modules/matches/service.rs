@@ -54,6 +54,7 @@ pub async fn list(state: &AppState, query: &LobbyQuery) -> Result<Vec<MatchView>
              AND b."startAt" > to_timestamp($3::bigint::double precision / 1000)::timestamptz(3)
              AND ($4::bigint IS NULL OR b."startAt" >= to_timestamp($4::bigint::double precision / 1000)::timestamptz(3))
              AND ($5::bigint IS NULL OR b."startAt" < to_timestamp($5::bigint::double precision / 1000)::timestamptz(3))
+             AND b."endAt" <= '9999-12-31 23:59:59.999+00'
            ORDER BY b."startAt" ASC, m.id ASC"#,
     );
     let rows: Vec<MatchRow> = sqlx::query_as(&sql)
@@ -78,6 +79,7 @@ pub async fn joined(state: &AppState, user_id: Uuid) -> Result<Vec<MatchView>, A
     let sql = match_sql(
         r#"WHERE EXISTS (SELECT 1 FROM "MatchPlayer" mp WHERE mp."matchId" = m.id
                AND mp."userId" = $1::text::uuid AND mp.status = 'ACTIVE')
+             AND b."endAt" <= '9999-12-31 23:59:59.999+00'
            ORDER BY b."startAt" DESC, m.id DESC"#,
     );
     let rows: Vec<MatchRow> = sqlx::query_as(&sql)
