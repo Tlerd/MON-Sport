@@ -8,32 +8,34 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 const vn = (hhmm: string, day = '2026-11-20') => `${day}T${hhmm}:00+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 const PASSWORD = 'test-password-123';
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const cookie = (who: string) => `session=${issueSession(ids[who], clock.now())}`;
+const http = () => oracleHttp(app)();
+const cookie = (who: string) => `session=${issueSession(ids[who], oracleClock.now())}`;
 const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', cookie(who)) : r);
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
+  db = oracleDb();
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 beforeEach(async () => {
-  clock.at = new Date(vn('10:00'));
+  await oracleClock.set(new Date(vn('10:00')));
   await db.$executeRawUnsafe('TRUNCATE "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   const passwordHash = await hash(PASSWORD);
   const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER' | 'STAFF', staffVenueId?: string) =>

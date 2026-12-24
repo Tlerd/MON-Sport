@@ -1,5 +1,6 @@
 import type { MessageEvent } from '@nestjs/common';
-import { afterEach, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LobbyEvents } from './lobby-events.service.js';
 
 // Each SSE client holds one Cloud Run request slot while it listens, so a cap per instance keeps slots free for the API.
@@ -111,5 +112,43 @@ describe('lobby SSE cap', () => {
       expect(refused(listen(lobby, '203.0.113.50'))).toBe(true);
       for (const client of open) client.subscription.unsubscribe();
     }
+  });
+});
+
+describe('lobby listener with the Rust proxy (step 10)', () => {
+  afterEach(() => {
+    delete process.env.RUST_ROUTES;
+    vi.restoreAllMocks();
+  });
+
+  const listenersFor = async (routes: string | undefined) => {
+    const connect = vi.spyOn(pg.Client.prototype, 'connect').mockImplementation(async () => undefined);
+    vi.spyOn(pg.Client.prototype, 'query').mockImplementation(async () => undefined);
+    vi.spyOn(pg.Client.prototype, 'end').mockImplementation(async () => undefined);
+    if (routes === undefined) delete process.env.RUST_ROUTES;
+    else process.env.RUST_ROUTES = routes;
+    const lobby = new LobbyEvents();
+    await lobby.onModuleInit();
+    await lobby.onModuleDestroy();
+    const calls = connect.mock.calls.length;
+    vi.restoreAllMocks();
+    return calls;
+  };
+
+  it('AC-17: opens no LISTEN connection when Rust serves /api/matches', async () => {
+    expect(await listenersFor('/api/venues,/api/matches')).toBe(0);
+  });
+
+  it('AC-17: admits no stream on NestJS, so the cap is not doubled by a path that the proxy misses', async () => {
+    process.env.RUST_ROUTES = '/api/matches';
+    const lobby = new LobbyEvents();
+    await lobby.onModuleInit();
+    expect(refused(listen(lobby))).toBe(true);
+    await lobby.onModuleDestroy();
+  });
+
+  it('AC-18: keeps the LISTEN connection when NestJS serves the stream', async () => {
+    expect(await listenersFor(undefined)).toBe(1);
+    expect(await listenersFor('/api/venues')).toBe(1);
   });
 });

@@ -9,18 +9,19 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 const vn = (hhmm: string, day = '2026-11-20') => `${day}T${hhmm.length === 5 ? `${hhmm}:00` : hhmm}+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 const MISSING = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 let passwordHash: string;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
+const http = () => oracleHttp(app)();
+const nest = () => request(app.getHttpServer());
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
 
 const getFinancials = (who: string | null, venueId: string, query?: Record<string, string>) => {
   const r = as(who)(http().get(`/api/owner/venues/${venueId}/financials`));
@@ -28,7 +29,7 @@ const getFinancials = (who: string | null, venueId: string, query?: Record<strin
 };
 
 const markPaid = (who: string | null, bookingId: string, paidAtVenue: boolean) =>
-  as(who)(http().patch(`/api/owner/bookings/${bookingId}/paid`)).send({ paidAtVenue });
+  as(who)(nest().patch(`/api/owner/bookings/${bookingId}/paid`)).send({ paidAtVenue });
 
 async function createBooking(data: {
   courtId: string;
@@ -67,21 +68,23 @@ async function createBooking(data: {
 
 beforeAll(async () => {
   passwordHash = await hash('test-password');
+  db = oracleDb();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(Clock)
-    .useValue(clock)
+    .useValue(oracleClock)
     .compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 beforeEach(async () => {
-  clock.at = new Date(vn('10:00'));
+  await oracleClock.set(new Date(vn('10:00')));
   await db.$executeRawUnsafe('TRUNCATE "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
 
   const user = (name: string, phone: string, role: 'OWNER' | 'USER') =>

@@ -2,9 +2,20 @@
 style: ste80
 lang: en
 ---
-<!-- vi: translated from docs/en/design/2026/12/2026-12-07-rust-migration-plan.md sha256:7a6dc789ff97. Edit the English file, then run pnpm docs:vi. -->
+<!-- vi: translated from docs/en/design/2026/12/2026-12-07-rust-migration-plan.md sha256:986482279077. Edit the English file, then run pnpm docs:vi. -->
 
 # Kế hoạch chuyển đổi: Chuyển backend MONSPORT từ NestJS sang Rust
+
+## Tiếp tục (2026-12-24)
+
+Chủ dự án đã tiếp tục việc chuyển đổi toàn bộ (`HUMAN_DECISIONS.md`, dòng 104). Phần này thay thế "Thay đổi phạm vi (2026-12-22)". Các phần từ 1 đến 10 lại là kế hoạch hiện hành.
+
+- Các bước 1 đến 9 nằm trên nhánh `feat/rust-full-migration`. Bước 10 (`matches`) là bước tiếp theo.
+- Bản deploy liệt kê các route đã chuyển trong `RUST_ROUTES`.
+- Chỉ dùng mô hình Claude. Điều này thay thế các vai trò `agy` trong các phần bên dưới. Đẩy lên một lần, khi công việc hoàn tất.
+- Bản build di động tắt. Image không có tệp di động, và CI không chạy luồng di động nào.
+- Cách chia kết nối khác với bảng ở mục 4. Khi route chạy trong Rust, NestJS dùng 3 kết nối chính, 2 health và 2 listener. Rust dùng 2 kết nối chính và 1 health (ADR 0011).
+- Trước bước 16, giữ NestJS trên nhánh sao lưu hoặc tag.
 
 ## Thay đổi phạm vi (2026-12-22)
 

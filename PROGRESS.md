@@ -1,6 +1,6 @@
 # Progress
 
-This file holds what git and the tests cannot show. Rewrite it in place when the next step changes. Done features are in `COMPLETED.md`. Decisions that need the user are in `HUMAN_DECISIONS.md`. History is in git. Updated: 2026-12-22. The agent workflow and the models are in `AGENTS.md`, `.agents/skills/agent-workflow/SKILL.md`, and `HUMAN_DECISIONS.md` row 81.
+This file holds what git and the tests cannot show. Rewrite it in place when the next step changes. Done features are in `COMPLETED.md`. Decisions that need the user are in `HUMAN_DECISIONS.md`. History is in git. Updated: 2026-12-25. The agent workflow and the models are in `AGENTS.md`, `.agents/skills/agent-workflow/SKILL.md`, and `HUMAN_DECISIONS.md` row 81.
 
 ## Current state
 
@@ -14,20 +14,20 @@ This file holds what git and the tests cannot show. Rewrite it in place when the
 
 - `docs/en/requirements/2026/10/2026-10-16-intake-monsport-v1.md` is the source of truth (ADR 0002).
 - The stack: NestJS 12, React 19 + Vite 8, PostgreSQL (18 locally and in CI), Prisma 7 from pull request 1, Zod 4, SSE for real-time updates.
-- The backend stays NestJS; Rust only for measured slow endpoints (ADR 0011). Documents live at `docs/en/<type>/<YYYY>/<MM>/<YYYY-MM-DD>-<slug>.md` (row 99).
+- The backend moves to Rust in full (ADR 0011, amendment of 2026-12-24; row 104). Documents live at `docs/en/<type>/<YYYY>/<MM>/<YYYY-MM-DD>-<slug>.md` (row 99).
 - The API is ESM and builds with SWC, because Nest needs decorator metadata. `packages/shared` ships TypeScript source.
 
 ## Waiting for the owner
 
-- F-004 step 4 (live): the Google sign-in code and the eSMS adapter (`apps/api/src/modules/otp/otp-sender.ts`) are built. Choose the SMS provider, register a brandname, do the Google console steps of the brief, then send the client ID. Then brief F-018 (Zalo, OTP over ZNS). Web Push (F-014) is not done until an Android phone passes.
+- F-004 step 4 (live): the Google sign-in code and the eSMS adapter (`apps/api/src/modules/otp/otp-sender.ts`, Rust: `apps/api-rs/src/modules/otp/sender.rs`) are built. Choose the SMS provider, register a brandname, do the Google console steps of the brief, then send the client ID. Then brief F-018 (Zalo, OTP over ZNS). Web Push (F-014) is not done until an Android phone passes.
 - V2: the intake `docs/en/requirements/2026/11/2026-11-10-intake-monsport-v2.md` stays `proposed` until the owner accepts it (`HUMAN_DECISIONS.md` row 54). W6 (payment) does not start before that. Defaults that wait for the owner: rows 54 to 61, and 69 to 72.
-- Legal launch audit (`docs/en/phap-ly/2026/12/2026-12-03-kiem-tra-ra-mat.md`, 2026-12-03): 5 of 26 applicable criteria met. The real trial waits for `HUMAN_DECISIONS.md` rows 82 to 88 (legal entity, Bộ Công Thương registration, data location, lawyer). Agents can write briefs F-043 to F-050 from that report, F-043 first.
+- Legal launch audit (`docs/en/phap-ly/2026/12/2026-12-03-kiem-tra-ra-mat.md`, 2026-12-03): 5 of 26 applicable criteria met. On `feat/rust-migration-full` (`docs/en/phap-ly/2026/12/2026-12-24-kiem-soat-phap-ly-rust.md`), `apps/api-rs` adds `AuthEvent` logging, 24h retention purge, and `export-user` + `DataRequest`; verification gating, F-045 deletion, data location, and filings remain open (`HUMAN_DECISIONS.md` rows 82 to 88).
 - `verify-flow` on live: the owner runs it with the accounts in `D:/runenv/verify.env`; an agent never signs in to the live service with a password. Last live runs: web V2 on 2026-11-14 (`952c5f7`, 24 PASS), F-033 on 2026-11-14 (`60100fa`; `/` at 390px fixed in PR #251), `web-responsive` on `58d05c2` (15 PASS). The admin routes need `VERIFY_ADMIN_PHONE` and `VERIFY_ADMIN_PASSWORD`.
 
 ## Next step for agents
 
 00b. Token savings (owner OK 2026-12-22, "phần 4"): `scripts/pr-open.mjs` opens the draft PR with the attribution lines and the Allowed paths built from the diff. `scripts/review-post.mjs` posts the Reviewer output in full with the marker. The Reader work (mass reading) goes to agy plan mode. The mobile build and the CI mobile flow are off (`apps/mobile` code stays; turn them on when the web version runs stable).
-00. Rust: removed from `main` (owner OK 2026-12-22, `HUMAN_DECISIONS.md` row 102). Code and proxy are on the branch `backup/rust-api-rs`. Port an endpoint only when a measurement shows that server CPU or memory makes it slow and the owner approves (ADR 0011 amendment). The `oracle-target.ts` indirection of the API e2e tests (`ORACLE_BASE_URL`) is now unused: a later chore can fold it back.
+00. Rust (row 104): `apps/api-rs` is the whole backend and the production image holds Rust only. NestJS stays in `apps/api` as the comparison suite and on branch `archive/nestjs-backend`. Comparison run: start a `--release --features test-hooks` server with `PUBLIC_ORIGIN=https://monsport.test`, `OAUTH_CIMD_HOSTS=claude.ai` and the `VAPID_*` test values, then run `ORACLE_BASE_URL=<server url> pnpm exec vitest run --no-file-parallelism` on the suites that import `test/oracle-target.ts`. After the deploy: check `/api/health`, and the owner makes one new claude.ai connection. Open items from the security pass of 2026-12-25: no SMS proof at phone sign-up, no cap on pending bookings, no "sign out everywhere", a locked owner's venues stay bookable, a replayed OAuth code does not revoke the connection (AC-9 keeps it). Owner asked next (2026-12-25): sign-in by Google first and SMS later; a second booking only after the first is paid in full. Each needs a brief.
 
 0. F-043 steps 1 to 3 merged (web pages live). Step 4 (app pages) waits until the web pages run stable live (`docs/en/design/2026/11/2026-11-10-ke-hoach-v2.md`, web first). F-044 steps 1 and 2 merged (web consent gate). Step 3 (app gate) waits until the web gate runs stable live. Next: brief F-045 (self-service account deletion and data download) per `docs/en/phap-ly/2026/12/2026-12-03-kiem-tra-ra-mat.md`. Follow-up: `CreateStaffRequest` still requires `consent: true`, but the API ignores it since F-044. Drop the field and the owner's checkbox in a later step.
 

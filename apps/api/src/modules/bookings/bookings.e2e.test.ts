@@ -8,36 +8,38 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 // Data of brief F-002: "Cầu lông A" opens 06:00-23:00, "Sân 1" costs 80.000đ and 120.000đ per hour.
 const vn = (hhmm: string) => `2026-11-20T${hhmm}:00+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 const PASSWORD = 'test-password';
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 const ids: Record<string, string> = {};
-const cookie = (who: string) => `session=${issueSession(ids[who], clock.now())}`;
-const http = () => request(app.getHttpServer());
+const cookie = (who: string) => `session=${issueSession(ids[who], oracleClock.now())}`;
+const http = () => oracleHttp(app)();
 const ask = (who: string, start: string, end: string, court = 'san1') =>
   http().post('/api/bookings').set('Cookie', cookie(who)).send({ courtId: ids[court], startAt: vn(start), endAt: vn(end) });
 const decide = (who: string, bookingId: string, action: 'confirm' | 'reject') =>
   http().post(`/api/owner/bookings/${bookingId}/${action}`).set('Cookie', cookie(who));
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
+  db = oracleDb();
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 beforeEach(async () => {
-  clock.at = new Date(vn('10:00'));
+  await oracleClock.set(new Date(vn('10:00')));
   await db.$executeRawUnsafe('TRUNCATE "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   const passwordHash = await hash(PASSWORD);
   const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
@@ -67,7 +69,7 @@ describe('POST /api/bookings', () => {
     );
     const responses = await Promise.all(
       players.map((p) =>
-        http().post('/api/bookings').set('Cookie', `session=${issueSession(p.id, clock.now())}`).send({ courtId: ids.san1, startAt: vn('20:00'), endAt: vn('21:00') }),
+        http().post('/api/bookings').set('Cookie', `session=${issueSession(p.id, oracleClock.now())}`).send({ courtId: ids.san1, startAt: vn('20:00'), endAt: vn('21:00') }),
       ),
     );
     const codes = responses.map((r) => r.status);
@@ -98,13 +100,13 @@ describe('POST /api/bookings', () => {
   });
 
   it('AC-10: a request after its deadline is refused', async () => {
-    clock.at = new Date(vn('19:10'));
+    await oracleClock.set(new Date(vn('19:10')));
     const res = await ask('an', '20:00', '21:00').expect(400);
     expect(res.body.message).toBe('Đã quá hạn đặt trong app. Hãy gọi chủ sân');
   });
 
   it('AC-10: a request whose deadline equals its send time is accepted', async () => {
-    clock.at = new Date(vn('19:00'));
+    await oracleClock.set(new Date(vn('19:00')));
     await ask('an', '20:00', '21:00').expect(201);
   });
 
@@ -115,7 +117,7 @@ describe('POST /api/bookings', () => {
 
   it('AC-14: an expired request frees its slot for the next user', async () => {
     const first = await ask('an', '20:00', '21:00').expect(201);
-    clock.at = new Date(vn('12:01'));
+    await oracleClock.set(new Date(vn('12:01')));
     await ask('chi', '20:00', '21:00').expect(201);
     expect((await db.booking.findUniqueOrThrow({ where: { id: first.body.id } })).status).toBe('EXPIRED');
   });
@@ -124,7 +126,7 @@ describe('POST /api/bookings', () => {
 describe('owner decisions', () => {
   it('AC-12: the owner confirms a pending request', async () => {
     const booking = await ask('an', '20:00', '21:00').expect(201);
-    clock.at = new Date(vn('11:00'));
+    await oracleClock.set(new Date(vn('11:00')));
     const res = await decide('binh', booking.body.id, 'confirm').expect(200);
     expect(res.body).toMatchObject({ status: 'CONFIRMED', confirmedAt: new Date(vn('11:00')).toISOString() });
   });
@@ -137,7 +139,7 @@ describe('owner decisions', () => {
 
   it('AC-15: a confirm after the deadline gives 409', async () => {
     const booking = await ask('an', '20:00', '21:00').expect(201);
-    clock.at = new Date(vn('12:01'));
+    await oracleClock.set(new Date(vn('12:01')));
     const res = await decide('binh', booking.body.id, 'confirm').expect(409);
     expect(res.body.message).toBe('Yêu cầu đã hết hạn');
     // The 409 comes after the commit, so the expire stays (review of PR #49, finding 3).
@@ -201,6 +203,13 @@ describe('booking time bounds', () => {
     expect(await db.booking.count()).toBe(0);
   });
 
+  it('AC-1: a recurring series whose last week ends after the year 2999 answers 400 and stores nothing', async () => {
+    const late = { courtId: ids.san1, startAt: '2999-12-31T19:00:00+07:00', endAt: '2999-12-31T20:00:00+07:00', weeks: 2 };
+    const res = await http().post('/api/owner/bookings/recurring').set('Cookie', cookie('binh')).send(late).expect(400);
+    expect(res.body.message).toBe('Dữ liệu đặt sân không hợp lệ');
+    expect(await db.booking.count()).toBe(0);
+  });
+
   it('AC-3: a stored booking past year 9999 leaves every list working', async () => {
     const good = (await ask('an', '20:00', '21:00').expect(201)).body.id as string;
     const bad = (await ask('an', '19:00', '20:00').expect(201)).body.id as string;
@@ -228,15 +237,15 @@ describe('POST /api/auth/login', () => {
   });
 
   it('refuses a locked account with 403 (BR-28)', async () => {
-    await db.user.update({ where: { id: ids.an }, data: { lockedAt: clock.now() } });
+    await db.user.update({ where: { id: ids.an }, data: { lockedAt: oracleClock.now() } });
     const res = await http().post('/api/auth/login').send({ phone: '0901234567', password: PASSWORD }).expect(403);
     expect(res.body.message).toBe('Tài khoản đã bị khóa. Liên hệ admin của MONSPORT');
   });
 
   it('answers 401 to a forged, expired, or malformed cookie', async () => {
-    const [id, expiry] = issueSession(ids.an, clock.now()).split('.');
+    const [id, expiry] = issueSession(ids.an, oracleClock.now()).split('.');
     await http().get('/api/auth/me').set('Cookie', `session=${id}.${expiry}.forged`).expect(401);
-    const old = issueSession(ids.an, new Date(clock.now().getTime() - 31 * 24 * 60 * 60 * 1000));
+    const old = issueSession(ids.an, new Date(oracleClock.now().getTime() - 31 * 24 * 60 * 60 * 1000));
     await http().get('/api/auth/me').set('Cookie', `session=${old}`).expect(401);
     await http().get('/api/auth/me').set('Cookie', 'session=%E0%A4%A').expect(401);
   });

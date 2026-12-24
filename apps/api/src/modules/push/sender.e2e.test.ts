@@ -503,3 +503,30 @@ describe('push sender with invalid VAPID keys (F-014 step 2)', () => {
     expect(await db.pushSubscription.count()).toBe(1);
   });
 });
+
+describe('push sender when Rust serves push', () => {
+  let restoreEnv: () => void;
+
+  beforeAll(async () => {
+    passwordHash = await hash('test-password');
+    restoreEnv = setEnv({ ...VAPID, RUST_ROUTES: '/api/push' });
+    app = await boot();
+    db = app.get(PrismaService);
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    restoreEnv?.();
+  });
+
+  beforeEach(seed);
+
+  it('AC-8: NestJS opens no push session and claims no notification', async () => {
+    await subscribeDevice('Bình', EP('e-binh'));
+    await waitFor(async () => (await sessions()) === 0, 'no push session');
+    await requestBooking('An', { courtId: ids.A1, startAt: vn('20:00'), endAt: vn('21:00') }).expect(201);
+    await app.get(PushService).idle();
+    expect((await db.notification.findFirstOrThrow()).pushedAt).toBeNull();
+    expect(fake.calls).toEqual([]);
+  });
+});

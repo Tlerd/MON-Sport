@@ -9,7 +9,8 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import { ORACLE_BASE_URL, oracleClock, oracleDb, oracleHttp, startCimdStub } from '../../../test/oracle-target.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
 
 const ORIGIN = 'https://monsport.test';
 const CLIENT = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
@@ -17,22 +18,21 @@ const CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
 const VERIFIER = 'v'.repeat(43);
 const CHALLENGE = createHash('sha256').update(VERIFIER).digest('base64url');
 const START = new Date('2026-12-01T03:00:00Z');
-const clock = { at: START, now() { return this.at; } };
 const FULL = 'Bạn đã có 10 kết nối AI. Thu hồi một kết nối trước';
 const DONE = 'Yêu cầu đã được xử lý';
 const CIMD = { client_id: CLIENT, client_name: 'Claude', redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' };
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
+let cimd: Awaited<ReturnType<typeof startCimdStub>>;
 let passwordHash: string;
 let fetchSpy: ReturnType<typeof vi.spyOn>;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
+const http = () => oracleHttp(app)();
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-const at = (iso: string) => {
-  clock.at = new Date(iso);
-};
+const at = (iso: string) => oracleClock.set(new Date(iso));
+const fetches = () => (cimd ? cimd.paths.length : fetchSpy.mock.calls.length);
 
 const query = (extra: Record<string, string | undefined> = {}): Record<string, string> => {
   const base: Record<string, string | undefined> = {
@@ -50,7 +50,8 @@ const query = (extra: Record<string, string | undefined> = {}): Record<string, s
 };
 const authorize = (extra: Record<string, string | undefined> = {}) => http().get('/api/oauth/authorize').query(query(extra));
 const setCimd = (doc: object) => {
-  fetchSpy.mockImplementation(async () => new Response(JSON.stringify(doc)));
+  if (cimd) cimd.set({ body: JSON.stringify(doc) });
+  else fetchSpy.mockImplementation(async () => new Response(JSON.stringify(doc)));
 };
 const requestId = async (extra: Record<string, string | undefined> = {}): Promise<string> => {
   const res = await authorize(extra);
@@ -90,13 +91,17 @@ beforeAll(async () => {
   process.env.PUBLIC_ORIGIN = ORIGIN;
   process.env.OAUTH_CIMD_HOSTS = 'claude.ai';
   passwordHash = await hash('test-password');
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  db = oracleDb();
+  cimd = await startCimdStub();
+  if (ORACLE_BASE_URL) return;
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
+  await cimd?.close();
   await app?.close();
   delete process.env.PUBLIC_ORIGIN;
   delete process.env.OAUTH_CIMD_HOSTS;
@@ -104,8 +109,9 @@ afterAll(async () => {
 
 describe('OAuth authorize (F-038 step 2)', () => {
   beforeEach(async () => {
-    clock.at = START;
-    fetchSpy = vi.spyOn(globalThis, 'fetch');
+    await oracleClock.set(START);
+    cimd?.reset();
+    if (!cimd) fetchSpy = vi.spyOn(globalThis, 'fetch');
     setCimd(CIMD);
     await db.$executeRawUnsafe('TRUNCATE "OAuthConnection", "OAuthRequest", "AccessToken", "PushSubscription", "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
     const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
@@ -116,7 +122,7 @@ describe('OAuth authorize (F-038 step 2)', () => {
   });
 
   afterEach(() => {
-    fetchSpy.mockRestore();
+    fetchSpy?.mockRestore();
   });
 
   it('AC-2: the two metadata routes return the documents, and openid-configuration is 404', async () => {
@@ -166,38 +172,48 @@ describe('OAuth authorize (F-038 step 2)', () => {
       userId: null,
     });
     expect(row.expiresAt.toISOString()).toBe('2026-12-01T03:10:00.000Z');
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(fetchSpy.mock.calls[0][0]).toBe(CLIENT);
-    expect(fetchSpy.mock.calls[0][1]).toMatchObject({ redirect: 'error' });
-    // The 5-second limit of AC-5 (4) comes from this signal.
-    expect(fetchSpy.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+    expect(fetches()).toBe(1);
+    if (cimd) {
+      expect(cimd.paths[0]).toBe(new URL(CLIENT).pathname);
+    } else {
+      expect(fetchSpy.mock.calls[0][0]).toBe(CLIENT);
+      expect(fetchSpy.mock.calls[0][1]).toMatchObject({ redirect: 'error' });
+      // The 5-second limit of AC-5 (4) comes from this signal.
+      expect(fetchSpy.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+    }
   });
 
   it('AC-5: client errors give a 400 page, with no redirect and no row', async () => {
     clientErrorPage(await authorize({ client_id: 'https://la.example/x' }));
     clientErrorPage(await authorize({ client_id: 'http://claude.ai/x' }));
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fetches()).toBe(0);
 
     setCimd({ ...CIMD, client_id: 'https://claude.ai/other' });
     clientErrorPage(await authorize());
 
-    fetchSpy.mockImplementation(async () => {
-      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
-    });
+    if (cimd) cimd.set({ hang: true });
+    else
+      fetchSpy.mockImplementation(async () => {
+        throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      });
     clientErrorPage(await authorize());
+    if (cimd) {
+      cimd.set({ status: 302, headers: { location: '/elsewhere' }, body: JSON.stringify(CIMD) });
+      clientErrorPage(await authorize());
+    }
     setCimd({ ...CIMD, padding: 'x'.repeat(11_000) });
     clientErrorPage(await authorize());
 
     setCimd(CIMD);
     clientErrorPage(await authorize({ redirect_uri: 'https://claude.ai/elsewhere' }));
     expect(await db.oAuthRequest.count()).toBe(0);
-  });
+  }, 20_000);
 
   it('AC-5: a client_id that appears twice gives a 400 page and no fetch', async () => {
     const qs = new URLSearchParams(query());
     qs.append('client_id', CLIENT);
     clientErrorPage(await http().get(`/api/oauth/authorize?${qs.toString()}`));
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fetches()).toBe(0);
     expect(await db.oAuthRequest.count()).toBe(0);
   });
 
@@ -267,7 +283,7 @@ describe('OAuth authorize (F-038 step 2)', () => {
 
   it('AC-7: an approve after 10 minutes gives 410 and no code', async () => {
     const id = await requestId();
-    at('2026-12-01T03:11:00Z');
+    await at('2026-12-01T03:11:00Z');
     const res = await approve('An', id);
     expect(res.status).toBe(410);
     expect(res.body.message).toBe('Yêu cầu đã hết hạn. Nối lại từ Claude');
@@ -384,11 +400,11 @@ describe('OAuth authorize (F-038 step 2)', () => {
 
   it('AC-15: the 61st authorize in a minute gives 429, with no fetch and no readable IP', async () => {
     for (let i = 0; i < 60; i++) expect((await authorize()).status).toBe(302);
-    expect(fetchSpy).toHaveBeenCalledTimes(60);
+    expect(fetches()).toBe(60);
     const res = await authorize();
     expect(res.status).toBe(429);
     expect(res.body.message).toBe('Quá nhiều lệnh. Thử lại sau');
-    expect(fetchSpy).toHaveBeenCalledTimes(60);
+    expect(fetches()).toBe(60);
     const keys = (await db.authThrottle.findMany()).map((row) => row.key);
     expect(keys.some((key) => key.startsWith('oauth-authorize-ip:'))).toBe(true);
     for (const key of keys) expect(key).not.toMatch(/127\.0\.0\.1|::/);

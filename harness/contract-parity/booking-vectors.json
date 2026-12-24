@@ -1,0 +1,19 @@
+[
+  { "kind": "create", "name": "offset", "ok": true, "input": { "courtId": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "startAt": "2026-11-20T19:00:00+07:00", "endAt": "2026-11-20T13:00:00.000Z", "extra": 1 } },
+  { "kind": "create", "name": "no seconds", "ok": false, "input": { "courtId": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "startAt": "2026-11-20T19:00+07:00", "endAt": "2026-11-20T20:00:00+07:00" } },
+  { "kind": "create", "name": "no offset", "ok": false, "input": { "courtId": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "startAt": "2026-11-20T19:00:00", "endAt": "2026-11-20T20:00:00+07:00" } },
+  { "kind": "create", "name": "not a date", "ok": false, "input": { "courtId": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "startAt": "2026-02-30T19:00:00Z", "endAt": "2026-11-20T20:00:00Z" } },
+  { "kind": "create", "name": "lower t", "ok": false, "input": { "courtId": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "startAt": "2026-11-20t19:00:00Z", "endAt": "2026-11-20T20:00:00Z" } },
+  { "kind": "create", "name": "court", "ok": false, "input": { "courtId": "x", "startAt": "2026-11-20T19:00:00Z", "endAt": "2026-11-20T20:00:00Z" } },
+  { "kind": "create", "name": "array", "ok": false, "input": [] },
+  { "kind": "phone", "name": "empty phone and blank name", "ok": true, "input": { "courtId": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "startAt": "2026-11-20T19:00:00Z", "endAt": "2026-11-20T20:00:00Z", "customerName": "  ", "customerPhone": "" } },
+  { "kind": "phone", "name": "bad phone wins", "ok": false, "phone": true, "input": { "customerPhone": "123", "extra": 1 } },
+  { "kind": "phone", "name": "null phone", "ok": false, "phone": true, "input": { "courtId": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "startAt": "2026-11-20T19:00:00Z", "endAt": "2026-11-20T20:00:00Z", "customerPhone": null } },
+  { "kind": "phone", "name": "null name", "ok": false, "input": { "courtId": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "startAt": "2026-11-20T19:00:00Z", "endAt": "2026-11-20T20:00:00Z", "customerName": null } },
+  { "kind": "phone", "name": "unknown key", "ok": false, "input": { "courtId": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "startAt": "2026-11-20T19:00:00Z", "endAt": "2026-11-20T20:00:00Z", "weeks": 2 } },
+  { "kind": "recurring", "name": "float weeks", "ok": true, "input": { "courtId": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "startAt": "2026-11-20T19:00:00Z", "endAt": "2026-11-20T20:00:00Z", "weeks": 4.0 } },
+  { "kind": "recurring", "name": "13 weeks", "ok": false, "input": { "courtId": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "startAt": "2026-11-20T19:00:00Z", "endAt": "2026-11-20T20:00:00Z", "weeks": 13 } },
+  { "kind": "recurring", "name": "1 week", "ok": false, "input": { "courtId": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "startAt": "2026-11-20T19:00:00Z", "endAt": "2026-11-20T20:00:00Z", "weeks": 1 } },
+  { "kind": "paid", "name": "bool", "ok": true, "input": { "paidAtVenue": false, "x": 1 } },
+  { "kind": "paid", "name": "string", "ok": false, "input": { "paidAtVenue": "true" } }
+]

@@ -20,21 +20,22 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 import { MatchPlayersService } from './match-players.service.js';
 import { MatchesService } from './matches.service.js';
 
 const vn = (hhmm: string, day = '2026-11-20') => `${day}T${hhmm.length === 5 ? `${hhmm}:00` : hhmm}+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 const MISSING = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const BUSY = 'Yêu cầu đang được xử lý, hãy thử lại';
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 let passwordHash: string;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
+const http = () => oracleHttp(app)();
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
 const openMatch = (who: string | null, body: Record<string, unknown>) => as(who)(http().post('/api/matches')).send(body);
 const cancelMatch = (who: string | null, id: string) => as(who)(http().post(`/api/matches/${id}/cancel`));
 const joinMatch = (who: string | null, id: string) => as(who)(http().post(`/api/matches/${id}/join`));
@@ -78,19 +79,21 @@ async function openMatchT(): Promise<string> {
 
 beforeAll(async () => {
   passwordHash = await hash('test-password');
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
+  db = oracleDb();
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 describe('matches join, leave, detail, and joined list (F-012)', () => {
   beforeEach(async () => {
-    clock.at = new Date(vn('10:00'));
+    await oracleClock.set(new Date(vn('10:00')));
     await db.$executeRawUnsafe('TRUNCATE "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
     const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
       db.user.create({ data: { name, phone, role, passwordHash } }).then((u) => (ids[name] = u.id));
@@ -111,7 +114,7 @@ describe('matches join, leave, detail, and joined list (F-012)', () => {
 
   it('AC-1: Chi joins match T and receives MatchDetailView with joinedCount = 2, viewerRole = PLAYER, and an ACTIVE MatchPlayer row', async () => {
     const matchT = await openMatchT();
-    clock.at = new Date(vn('10:00:30'));
+    await oracleClock.set(new Date(vn('10:00:30')));
     const res = await joinMatch('Chi', matchT).expect(200);
     const parsed = MatchDetailView.parse(res.body);
     expect(parsed).toMatchObject({
@@ -160,7 +163,7 @@ describe('matches join, leave, detail, and joined list (F-012)', () => {
     await joinMatch('Em', matchT).expect(200);
     await joinMatch('Giang', matchT).expect(200);
 
-    clock.at = new Date(vn('10:00'));
+    await oracleClock.set(new Date(vn('10:00')));
     const leaveRes = await leaveMatch('Giang', matchT).expect(200);
     expect(MatchDetailView.parse(leaveRes.body)).toMatchObject({
       id: matchT,
@@ -177,14 +180,14 @@ describe('matches join, leave, detail, and joined list (F-012)', () => {
     await joinMatch('Hà', matchT).expect(200);
     expect((await db.match.findUniqueOrThrow({ where: { id: matchT } })).status).toBe('FULL');
 
-    clock.at = new Date(vn('10:05'));
+    await oracleClock.set(new Date(vn('10:05')));
     await leaveMatch('Hà', matchT).expect(200);
     expect(await db.matchPlayer.findUniqueOrThrow({ where: { matchId_userId: { matchId: matchT, userId: ids['Hà'] } } })).toMatchObject({
       status: 'LEFT',
       leftAt: new Date(vn('10:05')),
     });
 
-    clock.at = new Date(vn('10:10'));
+    await oracleClock.set(new Date(vn('10:10')));
     const rejoinRes = await joinMatch('Hà', matchT).expect(200);
     expect(rejoinRes.body).toMatchObject({ joinedCount: 4, status: 'FULL' });
     const haRows = await db.matchPlayer.findMany({ where: { matchId: matchT, userId: ids['Hà'] } });
@@ -276,14 +279,14 @@ describe('matches join, leave, detail, and joined list (F-012)', () => {
     expect((await leaveMatch('An', matchT).expect(409)).body.message).toBe(HOST_CANNOT_LEAVE_MESSAGE);
     expect((await leaveMatch('Hà', matchT).expect(409)).body.message).toBe(NOT_IN_MATCH_MESSAGE);
 
-    clock.at = new Date(new Date(vn('10:30')).getTime() - 1);
+    await oracleClock.set(new Date(new Date(vn('10:30')).getTime() - 1));
     await leaveMatch('Giang', m1030).expect(200);
     await joinMatch('Giang', m1030).expect(200);
 
-    clock.at = new Date(vn('10:30'));
+    await oracleClock.set(new Date(vn('10:30')));
     expect((await leaveMatch('Giang', m1030).expect(409)).body.message).toBe(LEAVE_STARTED_MESSAGE);
 
-    clock.at = new Date(vn('10:00'));
+    await oracleClock.set(new Date(vn('10:00')));
     expect((await leaveMatch('Hà', mCancelled).expect(409)).body.message).toBe(NOT_LEAVABLE_MESSAGE);
     expect((await leaveMatch('Chi', MISSING).expect(404)).body.message).toBe('Không tìm thấy trận');
     expect((await leaveMatch('Chi', 'abc').expect(400)).body.message).toBe('Dữ liệu không hợp lệ');
@@ -293,15 +296,15 @@ describe('matches join, leave, detail, and joined list (F-012)', () => {
   });
 
   it('AC-7: GET /api/matches/:id returns ACTIVE players in joinedAt order and reveals phone numbers only to the host (BR-20)', async () => {
-    clock.at = new Date(vn('10:00'));
+    await oracleClock.set(new Date(vn('10:00')));
     const matchT = await openMatchT();
-    clock.at = new Date(vn('10:00:30'));
+    await oracleClock.set(new Date(vn('10:00:30')));
     await joinMatch('Chi', matchT).expect(200);
-    clock.at = new Date(vn('10:01'));
+    await oracleClock.set(new Date(vn('10:01')));
     await joinMatch('Em', matchT).expect(200);
-    clock.at = new Date(vn('10:02'));
+    await oracleClock.set(new Date(vn('10:02')));
     await joinMatch('Giang', matchT).expect(200);
-    clock.at = new Date(vn('10:03'));
+    await oracleClock.set(new Date(vn('10:03')));
     await leaveMatch('Giang', matchT).expect(200);
 
     const forChi = MatchDetailView.parse((await detailMatch('Chi', matchT).expect(200)).body);
@@ -353,7 +356,7 @@ describe('matches join, leave, detail, and joined list (F-012)', () => {
     await joinMatch('Chi', m1800).expect(200);
     await leaveMatch('Chi', m1800).expect(200);
 
-    clock.at = new Date(vn('11:31'));
+    await oracleClock.set(new Date(vn('11:31')));
     const res = await joinedMatches('Chi').expect(200);
     const list = (res.body as unknown[]).map((item) => MatchView.parse(item));
     expect(list.map((m) => [m.id, m.status])).toEqual([

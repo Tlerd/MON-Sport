@@ -2,7 +2,7 @@
 style: ste80
 lang: vi
 ---
-<!-- vi: translated from docs/en/van-hanh/2026/10/2026-10-17-deploy-gcp.md sha256:b6bdc6f912ae. Edit the English file, then run pnpm docs:vi. -->
+<!-- vi: translated from docs/en/van-hanh/2026/10/2026-10-17-deploy-gcp.md sha256:37a537b7eead. Edit the English file, then run pnpm docs:vi. -->
 
 # Triển khai MONSPORT lên Google Cloud
 
@@ -203,6 +203,14 @@ Thiết lập đã hoàn tất vào ngày 17/10/2026:
 - Hai biến repo: `GCP_WIF_PROVIDER` và `GCP_DEPLOY_SA`.
 
 Để triển khai lại thủ công, mở tab Actions, chọn `deploy`, rồi nhấn `Run workflow`.
+
+### Các route do Rust phục vụ
+
+Workflow deploy đặt biến `RUST_ROUTES`. Biến này liệt kê các tiền tố đường dẫn mà NestJS chuyển tiếp sang máy chủ Rust trong cùng container. Mọi route NestJS dưới một tiền tố đã liệt kê phải có trong `apps/api-rs`.
+
+Để đưa toàn bộ lưu lượng về NestJS, đặt `RUST_ROUTES=off` trong `.github/workflows/deploy.yml`. Mỗi lần deploy chỉ gộp thêm biến, nên chỉ xóa dòng này thì giá trị cũ vẫn còn.
+
+Khi nhận `SIGTERM`, NestJS đóng server rồi đợi tiến trình Rust thoát. Sau 8 giây, NestJS dừng tiến trình Rust.
 
 ## 10. Xem log, dừng
 

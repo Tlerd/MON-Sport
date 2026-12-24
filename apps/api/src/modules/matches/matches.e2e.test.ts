@@ -10,21 +10,22 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 import { MatchesService } from './matches.service.js';
 
 // Data of brief F-011: Bình runs "Cầu lông A" (address "10 Nguyễn Huệ", phone 0911111111, 06:00-23:00, "Sân 1" BADMINTON
 // and "Sân 2" FOOTBALL), Dũng runs "Cầu lông B" with "Sân 1" BADMINTON. An and Chi are users. Now is 20/11/2026 10:00.
 const vn = (hhmm: string, day = '2026-11-20') => `${day}T${hhmm}:00+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 const MISSING = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const BUSY = 'Yêu cầu đang được xử lý, hãy thử lại';
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
+const http = () => oracleHttp(app)();
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
 const openMatch = (who: string | null, body: Record<string, unknown>) => as(who)(http().post('/api/matches')).send(body);
 const cancelMatch = (who: string | null, id: string) => as(who)(http().post(`/api/matches/${id}/cancel`));
 const lobby = (query = '') => http().get(`/api/matches${query}`);
@@ -65,19 +66,21 @@ async function book(
 }
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
+  db = oracleDb();
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 describe('matches API (F-011)', () => {
   beforeEach(async () => {
-    clock.at = new Date(vn('10:00'));
+    await oracleClock.set(new Date(vn('10:00')));
     await db.$executeRawUnsafe('TRUNCATE "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
     const passwordHash = await hash('test-password');
     const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
@@ -249,7 +252,7 @@ describe('matches API (F-011)', () => {
       const mAn = (await openMatch('An', { bookingId: bAn, capacity: 4, pricePerSlot: 50_000 }).expect(201)).body.id as string;
       const mChi = (await openMatch('Chi', { bookingId: bChi, capacity: 4, pricePerSlot: 50_000 }).expect(201)).body.id as string;
 
-      clock.at = new Date(vn('12:01'));
+      await oracleClock.set(new Date(vn('12:01')));
       expect((await lobby().expect(200)).body).toEqual([]);
       expect((await db.booking.findUniqueOrThrow({ where: { id: bAn } })).status).toBe('EXPIRED');
       expect((await db.match.findUniqueOrThrow({ where: { id: mAn } })).status).toBe('CANCELLED');
@@ -314,7 +317,7 @@ describe('matches API (F-011)', () => {
       const bConfirmed = await book('An', 'A1', '20:00', '21:00', 'CONFIRMED');
       const mId = (await openMatch('An', { bookingId: bConfirmed, capacity: 4, pricePerSlot: 50_000 }).expect(201)).body.id as string;
 
-      clock.at = new Date(new Date(vn('14:00')).getTime() + 1);
+      await oracleClock.set(new Date(new Date(vn('14:00')).getTime() + 1));
       const res = await cancelMatch('An', mId).expect(409);
       expect(res.body.message).toBe(CALL_OWNER_MESSAGE);
       expect((await db.match.findUniqueOrThrow({ where: { id: mId } })).status).toBe('OPEN');
@@ -379,7 +382,7 @@ describe('matches API (F-011)', () => {
       }
 
       // Case 2: At 13:00 (5 hours before 18:00), An has an OPEN match on a PENDING booking 18:00-19:00 (confirmDeadline 15:00).
-      clock.at = new Date(vn('13:00'));
+      await oracleClock.set(new Date(vn('13:00')));
       const bCase2 = await book('An', 'A1', '18:00', '19:00', 'PENDING', { confirmDeadline: '15:00', createdAt: '13:00' });
       const mCase2 = (await openMatch('An', { bookingId: bCase2, capacity: 4, pricePerSlot: 50_000 }).expect(201)).body.id as string;
 

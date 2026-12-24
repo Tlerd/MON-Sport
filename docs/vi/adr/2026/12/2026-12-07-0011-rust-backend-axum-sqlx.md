@@ -1,7 +1,7 @@
-<!-- vi: translated from docs/en/adr/2026/12/2026-12-07-0011-rust-backend-axum-sqlx.md sha256:2be55f3026b5. Edit the English file, then run pnpm docs:vi. -->
+<!-- vi: translated from docs/en/adr/2026/12/2026-12-07-0011-rust-backend-axum-sqlx.md sha256:2cba48cfa0c9. Edit the English file, then run pnpm docs:vi. -->
 # 0011: Chuyển backend sang Rust (Axum + SQLx) từng module một
 
-Trạng thái: Đã sửa đổi vào ngày 2026-12-22. Quá trình chuyển đổi toàn bộ đã dừng. Xem mục "Sửa đổi".
+Trạng thái: Đã sửa đổi vào ngày 2026-12-22 và 2026-12-24. Quá trình chuyển đổi toàn bộ chạy lại. Xem mục "Sửa đổi (2026-12-24)".
 Ngày: 2026-12-07
 Sửa đổi cho: 0002, 0003
 
@@ -44,3 +44,12 @@ Chọn phương án 2.
 Chủ sở hữu đã dừng quá trình chuyển đổi toàn bộ (`HUMAN_DECISIONS.md`, hàng 101). NestJS tiếp tục là backend. Một endpoint chỉ được chuyển sang Rust khi phép đo cho thấy nó chậm do CPU hoặc bộ nhớ máy chủ, và chủ sở hữu phê duyệt. Hiện tại không có endpoint nào đáp ứng quy tắc này. Dữ liệu bước 5 cho thấy cơ sở dữ liệu quyết định thời gian phản hồi của endpoint được đo. Mã Rust đã gộp được giữ lại, với proxy tắt. Prisma giữ các migration. Chi tiết: mục "Scope change" trong kế hoạch chuyển đổi.
 
 Chủ sở hữu đã phê duyệt việc gỡ bỏ mã Rust khỏi `main` vào ngày 2026-12-22 (`HUMAN_DECISIONS.md`, hàng 102). Mã nguồn và proxy được giữ trên nhánh `backup/rust-api-rs`. Docker image, CI, và `pnpm check` không còn build hoặc kiểm thử Rust nữa. Khôi phục từ nhánh đó khi phép đo cho thấy có một endpoint chậm.
+
+## Sửa đổi (2026-12-24)
+
+Chủ sở hữu đã khôi phục quá trình chuyển đổi toàn bộ (`HUMAN_DECISIONS.md`, hàng 104). Sửa đổi này thay thế sửa đổi ngày 2026-12-22. Quyết định gốc áp dụng lại, từ bước 9 của kế hoạch chuyển đổi.
+
+- Mã Rust và proxy được đưa trở lại kho mã. Lúc deploy không đặt `RUST_ROUTES`, nên NestJS phục vụ mọi route.
+- CI build Rust với toolchain đã ghim 1.100.0.
+- Nhóm Prisma có 6 kết nối, hoặc 3 khi đặt `RUST_ROUTES`. `DB_POOL_MAX` ghi đè cả hai giá trị. Khi route chạy trong Rust, một instance dùng 3 (Prisma) + 2 (health) + 2 (listener) + 2 (Rust) + 1 (Rust health) = 10 kết nối. Đếm lại trước khi tăng `DB_POOL_MAX` hoặc `RUST_POOL_MAX`.
+- Trước bước 16, khi gỡ NestJS, giữ NestJS trên nhánh sao lưu hoặc tag.

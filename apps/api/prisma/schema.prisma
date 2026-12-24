@@ -177,10 +177,22 @@ model OAuthConnection {
   refreshExpiresAt         DateTime?        @db.Timestamptz(3)
   lastUsedAt               DateTime?        @db.Timestamptz(3)
   revokedAt                DateTime?        @db.Timestamptz(3)
-  createdAt                DateTime         @default(now()) @db.Timestamptz(3)
-  user                     User             @relation(fields: [userId], references: [id])
+  createdAt                DateTime            @default(now()) @db.Timestamptz(3)
+  user                     User                @relation(fields: [userId], references: [id])
+  refreshTokens            OAuthRefreshToken[]
 
   @@index([userId])
+}
+
+model OAuthRefreshToken {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  connectionId String          @db.Uuid
+  tokenHash    String          @unique @db.Char(64)
+  rotatedAt    DateTime        @default(now()) @db.Timestamptz(3)
+  connection   OAuthConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId])
+  @@index([rotatedAt])
 }
 
 model Venue {
@@ -354,6 +366,35 @@ model PlayerRating {
 
   @@id([matchId, playerId])
   @@index([playerId])
+}
+
+enum AuthEventKind {
+  LOGIN
+  LOGOUT
+}
+
+model AuthEvent {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  userId          String        @db.Uuid
+  kind            AuthEventKind
+  at              DateTime      @default(now()) @db.Timestamptz(3)
+  ip              String
+  sourcePort      Int?
+  sessionIssuedAt DateTime?     @db.Timestamptz(3)
+
+  @@index([userId, at])
+  @@index([at])
+  @@index([userId, sessionIssuedAt])
+}
+
+model DataRequest {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @db.Uuid
+  requester String
+  basis     String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
 }
 
 

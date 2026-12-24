@@ -8,22 +8,24 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
+import { ORACLE_BASE_URL, oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
 
 const START = new Date('2026-11-20T03:00:00Z');
-const clock = { at: START, now() { return this.at; } };
+const later = (ms: number) => oracleClock.set(new Date(oracleClock.now().getTime() + ms));
+const inProcess = it.skipIf(Boolean(ORACLE_BASE_URL));
 const SAMPLE = 'https://fcm.googleapis.com/fcm/send/abc123';
 const KEYS = { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' };
 const VAPID_VARS = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const;
 const PUBLIC_KEY = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 let passwordHash: string;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
+const http = () => oracleHttp(app)();
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
 
 const publicKey = (who: string | null) => as(who)(http().get('/api/push/public-key'));
 const subscribe = (who: string | null, body: unknown) => as(who)(http().post('/api/push/subscriptions')).send(body as object);
@@ -35,13 +37,15 @@ const countAll = () => db.pushSubscription.count();
 
 beforeAll(async () => {
   passwordHash = await hash('test-password');
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  db = oracleDb();
+  if (ORACLE_BASE_URL) return;
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
 });
 
@@ -54,7 +58,7 @@ describe('push subscriptions (F-014 step 1)', () => {
   };
 
   beforeEach(async () => {
-    clock.at = START;
+    await oracleClock.set(START);
     setVapid();
     await db.$executeRawUnsafe('TRUNCATE "PushSubscription", "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
     const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
@@ -74,7 +78,7 @@ describe('push subscriptions (F-014 step 1)', () => {
     }
   });
 
-  it('AC-1: An reads the public key, a guest gets 401, and a missing key gives 404', async () => {
+  inProcess('AC-1: An reads the public key, a guest gets 401, and a missing key gives 404', async () => {
     setVapid();
     const ok = await publicKey('An');
     expect(ok.status).toBe(200);
@@ -95,7 +99,7 @@ describe('push subscriptions (F-014 step 1)', () => {
     expect((await publicKey('An')).status).toBe(200);
   });
 
-  it('AC-1: the feature is off unless all three VAPID variables are set, for GET and for POST', async () => {
+  inProcess('AC-1: the feature is off unless all three VAPID variables are set, for GET and for POST', async () => {
     for (const name of ['VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const) {
       for (const value of [undefined, '', '   ']) {
         setVapid();
@@ -116,7 +120,7 @@ describe('push subscriptions (F-014 step 1)', () => {
     expect((await subscribe('An', sub(SAMPLE))).status).toBe(201);
   });
 
-  it('AC-1: every signed-in role reads the key, and the other two routes answer 404 or 401 as the contract says', async () => {
+  inProcess('AC-1: every signed-in role reads the key, and the other two routes answer 404 or 401 as the contract says', async () => {
     expect((await publicKey('Bình')).status).toBe(200);
     expect((await publicKey('Quản trị')).status).toBe(200);
     delete process.env.VAPID_PUBLIC_KEY;
@@ -135,7 +139,7 @@ describe('push subscriptions (F-014 step 1)', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ endpoint: SAMPLE, p256dh: KEYS.p256dh, auth: KEYS.auth, createdAt: START });
 
-    clock.at = new Date(START.getTime() + 60_000);
+    await oracleClock.set(new Date(START.getTime() + 60_000));
     const again = await subscribe('An', { endpoint: SAMPLE, keys: { p256dh: 'newKey', auth: 'newAuth' } });
     expect(again.status).toBe(200);
     const after = await db.pushSubscription.findMany({ where: { userId: ids.An } });
@@ -170,7 +174,7 @@ describe('push subscriptions (F-014 step 1)', () => {
 
   it('AC-3: Bình takes the endpoint of An on the same browser, and An keeps no subscription', async () => {
     expect((await subscribe('An', sub(SAMPLE))).status).toBe(201);
-    clock.at = new Date(START.getTime() + 1000);
+    await oracleClock.set(new Date(START.getTime() + 1000));
     const res = await subscribe('Bình', sub(SAMPLE));
     expect(res.status).toBe(200);
     expect(await endpointsOf('An')).toEqual([]);
@@ -181,10 +185,10 @@ describe('push subscriptions (F-014 step 1)', () => {
   it('AC-3: a taken-over row counts as the newest one of the new owner, so the limit of 5 does not delete it', async () => {
     await subscribe('An', sub(SAMPLE));
     for (let i = 1; i <= 5; i++) {
-      clock.at = new Date(START.getTime() + i * 1000);
+      await oracleClock.set(new Date(START.getTime() + i * 1000));
       await subscribe('Bình', sub(`https://fcm.googleapis.com/fcm/send/b${i}`));
     }
-    clock.at = new Date(START.getTime() + 10_000);
+    await oracleClock.set(new Date(START.getTime() + 10_000));
     await subscribe('Bình', sub(SAMPLE));
     expect(await endpointsOf('Bình')).toEqual([2, 3, 4, 5].map((i) => `https://fcm.googleapis.com/fcm/send/b${i}`).concat(SAMPLE));
     expect(await endpointsOf('An')).toEqual([]);
@@ -216,11 +220,11 @@ describe('push subscriptions (F-014 step 1)', () => {
       expect(res.status, JSON.stringify(body).slice(0, 60)).toBe(400);
       expect(res.body.message).toBe(Messages.invalid);
     }
-    expect((await http().post('/api/push/subscriptions').set('Cookie', `session=${issueSession(ids.An, clock.now())}`)).status).toBe(400);
+    expect((await http().post('/api/push/subscriptions').set('Cookie', `session=${issueSession(ids.An, oracleClock.now())}`)).status).toBe(400);
     expect(await countAll()).toBe(0);
   });
 
-  it('AC-4: a refused endpoint logs its host only, never the endpoint or the keys', async () => {
+  inProcess('AC-4: a refused endpoint logs its host only, never the endpoint or the keys', async () => {
     const lines: string[] = [];
     for (const method of ['log', 'warn', 'error', 'debug', 'verbose', 'fatal'] as const) {
       vi.spyOn(Logger.prototype, method).mockImplementation((...args: unknown[]) => void lines.push(args.map(String).join(' ')));
@@ -246,7 +250,7 @@ describe('push subscriptions (F-014 step 1)', () => {
   it('AC-5: a sixth subscription deletes the oldest one, by createdAt and then id', async () => {
     for (let i = 1; i <= 5; i++) {
       expect((await subscribe('An', sub(`https://fcm.googleapis.com/fcm/send/e${i}`))).status).toBe(201);
-      clock.at = new Date(clock.at.getTime() + 1000);
+      await later(1000);
     }
     expect(await endpointsOf('An')).toHaveLength(5);
     const six = await subscribe('An', sub('https://fcm.googleapis.com/fcm/send/e6'));
@@ -257,7 +261,7 @@ describe('push subscriptions (F-014 step 1)', () => {
   it('AC-5: the limit counts one user at a time, and a repeated endpoint does not push a row out', async () => {
     for (let i = 1; i <= 5; i++) {
       await subscribe('An', sub(`https://fcm.googleapis.com/fcm/send/e${i}`));
-      clock.at = new Date(clock.at.getTime() + 1000);
+      await later(1000);
     }
     await subscribe('Bình', sub('https://fcm.googleapis.com/fcm/send/b1'));
     expect(await endpointsOf('An')).toHaveLength(5);
@@ -279,11 +283,11 @@ describe('push subscriptions (F-014 step 1)', () => {
   const ep = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`;
   const seed = async (round: number, perUser: number) => {
     await db.pushSubscription.deleteMany();
-    clock.at = new Date(START.getTime() + round * 100_000);
+    await oracleClock.set(new Date(START.getTime() + round * 100_000));
     for (let i = 1; i <= perUser; i++) {
       await subscribe('An', sub(ep(`a${i}`)));
       await subscribe('Bình', sub(ep(`b${i}`)));
-      clock.at = new Date(clock.at.getTime() + 1000);
+      await later(1000);
     }
   };
   const owned = async (who: string) => (await endpointsOf(who)).map((e) => e.slice(ep('').length)).sort();

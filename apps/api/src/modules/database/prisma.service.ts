@@ -1,14 +1,23 @@
 import { ConflictException, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../generated/prisma/client.js';
+import { parseRustRoutes } from '../../rust-proxy.js';
 
 const POOL_MAX = 6;
+const POOL_MAX_WITH_RUST = 3;
+
+export function poolMax(env: NodeJS.ProcessEnv = process.env): number {
+  if (!env.DB_POOL_MAX) return parseRustRoutes(env.RUST_ROUTES).length > 0 ? POOL_MAX_WITH_RUST : POOL_MAX;
+  const max = Number(env.DB_POOL_MAX);
+  if (!Number.isInteger(max) || max < 1 || max > POOL_MAX) throw new Error(`DB_POOL_MAX must be a whole number from 1 to ${POOL_MAX}`);
+  return max;
+}
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor() {
     super({
-      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL, options: '-c TimeZone=UTC', max: POOL_MAX }),
+      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL, options: '-c TimeZone=UTC', max: poolMax() }),
       transactionOptions: { maxWait: 10_000, timeout: 10_000 },
     });
   }

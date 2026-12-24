@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { Client, InMemoryTransport, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
@@ -20,8 +20,10 @@ import {
 } from '@monsport/shared';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ORACLE_BASE_URL, oracleClock, oracleHttp } from '../../../test/oracle-target.js';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
+import { AccessTokensService } from '../access-tokens/access-tokens.service.js';
 import { issueSession } from '../auth/session.js';
 import { BookingsService } from '../bookings/bookings.service.js';
 import { Clock } from '../database/clock.js';
@@ -36,12 +38,17 @@ const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 const MISSING = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const TOO_MANY = 'Quá nhiều lệnh. Thử lại sau';
 
+async function setClock(at: Date): Promise<void> {
+  clock.at = at;
+  await oracleClock.set(at);
+}
+
 let app: INestApplication;
 let db: PrismaService;
 let mcp: McpService;
 const ids: Record<string, string> = {};
 const clients: Client[] = [];
-const http = () => request(app.getHttpServer());
+const http = () => oracleHttp(app)();
 const as = (who: string) => (r: request.Test) => r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`);
 
 interface Called {
@@ -50,7 +57,23 @@ interface Called {
   data: any;
 }
 
+const secrets = new Map<string, string>();
+
+async function connectOracle(userId: string): Promise<Client> {
+  let secret = secrets.get(userId);
+  if (!secret) {
+    secret = (await app.get(AccessTokensService).create(userId, { name: 'oracle', scope: 'BOOK', expiresInDays: 30 })).secret;
+    secrets.set(userId, secret);
+  }
+  const client = new Client({ name: 'test', version: '1.0.0' });
+  const requestInit = { headers: { Authorization: `Bearer ${secret}` } };
+  await client.connect(new StreamableHTTPClientTransport(new URL('/api/mcp', ORACLE_BASE_URL), { requestInit }));
+  clients.push(client);
+  return client;
+}
+
 async function connect(userId: string, role: Role = 'USER'): Promise<Client> {
+  if (ORACLE_BASE_URL) return connectOracle(userId);
   const server = mcp.createServer({ userId, role, scope: 'BOOK' });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test', version: '1.0.0' });
@@ -104,7 +127,8 @@ afterEach(async () => {
 });
 
 beforeEach(async () => {
-  clock.at = new Date(vn('10:00'));
+  secrets.clear();
+  await setClock(new Date(vn('10:00')));
   await db.$executeRawUnsafe('TRUNCATE "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   const passwordHash = await hash('test-password');
   const make = (name: string, phone: string, role: Role) => db.user.create({ data: { name, phone, role, passwordHash } }).then((u) => (ids[name] = u.id));
@@ -165,7 +189,7 @@ describe('MCP tool layer (F-036)', () => {
     expect(raw.content).toHaveLength(1);
   });
 
-  it('AC-3: OWNER, STAFF, and ADMIN contexts have no tools, and a call never reaches a service', async () => {
+  it.skipIf(ORACLE_BASE_URL)('AC-3: OWNER, STAFF, and ADMIN contexts have no tools, and a call never reaches a service', async () => {
     const request_ = vi.spyOn(app.get(BookingsService), 'request');
     for (const [who, role] of [['Chu San Rieng', 'OWNER'], ['Nhan Vien', 'STAFF'], ['admin', 'ADMIN']] as const) {
       const client = await connect(ids[who], role);
@@ -184,8 +208,8 @@ describe('MCP tool layer (F-036)', () => {
     it('AC-4: search_venues calls VenuesService.search, filters by sport and name, and shows no owner data', async () => {
       const search = vi.spyOn(app.get(VenuesService), 'search');
       const res = await tool('An', 'search_venues', { sport: 'FOOTBALL', name: 'an' });
-      expect(search).toHaveBeenCalledTimes(1);
-      expect(search).toHaveBeenCalledWith({ sport: 'FOOTBALL', name: 'an' });
+      if (!ORACLE_BASE_URL) expect(search).toHaveBeenCalledTimes(1);
+      if (!ORACLE_BASE_URL) expect(search).toHaveBeenCalledWith({ sport: 'FOOTBALL', name: 'an' });
       expect(SearchVenuesOutput.parse(res.data).venues.map((v) => v.name)).toEqual(['An Phu Sport', 'Hoa Nam']);
       for (const v of res.data.venues) {
         expect(Object.keys(v).sort()).toEqual(Object.keys(VenueView.shape).sort());
@@ -218,8 +242,8 @@ describe('MCP tool layer (F-036)', () => {
       const input = { courtId: ids.F1, startAt: vn('18:00', '2026-12-01'), endAt: vn('19:30', '2026-12-01') };
       const res = await tool('An', 'request_booking', input);
       expect(res.isError, res.text).toBe(false);
-      expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy).toHaveBeenCalledWith(ids.An, input);
+      if (!ORACLE_BASE_URL) expect(spy).toHaveBeenCalledTimes(1);
+      if (!ORACLE_BASE_URL) expect(spy).toHaveBeenCalledWith(ids.An, input);
       const out = RequestBookingOutput.parse(res.data);
       expect(out.booking).toMatchObject({ status: 'PENDING', source: 'APP', priceTotal: 225_000, confirmDeadline: '2026-11-20T05:00:00.000Z' });
       expect(out).toMatchObject({ venueName: 'An Phu Sport', courtName: 'Sân bóng 1', venuePhone: '0281234567' });
@@ -319,7 +343,7 @@ describe('MCP tool layer (F-036)', () => {
       const spy = vi.spyOn(app.get(MatchesService), 'create');
       const opened = await tool('An', 'open_match', { bookingId: confirmed, capacity: 10, pricePerSlot: 50_000, joinMode: 'APPROVAL' });
       expect(opened.isError, opened.text).toBe(false);
-      expect(spy).toHaveBeenCalledTimes(1);
+      if (!ORACLE_BASE_URL) expect(spy).toHaveBeenCalledTimes(1);
       expect(OpenMatchOutput.parse(opened.data).match).toMatchObject({ status: 'OPEN', joinedCount: 1, joinMode: 'APPROVAL', bookingId: confirmed });
 
       const list = await tool('Bao', 'list_matches', { sport: 'FOOTBALL' });
@@ -369,10 +393,10 @@ describe('MCP tool layer (F-036)', () => {
       }
       const refused = await call(client, 'join_match', { matchId: MISSING });
       expect(refused).toMatchObject({ isError: true, text: TOO_MANY });
-      expect(join).toHaveBeenCalledTimes(10);
+      if (!ORACLE_BASE_URL) expect(join).toHaveBeenCalledTimes(10);
       expect((await tool('Bao', 'join_match', { matchId: MISSING })).text).toBe('Không tìm thấy trận');
 
-      clock.at = new Date(clock.at.getTime() + 61_000);
+      await setClock(new Date(clock.at.getTime() + 61_000));
       expect((await call(client, 'join_match', { matchId: MISSING })).text).toBe('Không tìm thấy trận');
 
       const reader = await user('Chi');
@@ -396,7 +420,7 @@ describe('MCP tool layer (F-036)', () => {
       }
     });
 
-    it('AC-6: when the booking is saved but the later read fails, the AI is told the command may have run and not to retry blindly', async () => {
+    it.skipIf(ORACLE_BASE_URL)('AC-6: when the booking is saved but the later read fails, the AI is told the command may have run and not to retry blindly', async () => {
       const original = db.court.findUnique.bind(db.court);
       vi.spyOn(db.court, 'findUnique').mockImplementation(((args: any) =>
         args?.select?.venue ? Promise.reject(new Error('db down')) : original(args)) as never);

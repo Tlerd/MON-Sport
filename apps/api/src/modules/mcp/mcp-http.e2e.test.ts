@@ -5,6 +5,7 @@ import { hash } from '@node-rs/argon2';
 import { MCP_READ_TOOLS, MCP_TOOL_NAMES, type AccessTokenScope } from '@monsport/shared';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ORACLE_BASE_URL, oracleClock, oracleHttp } from '../../../test/oracle-target.js';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { AccessTokensService } from '../access-tokens/access-tokens.service.js';
@@ -22,6 +23,11 @@ const MISSING = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const TOO_MANY = 'Quá nhiều lệnh. Thử lại sau';
 const INVALID = { message: 'Mã truy cập không hợp lệ' };
 
+async function setClock(at: Date): Promise<void> {
+  clock.at = at;
+  await oracleClock.set(at);
+}
+
 let app: INestApplication;
 let app2: INestApplication;
 let db: PrismaService;
@@ -36,7 +42,7 @@ const withApp = async () => {
 };
 
 const rpc = (target: INestApplication, secret: string | null, method: string, params: Record<string, unknown> = {}, id = 1) => {
-  const r = request(target.getHttpServer())
+  const r = oracleHttp(target)()
     .post('/api/mcp')
     .set('Accept', 'application/json, text/event-stream')
     .set('Content-Type', 'application/json');
@@ -69,7 +75,7 @@ afterEach(() => {
 });
 
 beforeEach(async () => {
-  clock.at = at('03:00');
+  await setClock(at('03:00'));
   await db.$executeRawUnsafe('TRUNCATE "AccessToken", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   const passwordHash = await hash('test-password');
   const make = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
@@ -85,7 +91,7 @@ describe('POST /api/mcp (F-037)', () => {
   it('AC-4: after the token is revoked, POST /api/mcp with it is 401', async () => {
     const { id, secret } = await newToken('A');
     await rpc(app, secret, 'tools/list').expect(200);
-    await request(app.getHttpServer())
+    await oracleHttp(app)()
       .delete(`/api/me/access-tokens/${id}`)
       .set('Cookie', `session=${issueSession(ids.A, clock.now())}`)
       .expect(204);
@@ -129,9 +135,9 @@ describe('POST /api/mcp (F-037)', () => {
     expectInvalid(await callTool('mst_sai', 'search_venues'));
 
     const { secret } = await newToken('A');
-    clock.at = new Date(clock.at.getTime() + 31 * 86_400_000);
+    await setClock(new Date(clock.at.getTime() + 31 * 86_400_000));
     expectInvalid(await callTool(secret, 'request_booking', body));
-    clock.at = at('03:00');
+    await setClock(at('03:00'));
 
     const locked = await newToken('B');
     await db.user.update({ where: { id: ids.B }, data: { lockedAt: clock.now() } });
@@ -140,7 +146,7 @@ describe('POST /api/mcp (F-037)', () => {
     expectInvalid(await callTool(locked.secret, 'search_venues'));
 
     const cookie = `session=${issueSession(ids.A, clock.now())}`;
-    const viaCookie = await request(app.getHttpServer())
+    const viaCookie = await oracleHttp(app)()
       .post('/api/mcp')
       .set('Cookie', cookie)
       .set('Accept', 'application/json, text/event-stream')
@@ -155,12 +161,12 @@ describe('POST /api/mcp (F-037)', () => {
     const old = await newToken('A');
     await rpc(app, old.secret, 'tools/list').expect(200);
     const asAdmin = (path: string) =>
-      request(app.getHttpServer()).post(path).set('Cookie', `session=${issueSession(ids.Admin, clock.now())}`);
-    clock.at = at('03:30');
+      oracleHttp(app)().post(path).set('Cookie', `session=${issueSession(ids.Admin, clock.now())}`);
+    await setClock(at('03:30'));
     expect((await asAdmin(`/api/admin/users/${ids.A}/lock`)).status).toBeLessThan(300);
-    clock.at = at('04:00');
+    await setClock(at('04:00'));
     expect((await asAdmin(`/api/admin/users/${ids.A}/unlock`)).status).toBe(200);
-    clock.at = at('05:00');
+    await setClock(at('05:00'));
     const fresh = await newToken('A');
     await rpc(app, old.secret, 'tools/list').expect(401);
     await rpc(app, fresh.secret, 'tools/list').expect(200);
@@ -186,17 +192,17 @@ describe('POST /api/mcp (F-037)', () => {
     for (let i = 0; i < 6; i++) expect(toolText(await callTool(secret, 'join_match', { matchId: MISSING }, app))).toBe('Không tìm thấy trận');
     for (let i = 0; i < 4; i++) expect(toolText(await callTool(secret, 'join_match', { matchId: MISSING }, app2))).toBe('Không tìm thấy trận');
     expect(toolText(await callTool(secret, 'join_match', { matchId: MISSING }, app2))).toBe(TOO_MANY);
-    expect(join).toHaveBeenCalledTimes(6);
-    expect(join2).toHaveBeenCalledTimes(4);
+    if (!ORACLE_BASE_URL) expect(join).toHaveBeenCalledTimes(6);
+    if (!ORACLE_BASE_URL) expect(join2).toHaveBeenCalledTimes(4);
 
     const keys = await db.$queryRawUnsafe<{ key: string }[]>('SELECT key FROM "AuthThrottle"');
     expect(keys.length).toBeGreaterThan(0);
     expect(keys.some((k) => k.key.includes(ids.A))).toBe(false);
 
-    clock.at = new Date(clock.at.getTime() + 61_000);
+    await setClock(new Date(clock.at.getTime() + 61_000));
     expect(toolText(await callTool(secret, 'join_match', { matchId: MISSING }))).toBe('Không tìm thấy trận');
 
-    clock.at = new Date(clock.at.getTime() + 61_000);
+    await setClock(new Date(clock.at.getTime() + 61_000));
     const other = await newToken('B');
     for (let i = 0; i < 60; i++) expect((await callTool(other.secret, 'list_my_bookings')).body.result.isError).not.toBe(true);
     expect(toolText(await callTool(other.secret, 'list_my_bookings'))).toBe(TOO_MANY);
@@ -213,7 +219,7 @@ describe('POST /api/mcp (F-037)', () => {
 
   it('AC-11: GET and DELETE on /api/mcp are 405 with Allow: POST', async () => {
     for (const method of ['get', 'delete'] as const) {
-      const res = await request(app.getHttpServer())[method]('/api/mcp');
+      const res = await oracleHttp(app)()[method]('/api/mcp');
       expect(res.status).toBe(405);
       expect(res.headers.allow).toBe('POST');
     }
@@ -224,10 +230,10 @@ describe('POST /api/mcp (F-037)', () => {
     const last = async () => (await db.accessToken.findFirstOrThrow()).lastUsedAt?.toISOString();
     await rpc(app, secret, 'tools/list').expect(200);
     expect(await last()).toBe(at('03:00').toISOString());
-    clock.at = new Date(at('03:00').getTime() + 30_000);
+    await setClock(new Date(at('03:00').getTime() + 30_000));
     await rpc(app, secret, 'tools/list').expect(200);
     expect(await last()).toBe(at('03:00').toISOString());
-    clock.at = new Date(at('03:00').getTime() + 65_000);
+    await setClock(new Date(at('03:00').getTime() + 65_000));
     await rpc(app, secret, 'tools/list').expect(200);
     expect(await last()).toBe(clock.now().toISOString());
   });

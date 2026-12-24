@@ -21,6 +21,7 @@ jobs:
   # The Postgres services use host port 55442.
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       check: ${{ steps.filter.outputs.check }}
       image: ${{ steps.filter.outputs.image }}
@@ -80,7 +81,7 @@ jobs:
           fi
           node scripts/secret-scan.mjs --range "$range"
 
-  # Known vulnerabilities in pnpm-lock.yaml. It runs for every change, because new advisories appear without a code change.
+  # Known vulnerabilities in pnpm-lock.yaml and apps/api-rs/Cargo.lock. It runs for every change, because new advisories appear without a code change.
   # osv-scanner.toml holds each ignored advisory with its reason and an end date.
   deps:
     runs-on: ubuntu-latest
@@ -89,10 +90,100 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: No known vulnerability in the lockfile
         run: |
+          extra=""
+          if [ -f apps/api-rs/Cargo.lock ]; then
+            extra="--lockfile /src/apps/api-rs/Cargo.lock"
+          fi
           docker run --rm --volume "$GITHUB_WORKSPACE:/src:ro" ghcr.io/google/osv-scanner:v2.7.1 \
-            scan source --config /src/osv-scanner.toml --lockfile /src/pnpm-lock.yaml
+            scan source --config /src/osv-scanner.toml --lockfile /src/pnpm-lock.yaml $extra
 
-  check:
+  check-js:
+    needs: changes
+    if: needs.changes.outputs.check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: monsport
+          POSTGRES_PASSWORD: monsport
+          POSTGRES_DB: monsport_test
+        ports:
+          - 55442:5432
+        options: >-
+          --health-cmd "pg_isready -U monsport -d monsport_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NO_COLOR: '1'
+      DATABASE_URL: postgresql://monsport:monsport@localhost:55442/monsport_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Repo map, docs sync, doc limits, and typecheck scripts
+        run: |
+          node scripts/gen-map.mjs --check
+          node scripts/docs-vi.mjs --check
+          node --input-type=module <<'EOF'
+          import { existsSync, readdirSync, readFileSync } from 'node:fs';
+          import { DOC_LIMITS, sizeFailures } from './scripts/doc-size.mjs';
+          const failures = [];
+          for (const [file, limit] of Object.entries(DOC_LIMITS)) {
+            if (existsSync(file)) failures.push(...sizeFailures(file, readFileSync(file, 'utf8'), limit));
+          }
+          const sourceDirs = ['apps', 'packages'].filter((dir) => existsSync(dir));
+          const unchecked = sourceDirs
+            .flatMap((dir) => readdirSync(dir).map((name) => `${dir}/${name}/package.json`))
+            .filter((file) => existsSync(file))
+            .filter((file) => !JSON.parse(readFileSync(file, 'utf8')).scripts?.typecheck);
+          if (unchecked.length) {
+            failures.push(`FAIL types: no "typecheck" script in ${unchecked.join(', ')}\nFix: add a "typecheck" script to that package, for example "tsc --noEmit".`);
+          }
+          if (failures.length) {
+            console.error(failures.join('\n\n'));
+            process.exit(1);
+          }
+          EOF
+      - name: Run JS/TS tests
+        run: pnpm exec vitest run --reporter=dot
+      - name: Run TypeScript typecheck
+        run: pnpm -r --if-present run typecheck
+      - name: Check module boundaries
+        run: pnpm exec depcruise apps packages --output-type err-long
+
+  check-rust-lint:
+    needs: changes
+    if: needs.changes.outputs.check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: 1.100.0
+          components: rustfmt, clippy
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/api-rs
+          shared-key: rust-lint
+          cache-on-failure: true
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        name: Check Rust formatting
+        run: cargo fmt --manifest-path apps/api-rs/Cargo.toml --check
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        name: Run Clippy
+        run: cargo clippy --manifest-path apps/api-rs/Cargo.toml --all-targets -- -D warnings
+
+  check-rust-test:
     needs: changes
     if: needs.changes.outputs.check == 'true'
     runs-on: ubuntu-latest
@@ -115,20 +206,67 @@ jobs:
       DATABASE_URL: postgresql://monsport:monsport@localhost:55442/monsport_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
-          node-version: 26
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+          toolchain: 1.100.0
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/api-rs
+          shared-key: rust-test
+          cache-on-failure: true
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        name: Create the schema in the test database
+        run: cargo run --manifest-path apps/api-rs/Cargo.toml --bin monsport-api -- migrate
+      - if: hashFiles('apps/api-rs/Cargo.toml') != ''
+        name: Run Rust tests
+        run: cargo test --manifest-path apps/api-rs/Cargo.toml -- --test-threads=1
 
-  # Builds the Cloud Run image and starts it against Postgres, because the dev machine has no Docker.
-  image:
+  # Required status check name on main (COMPLETED.md): aggregates the parallel check jobs.
+  check:
+    needs: [changes, check-js, check-rust-lint, check-rust-test]
+    if: ${{ !cancelled() && (needs.changes.outputs.check == 'true' || needs.changes.result != 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify all check jobs passed
+        run: |
+          if [ "${{ needs.changes.result }}" != "success" ] || [ "${{ needs.check-js.result }}" != "success" ] || [ "${{ needs.check-rust-lint.result }}" != "success" ] || [ "${{ needs.check-rust-test.result }}" != "success" ]; then
+            echo "changes=${{ needs.changes.result }} check-js=${{ needs.check-js.result }} check-rust-lint=${{ needs.check-rust-lint.result }} check-rust-test=${{ needs.check-rust-test.result }}"
+            exit 1
+          fi
+
+  # Builds the Cloud Run image once with BuildKit GHA layer caching so ZAP and verify-flow can run in parallel.
+  image-build:
     needs: changes
     if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: monsport:ci
+          cache-from: type=gha,scope=image
+          cache-to: type=gha,scope=image,mode=max
+      - name: Save built image
+        run: docker save monsport:ci --output "${{ runner.temp }}/monsport-ci.tar"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: monsport-image
+          path: ${{ runner.temp }}/monsport-ci.tar
+          retention-days: 1
+
+  # OWASP ZAP baseline: a passive scan of the production image. .zap/rules.tsv makes a missing security header fail.
+  image-zap:
+    needs: [changes, image-build]
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:18
@@ -145,13 +283,18 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build --tag monsport .
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: monsport-image
+          path: ${{ runner.temp }}
+      - name: Load built image
+        run: docker load --input "${{ runner.temp }}/monsport-ci.tar"
       - name: Start the image
         run: >-
           docker run --detach --name monsport-ci-app --network host
           --env DATABASE_URL=postgresql://monsport:monsport@localhost:55442/monsport_prod
           --env SESSION_SECRET=ci-only-secret-0123456789abcdefghijklmnop
-          monsport
+          monsport:ci
       - name: The API and the web app answer
         run: |
           for i in $(seq 1 30); do
@@ -160,22 +303,61 @@ jobs:
           done
           docker logs monsport-ci-app
           exit 1
-      # OWASP ZAP baseline: a passive scan of the production image. .zap/rules.tsv makes a missing security header fail.
       - name: The ZAP baseline scan finds no failing rule
         run: >-
           docker run --rm --network host --volume "$GITHUB_WORKSPACE/.zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:2.17.0
           zap-baseline.py -t http://localhost:8080/ -m 2 -c rules.tsv -I
-      # The booking flows run in a real browser against the production image, before any merge can deploy it.
+
+  # The booking flows run in a real browser against the production image, before any merge can deploy it.
+  image-verify:
+    needs: [changes, image-build]
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: monsport
+          POSTGRES_PASSWORD: monsport
+          POSTGRES_DB: monsport_prod
+        ports:
+          - 55442:5432
+        options: >-
+          --health-cmd "pg_isready -U monsport -d monsport_prod"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: monsport-image
+          path: ${{ runner.temp }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --filter .
+      - name: Load built image
+        run: docker load --input "${{ runner.temp }}/monsport-ci.tar"
+      - name: Start the image
+        run: >-
+          docker run --detach --name monsport-ci-app --network host
+          --env DATABASE_URL=postgresql://monsport:monsport@localhost:55442/monsport_prod
+          --env SESSION_SECRET=ci-only-secret-0123456789abcdefghijklmnop
+          monsport:ci
+      - name: The API and the web app answer
+        run: |
+          for i in $(seq 1 30); do
+            if curl --fail --silent localhost:8080/api/health && curl --fail --silent localhost:8080/ | grep --quiet 'id="root"'; then exit 0; fi
+            sleep 2
+          done
+          docker logs monsport-ci-app
+          exit 1
       - name: Seed the image database
-        run: pnpm --filter @monsport/api db:seed
-        env:
-          DATABASE_URL: postgresql://monsport:monsport@localhost:55442/monsport_prod
+        run: docker exec monsport-ci-app seed
       - name: The booking flows pass in a browser
         run: node .agents/skills/verify-flow/scripts/run.mjs --base-url http://localhost:8080
         env:
@@ -187,3 +369,17 @@ jobs:
           path: verify-output/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Required status check name on main (COMPLETED.md): aggregates the image pipeline.
+  image:
+    needs: [changes, image-build, image-zap, image-verify]
+    if: ${{ !cancelled() && (needs.changes.outputs.image == 'true' || needs.changes.result != 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify all image jobs passed
+        run: |
+          if [ "${{ needs.changes.result }}" != "success" ] || [ "${{ needs.image-build.result }}" != "success" ] || [ "${{ needs.image-zap.result }}" != "success" ] || [ "${{ needs.image-verify.result }}" != "success" ]; then
+            echo "changes=${{ needs.changes.result }} image-build=${{ needs.image-build.result }} image-zap=${{ needs.image-zap.result }} image-verify=${{ needs.image-verify.result }}"
+            exit 1
+          fi

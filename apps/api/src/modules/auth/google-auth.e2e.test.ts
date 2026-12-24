@@ -7,7 +7,18 @@ import * as jose from 'jose';
 import * as client from 'openid-client';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type GoogleTarget,
+  ORACLE_BASE_URL,
+  oracleClock,
+  oracleDb,
+  oracleHttp,
+  oracleOtp,
+  startEsmsStub,
+  startGoogleStub,
+} from '../../../test/oracle-target.js';
 import { AppModule } from '../../app.module.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
 import { setupApp } from '../../setup-app.js';
 import { Clock } from '../database/clock.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -30,14 +41,23 @@ import {
 const at = (time: string) => new Date(`2026-10-17T${time}+07:00`);
 let now = at('10:00:00');
 const clock = { now: () => now };
+/** NestJS reads this clock in process. The Rust server takes it through its test route. */
+async function setNow(value: Date): Promise<void> {
+  now = value;
+  await oracleClock.set(value);
+}
 
 const CLIENT_ID = 'test-google-client-id';
 const CLIENT_SECRET = 'test-google-client-secret';
 const REDIRECT_URI = 'http://localhost:3000/api/auth/google/callback';
 
-let app: INestApplication;
-let db: PrismaService;
-let otpService: OtpService;
+let app: INestApplication | undefined;
+let db: PrismaClient;
+let otpService: Pick<OtpService, 'issue' | 'consume'>;
+/** The in-process service. Undefined with ORACLE_BASE_URL. */
+let nestOtp: OtpService | undefined;
+let esms: Awaited<ReturnType<typeof startEsmsStub>>;
+let google: Awaited<ReturnType<typeof startGoogleStub>>;
 let privateKey: jose.CryptoKey;
 let jwk: jose.JWK;
 let mockOidcConfig: client.Configuration;
@@ -69,6 +89,46 @@ function getCookie(res: request.Response, name: string): string | undefined {
   return undefined;
 }
 
+const SERVER_METADATA: client.ServerMetadata = {
+  issuer: 'https://accounts.google.com',
+  authorization_endpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
+  token_endpoint: 'https://oauth2.googleapis.com/token',
+  jwks_uri: 'https://www.googleapis.com/oauth2/v3/certs',
+  response_types_supported: ['code'],
+  id_token_signing_alg_values_supported: ['RS256'],
+  subject_types_supported: ['public'],
+};
+
+async function tokenReply(): Promise<Response> {
+  if (tokenEndpointStatus !== 200) {
+    return new Response('Token error', { status: tokenEndpointStatus });
+  }
+  const signed = await makeIdToken(nextIdTokenPayload ?? { sub: 'g-default' });
+  return new Response(
+    JSON.stringify({
+      access_token: 'mock-access-token',
+      token_type: 'Bearer',
+      id_token: signed,
+    }),
+    {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    },
+  );
+}
+
+/** Puts the Rust server on the Google setup of this suite, with the given changes. */
+async function useTestGoogle(changes: Partial<GoogleTarget> = {}): Promise<void> {
+  await google!.configure({
+    enabled: true,
+    clientId: CLIENT_ID,
+    clientSecret: CLIENT_SECRET,
+    redirectUri: REDIRECT_URI,
+    provider: { ...SERVER_METADATA, token_endpoint: `${google!.url}/token` },
+    ...changes,
+  });
+}
+
 beforeAll(async () => {
   const pair = await jose.generateKeyPair('RS256');
   privateKey = pair.privateKey;
@@ -77,38 +137,22 @@ beforeAll(async () => {
   jwk.alg = 'RS256';
   jwk.use = 'sig';
 
-  const serverMetadata: client.ServerMetadata = {
-    issuer: 'https://accounts.google.com',
-    authorization_endpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
-    token_endpoint: 'https://oauth2.googleapis.com/token',
-    jwks_uri: 'https://www.googleapis.com/oauth2/v3/certs',
-    response_types_supported: ['code'],
-    id_token_signing_alg_values_supported: ['RS256'],
-    subject_types_supported: ['public'],
-  };
+  if (ORACLE_BASE_URL) {
+    db = oracleDb();
+    otpService = oracleOtp();
+    esms = await startEsmsStub((phone, code) => fakeOtpSender.send(phone, code, 'sms'));
+    google = await startGoogleStub(tokenReply);
+    await useTestGoogle();
+    return;
+  }
 
-  mockOidcConfig = new client.Configuration(serverMetadata, CLIENT_ID, CLIENT_SECRET);
+  mockOidcConfig = new client.Configuration(SERVER_METADATA, CLIENT_ID, CLIENT_SECRET);
   client.allowInsecureRequests(mockOidcConfig);
 
-  mockOidcConfig[client.customFetch] = async (url, options) => {
+  mockOidcConfig[client.customFetch] = async (url) => {
     const urlStr = url.toString();
     if (urlStr === 'https://oauth2.googleapis.com/token') {
-      if (tokenEndpointStatus !== 200) {
-        return new Response('Token error', { status: tokenEndpointStatus });
-      }
-      const nonce = (options?.body as any)?.toString();
-      const signed = await makeIdToken(nextIdTokenPayload ?? { sub: 'g-default' });
-      return new Response(
-        JSON.stringify({
-          access_token: 'mock-access-token',
-          token_type: 'Bearer',
-          id_token: signed,
-        }),
-        {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        },
-      );
+      return tokenReply();
     }
     if (urlStr === 'https://www.googleapis.com/oauth2/v3/certs') {
       return new Response(JSON.stringify({ keys: [jwk] }), {
@@ -138,15 +182,20 @@ beforeAll(async () => {
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
   db = app.get(PrismaService);
+  nestOtp = app.get(OtpService);
   otpService = app.get(OtpService);
 });
 
 afterAll(async () => {
+  await esms?.close();
+  await google?.close();
+  await oracleClock.set(null);
   await app?.close();
+  if (ORACLE_BASE_URL) await db?.$disconnect();
 });
 
 beforeEach(async () => {
-  now = at('10:00:00');
+  await setNow(at('10:00:00'));
   vi.restoreAllMocks();
   tokenEndpointStatus = 200;
   nextIdTokenPayload = null;
@@ -187,7 +236,42 @@ async function makeIdToken(claims: {
   return await builder.sign(privateKey);
 }
 
-const http = () => request(app.getHttpServer());
+const http = () => oracleHttp(app)();
+
+/** Starts the requests, and holds each one at its code check until both are there. */
+async function togetherAtTheCode(send: () => Array<PromiseLike<request.Response>>): Promise<request.Response[]> {
+  if (nestOtp) {
+    const verifyCode = nestOtp.verifyCode.bind(nestOtp);
+    let arrived = 0;
+    let release!: () => void;
+    const barrier = new Promise<void>((resolve) => (release = resolve));
+    const spy = vi.spyOn(nestOtp, 'verifyCode').mockImplementation(async (...args) => {
+      if (++arrived === 2) release();
+      await barrier;
+      return verifyCode(...args);
+    });
+    const replies = await Promise.all(send());
+    spy.mockRestore();
+    expect(arrived).toBe(2);
+    return replies;
+  }
+  // The Rust server: a row lock stops both requests at the attempt counter.
+  let replies: Promise<request.Response[]> | undefined;
+  await db.$transaction(async (tx) => {
+    await tx.$queryRawUnsafe('SELECT 1 AS held FROM "PhoneOtp" FOR UPDATE');
+    replies = Promise.all(send());
+    await vi.waitFor(
+      async () => {
+        const [{ blocked }] = await db.$queryRaw<{ blocked: number }[]>`
+          SELECT count(*)::int AS blocked FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'UPDATE "PhoneOtp"%'`;
+        expect(blocked).toBe(2);
+      },
+      { timeout: 5000, interval: 20 },
+    );
+  });
+  return replies!;
+}
 
 describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
   it('AC-1: Không có User với sub "g-111"', async () => {
@@ -755,6 +839,30 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
   });
 
   it('AC-19: GOOGLE_CLIENT_ID không có trong môi trường', async () => {
+    const expectGoogleOff = async (dHttp: () => ReturnType<typeof request>) => {
+      const provRes = await dHttp().get('/api/auth/providers').expect(200);
+      expect(provRes.body).toEqual({ google: false });
+
+      await dHttp().get('/api/auth/google/start').expect(404);
+      await dHttp().post('/api/auth/google/link-start').expect(404);
+      await dHttp().get('/api/auth/google/callback').expect(404);
+      await dHttp().get('/api/auth/google/pending').expect(404);
+      await dHttp().post('/api/auth/google/otp').expect(404);
+      await dHttp().post('/api/auth/google/complete').expect(404);
+      await dHttp().post('/api/auth/google/verify').expect(404);
+      await dHttp().post('/api/auth/google/unlink').expect(404);
+    };
+
+    if (ORACLE_BASE_URL) {
+      await useTestGoogle({ enabled: false });
+      try {
+        await expectGoogleOff(http);
+      } finally {
+        await useTestGoogle();
+      }
+      return;
+    }
+
     // Test disabled module behavior
     const disabledModule = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(GOOGLE_CONFIG)
@@ -766,24 +874,42 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
     const disabledApp = setupApp(disabledModule.createNestApplication());
     await disabledApp.init();
 
-    const dHttp = () => request(disabledApp.getHttpServer());
-
-    const provRes = await dHttp().get('/api/auth/providers').expect(200);
-    expect(provRes.body).toEqual({ google: false });
-
-    await dHttp().get('/api/auth/google/start').expect(404);
-    await dHttp().post('/api/auth/google/link-start').expect(404);
-    await dHttp().get('/api/auth/google/callback').expect(404);
-    await dHttp().get('/api/auth/google/pending').expect(404);
-    await dHttp().post('/api/auth/google/otp').expect(404);
-    await dHttp().post('/api/auth/google/complete').expect(404);
-    await dHttp().post('/api/auth/google/verify').expect(404);
-    await dHttp().post('/api/auth/google/unlink').expect(404);
+    await expectGoogleOff(() => request(disabledApp.getHttpServer()));
 
     await disabledApp.close();
   });
 
   it('discovery failure redirects /google/start to /?google_error=config and returns 503 for link-start', async () => {
+    const expectConfigError = async (dHttp: () => ReturnType<typeof request>) => {
+      const startRes = await dHttp().get('/api/auth/google/start').expect(302);
+      expect(startRes.headers.location).toBe('/?google_error=config');
+
+      const user = await db.user.create({
+        data: {
+          name: 'DiscUser',
+          phone: '0909998877',
+          passwordHash: await hash('password123'),
+        },
+      });
+      const sessionCookie = issueSession(user.id, now);
+
+      await dHttp()
+        .post('/api/auth/google/link-start')
+        .set('Cookie', `session=${sessionCookie}`)
+        .send({ password: 'password123' })
+        .expect(503);
+    };
+
+    if (ORACLE_BASE_URL) {
+      await useTestGoogle({ provider: undefined, discoveryUrl: `${google!.url}/discovery` });
+      try {
+        await expectConfigError(http);
+      } finally {
+        await useTestGoogle();
+      }
+      return;
+    }
+
     const origFetch = global.fetch;
     global.fetch = vi.fn().mockRejectedValue(new Error('Discovery unreachable'));
     try {
@@ -804,25 +930,7 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
       const discApp = setupApp(discModule.createNestApplication());
       await discApp.init();
 
-      const dHttp = () => request(discApp.getHttpServer());
-
-      const startRes = await dHttp().get('/api/auth/google/start').expect(302);
-      expect(startRes.headers.location).toBe('/?google_error=config');
-
-      const user = await db.user.create({
-        data: {
-          name: 'DiscUser',
-          phone: '0909998877',
-          passwordHash: await hash('password123'),
-        },
-      });
-      const sessionCookie = issueSession(user.id, now);
-
-      await dHttp()
-        .post('/api/auth/google/link-start')
-        .set('Cookie', `session=${sessionCookie}`)
-        .send({ password: 'password123' })
-        .expect(503);
+      await expectConfigError(() => request(discApp.getHttpServer()));
 
       await discApp.close();
     } finally {
@@ -959,31 +1067,16 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
     await otpService.issue('0901112233', 'google_signup');
     const [, code] = vi.mocked(fakeOtpSender.send).mock.calls[0];
 
+    const complete = (pending: string, name: string) =>
+      http()
+        .post('/api/auth/google/complete')
+        .set('Cookie', `google_pending=${pending}`)
+        .send({ name, phone: '0901112233', code, consent: true });
+
     // Both requests pass the phone lookup before either creates the user, or a fast first
     // request makes the second one a 409 and the race on the code never runs.
-    const verifyCode = otpService.verifyCode.bind(otpService);
-    let arrived = 0;
-    let release!: () => void;
-    const barrier = new Promise<void>((resolve) => (release = resolve));
-    const spy = vi.spyOn(otpService, 'verifyCode').mockImplementation(async (...args) => {
-      if (++arrived === 2) release();
-      await barrier;
-      return verifyCode(...args);
-    });
+    const [r1, r2] = await togetherAtTheCode(() => [complete(p1, 'Lan 1'), complete(p2, 'Lan 2')]);
 
-    const [r1, r2] = await Promise.all([
-      http()
-        .post('/api/auth/google/complete')
-        .set('Cookie', `google_pending=${p1}`)
-        .send({ name: 'Lan 1', phone: '0901112233', code, consent: true }),
-      http()
-        .post('/api/auth/google/complete')
-        .set('Cookie', `google_pending=${p2}`)
-        .send({ name: 'Lan 2', phone: '0901112233', code, consent: true }),
-    ]);
-    spy.mockRestore();
-
-    expect(arrived).toBe(2);
     const statuses = [r1.status, r2.status].sort();
     expect(statuses).toEqual([201, 400]);
 
@@ -1098,11 +1191,11 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
       exp: now.getTime() + 30 * 60_000,
     });
 
-    now = at('10:00:00');
+    await setNow(at('10:00:00'));
     await otpService.issue('0901112233', 'google_signup');
     const [, code] = vi.mocked(fakeOtpSender.send).mock.calls[0];
 
-    now = at('10:05:01');
+    await setNow(at('10:05:01'));
     const res = await http()
       .post('/api/auth/google/complete')
       .set('Cookie', `google_pending=${pending}`)
@@ -1121,7 +1214,7 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
       exp: now.getTime() + 30 * 60_000,
     });
 
-    now = at('10:00:00');
+    await setNow(at('10:00:00'));
     await http()
       .post('/api/auth/google/otp')
       .set('Cookie', `google_pending=${pending}`)
@@ -1129,14 +1222,14 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
       .expect(200);
     const [, code1] = vi.mocked(fakeOtpSender.send).mock.calls[0];
 
-    now = at('10:00:30');
+    await setNow(at('10:00:30'));
     await http()
       .post('/api/auth/google/otp')
       .set('Cookie', `google_pending=${pending}`)
       .send({ purpose: 'google_signup', phone: '0901112233', consent: true })
       .expect(429);
 
-    now = at('10:01:01');
+    await setNow(at('10:01:01'));
     await http()
       .post('/api/auth/google/otp')
       .set('Cookie', `google_pending=${pending}`)
@@ -1153,7 +1246,7 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
 
   it('AC-30: Số 0901112233 đã nhận 5 mã trong giờ này', async () => {
     for (let i = 0; i < 5; i++) {
-      now = new Date(at('10:00:00').getTime() + i * 65_000);
+      await setNow(new Date(at('10:00:00').getTime() + i * 65_000));
       const pending = issueSignedJson(GOOGLE_PENDING_COOKIE, {
         typ: 'google_pending',
         sub: `g-sub-${i}`,
@@ -1170,7 +1263,7 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
     }
     expect(fakeOtpSender.send).toHaveBeenCalledTimes(5);
 
-    now = new Date(at('10:00:00').getTime() + 5 * 65_000);
+    await setNow(new Date(at('10:00:00').getTime() + 5 * 65_000));
     const pending6 = issueSignedJson(GOOGLE_PENDING_COOKIE, {
       typ: 'google_pending',
       sub: 'g-sub-5',
@@ -1659,7 +1752,8 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
     expect(res.body.message).toBe('Không gửi được mã. Thử lại sau');
     expect(fakeOtpSender.send).not.toHaveBeenCalled();
 
-    expect(warnSpy).toHaveBeenCalledWith('otp daily cap reached');
+    // The Rust server logs in its own process, so the spy sees nothing there.
+    if (!ORACLE_BASE_URL) expect(warnSpy).toHaveBeenCalledWith('otp daily cap reached');
     for (const call of warnSpy.mock.calls) {
       const text = call.map((arg) => (typeof arg === 'object' ? JSON.stringify(arg) : String(arg))).join(' ');
       expect(text).not.toContain('0901112233');
@@ -1668,16 +1762,16 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
 
   it('AC-44: Số 0901112233 đã nhận 4 mã trong giờ này, gửi từ cookie và IP khác của Lan. Mã thứ 5 gửi lúc 10:00', async () => {
     for (let i = 1; i <= 4; i++) {
-      now = at(`09:5${i}:00`);
+      await setNow(at(`09:5${i}:00`));
       await otpService.issue('0901112233', 'google_signup');
     }
 
-    now = at('10:00:00');
+    await setNow(at('10:00:00'));
     await otpService.issue('0901112233', 'google_signup');
     const [, code5] = vi.mocked(fakeOtpSender.send).mock.calls[4];
 
     // Lan xin mã lần nữa lúc 10:02
-    now = at('10:02:00');
+    await setNow(at('10:02:00'));
     const pending = issueSignedJson(GOOGLE_PENDING_COOKIE, {
       typ: 'google_pending',
       sub: 'g-111',
@@ -1693,7 +1787,7 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
       .expect(429);
 
     // Mã gửi lúc 10:00 vẫn dùng được tới 10:05
-    now = at('10:04:59');
+    await setNow(at('10:04:59'));
     await http()
       .post('/api/auth/google/complete')
       .set('Cookie', `google_pending=${pending}`)
@@ -1904,7 +1998,7 @@ describe('Google Auth flow and OTP endpoints (F-004 AC-1 to AC-47)', () => {
       .expect(429);
 
     // After the otp-ip window ends (move the clock 61 minutes)
-    now = new Date(now.getTime() + 61 * 60_000);
+    await setNow(new Date(now.getTime() + 61 * 60_000));
 
     const pAfter = issueSignedJson(GOOGLE_PENDING_COOKIE, {
       typ: 'google_pending',

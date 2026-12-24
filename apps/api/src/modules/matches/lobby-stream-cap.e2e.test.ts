@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
+import { ORACLE_BASE_URL, oracleLobbyCaps } from '../../../test/oracle-target.js';
 
 // Over the cap, GET /api/matches/stream answers 200 with one ping that carries `retry:`, and then ends.
 // A 503 would make EventSource give up, so a viewer past the cap would never get live updates again.
@@ -13,7 +14,7 @@ const OPEN_RETRY = 'retry: 3000\n';
 const FULL_RETRY = 'retry: 30000\n';
 
 let app: INestApplication;
-let port = 0;
+let base = ORACLE_BASE_URL ?? '';
 // Every request is closed in afterAll, so a failed assertion cannot leave an open stream that makes app.close() wait.
 const requests: http.ClientRequest[] = [];
 
@@ -23,13 +24,15 @@ beforeAll(async () => {
   app = setupApp(mod.createNestApplication());
   await app.listen(0);
   const address = app.getHttpServer().address();
-  port = typeof address === 'object' && address ? address.port : 0;
+  base ||= `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
+  await oracleLobbyCaps(1);
 });
 
 afterAll(async () => {
   delete process.env.LOBBY_STREAM_MAX;
   delete process.env.LOBBY_STREAM_MAX_PER_IP;
   for (const request of requests) request.destroy();
+  await oracleLobbyCaps();
   await app?.close();
 });
 
@@ -40,7 +43,7 @@ function read(waitMs: number, ip?: string): Promise<{ reply: Reply; request: htt
   return new Promise((resolve, reject) => {
     const reply: Reply = { status: undefined, contentType: '', body: '', ended: false };
     const headers = ip ? { 'X-Forwarded-For': ip } : undefined;
-    const request = http.get(`http://127.0.0.1:${port}/api/matches/stream`, { headers }, (res) => {
+    const request = http.get(`${base}/api/matches/stream`, { headers }, (res) => {
       reply.status = res.statusCode;
       reply.contentType = String(res.headers['content-type'] ?? '');
       const timer = setTimeout(() => resolve({ reply, request }), waitMs);
@@ -87,6 +90,7 @@ describe('lobby stream cap over HTTP', () => {
   it('caps a single IP without refusing another IP over HTTP', async () => {
     process.env.LOBBY_STREAM_MAX = '4';
     process.env.LOBBY_STREAM_MAX_PER_IP = '1';
+    await oracleLobbyCaps(4, 1);
     try {
       const ipA = await read(300, '203.0.113.71');
       expect(ipA.reply.ended).toBe(false);
@@ -105,6 +109,7 @@ describe('lobby stream cap over HTTP', () => {
     } finally {
       process.env.LOBBY_STREAM_MAX = '1';
       delete process.env.LOBBY_STREAM_MAX_PER_IP;
+      await oracleLobbyCaps(1);
     }
   });
 });

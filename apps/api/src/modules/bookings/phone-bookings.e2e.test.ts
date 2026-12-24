@@ -9,20 +9,20 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 // Data of brief F-007: Bình runs "Cầu lông A" (06:00-23:00, "Sân 1" and "Sân 2" at 80.000đ and 120.000đ),
 // Dũng runs "Cầu lông B" with its own "Sân 1". Now is 20/11/2026 10:00, and every time below is on that day.
 const vn = (hhmm: string) => `2026-11-20T${hhmm}:00+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 const TAKEN = 'Khung giờ này vừa có người đặt';
 const MISSING = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const cookie = (who: string) => `session=${issueSession(ids[who], clock.now())}`;
+const http = () => oracleHttp(app)();
+const cookie = (who: string) => `session=${issueSession(ids[who], oracleClock.now())}`;
 const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', cookie(who)) : r);
 const enter = (who: string | null, start: string, end: string, extra: object = {}, court = 'A1') =>
   as(who)(http().post('/api/owner/bookings')).send({ courtId: ids[court] ?? court, startAt: vn(start), endAt: vn(end), ...extra });
@@ -31,18 +31,20 @@ const ask = (start: string, end: string) => as('An')(http().post('/api/bookings'
 const count = () => db.booking.count();
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
+  db = oracleDb();
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 beforeEach(async () => {
-  clock.at = new Date(vn('10:00'));
+  await oracleClock.set(new Date(vn('10:00')));
   await db.$executeRawUnsafe('TRUNCATE "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
   const passwordHash = await hash('test-password');
   const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
@@ -103,10 +105,10 @@ describe('POST /api/owner/bookings', () => {
   });
 
   it('AC-5: a request past its deadline expires, and the owner takes its slot', async () => {
-    clock.at = new Date(vn('14:00'));
+    await oracleClock.set(new Date(vn('14:00')));
     const request = await ask('17:00', '18:00').expect(201);
     expect(request.body.confirmDeadline).toBe(new Date(vn('16:00')).toISOString());
-    clock.at = new Date(vn('16:30'));
+    await oracleClock.set(new Date(vn('16:30')));
     const res = await enter('Bình', '17:00', '18:00').expect(201);
     expect(res.body.status).toBe('CONFIRMED');
     expect((await db.booking.findUniqueOrThrow({ where: { id: request.body.id } })).status).toBe('EXPIRED');
@@ -184,7 +186,7 @@ describe('POST /api/owner/bookings/:id/cancel', () => {
     const started = (await enter('Bình', '11:00', '12:00').expect(201)).body.id as string;
     const cancelled = (await enter('Bình', '17:00', '18:00').expect(201)).body.id as string;
     await cancel('Bình', cancelled).expect(200);
-    clock.at = new Date(vn('11:00'));
+    await oracleClock.set(new Date(vn('11:00')));
     for (const id of [started, cancelled]) expect((await cancel('Bình', id).expect(409)).body.message).toBe('Booking này không hủy được nữa');
     expect((await db.booking.findUniqueOrThrow({ where: { id: started } })).status).toBe('CONFIRMED');
   });

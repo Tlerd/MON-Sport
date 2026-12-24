@@ -4,8 +4,9 @@ import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
+import { ORACLE_BASE_URL, oracleClock, oracleDb, oracleOtp, startEsmsStub } from '../../../test/oracle-target.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
 import { keyedDigest } from '../auth/session.js';
-import { ThrottleService } from '../auth/throttle.service.js';
 import { Clock } from '../database/clock.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { assertOtpConfig } from './otp-config.js';
@@ -15,17 +16,28 @@ import { hashOtpCode, OtpService } from './otp.service.js';
 const at = (time: string) => new Date(`2026-10-17T${time}+07:00`);
 let now = at('10:00:00');
 const clock = { now: () => now };
+/** NestJS reads this clock in process. The Rust server takes it through its test route. */
+async function setNow(value: Date): Promise<void> {
+  now = value;
+  await oracleClock.set(value);
+}
 
-let app: INestApplication;
-let db: PrismaService;
-let otpService: OtpService;
-let throttleService: ThrottleService;
+let app: INestApplication | undefined;
+let db: PrismaClient;
+let otpService: Pick<OtpService, 'issue' | 'consume'>;
+let esms: Awaited<ReturnType<typeof startEsmsStub>>;
 
 const fakeOtpSender: OtpSender = {
   send: vi.fn().mockResolvedValue(undefined),
 };
 
 beforeAll(async () => {
+  if (ORACLE_BASE_URL) {
+    db = oracleDb();
+    otpService = oracleOtp();
+    esms = await startEsmsStub((phone, code) => fakeOtpSender.send(phone, code, 'sms'));
+    return;
+  }
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(Clock)
     .useValue(clock)
@@ -36,15 +48,17 @@ beforeAll(async () => {
   await app.init();
   db = app.get(PrismaService);
   otpService = app.get(OtpService);
-  throttleService = app.get(ThrottleService);
 });
 
 afterAll(async () => {
+  await esms?.close();
+  await oracleClock.set(null);
   await app?.close();
+  if (ORACLE_BASE_URL) await db?.$disconnect();
 });
 
 beforeEach(async () => {
-  now = at('10:00:00');
+  await setNow(at('10:00:00'));
   vi.restoreAllMocks();
   fakeOtpSender.send = vi.fn().mockResolvedValue(undefined);
   await db.$executeRawUnsafe('TRUNCATE "PhoneOtp", "AuthThrottle", "DevOtpOutbox", "User" CASCADE');
@@ -74,7 +88,7 @@ describe('OTP service', () => {
     await otpService.issue('0901112233', 'google_signup');
     const [, code1] = vi.mocked(fakeOtpSender.send).mock.calls[0];
 
-    now = at('10:00:30');
+    await setNow(at('10:00:30'));
     let error: any;
     try {
       await otpService.issue('0901112233', 'google_signup');
@@ -97,7 +111,7 @@ describe('OTP service', () => {
     await otpService.issue('0901112233', 'google_signup');
     const [, code1] = vi.mocked(fakeOtpSender.send).mock.calls[0];
 
-    now = at('10:01:01');
+    await setNow(at('10:01:01'));
     await otpService.issue('0901112233', 'google_signup');
     const [, code2] = vi.mocked(fakeOtpSender.send).mock.calls[1];
     expect(code1).not.toBe(code2);
@@ -160,7 +174,7 @@ describe('OTP service', () => {
     await otpService.issue('0901112233', 'google_signup');
     const [, code] = vi.mocked(fakeOtpSender.send).mock.calls[0];
 
-    now = at('10:05:01');
+    await setNow(at('10:05:01'));
     let err: any;
     try {
       await db.$transaction((tx) => otpService.consume(tx, '0901112233', 'google_signup', code));
@@ -214,14 +228,14 @@ describe('OTP service', () => {
   it('otp-phone refusal keeps the earlier code', async () => {
     let lastCode = '';
     for (let i = 0; i < 5; i++) {
-      now = new Date(at('10:00:00').getTime() + i * 65_000);
+      await setNow(new Date(at('10:00:00').getTime() + i * 65_000));
       await otpService.issue('0901112233', 'google_signup');
       lastCode = vi.mocked(fakeOtpSender.send).mock.calls[i][1];
     }
     expect(fakeOtpSender.send).toHaveBeenCalledTimes(5);
 
     // 6th attempt within the hour fails due to otp-phone limit (5 per hour)
-    now = new Date(at('10:00:00').getTime() + 5 * 65_000);
+    await setNow(new Date(at('10:00:00').getTime() + 5 * 65_000));
     let err6: any;
     try {
       await otpService.issue('0901112233', 'google_signup');
@@ -239,6 +253,7 @@ describe('OTP service', () => {
   it('daily cap 503 and the log has no phone', async () => {
     const prevCap = process.env.OTP_DAILY_CAP;
     process.env.OTP_DAILY_CAP = '2';
+    await esms?.setDailyCap(2);
     try {
       const warnSpy = vi.spyOn(Logger.prototype, 'warn');
       await otpService.issue('0901112201', 'google_signup');
@@ -252,13 +267,15 @@ describe('OTP service', () => {
       }
       expect(err.getStatus?.() ?? err.status).toBe(503);
       expect(err.getResponse?.() ?? err.message).toBe('Không gửi được mã. Thử lại sau');
-      expect(warnSpy).toHaveBeenCalledWith('otp daily cap reached');
+      // The Rust server logs in its own process, so the spy sees nothing there.
+      if (!ORACLE_BASE_URL) expect(warnSpy).toHaveBeenCalledWith('otp daily cap reached');
       for (const call of warnSpy.mock.calls) {
         expect(JSON.stringify(call)).not.toContain('0901112203');
       }
     } finally {
       if (prevCap !== undefined) process.env.OTP_DAILY_CAP = prevCap;
       else delete process.env.OTP_DAILY_CAP;
+      await esms?.setDailyCap();
     }
   });
 
@@ -336,9 +353,10 @@ describe('assertOtpConfig', () => {
   });
 });
 
-describe('senders', () => {
+// The NestJS sender classes. The Rust senders have their own tests in apps/api-rs/tests/otp.rs.
+describe.skipIf(!!ORACLE_BASE_URL)('senders', () => {
   it('DevOtpSender writes to DevOtpOutbox', async () => {
-    const devSender = new DevOtpSender(db);
+    const devSender = new DevOtpSender(app!.get(PrismaService));
     await devSender.send('0901112233', '123456', 'sms');
     const outbox = await db.devOtpOutbox.findFirst({ where: { phone: '0901112233' } });
     expect(outbox).not.toBeNull();

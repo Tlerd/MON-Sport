@@ -14,27 +14,28 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 const vn = (hhmm: string, day = '2026-11-20') => `${day}T${hhmm.length === 5 ? `${hhmm}:00` : hhmm}+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 const MISSING = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 let passwordHash: string;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
+const http = () => oracleHttp(app)();
+const nest = () => request(app.getHttpServer());
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
 
-const requestBooking = (who: string | null, body: Record<string, unknown>) => as(who)(http().post('/api/bookings')).send(body);
-const confirmBooking = (who: string | null, id: string) => as(who)(http().post(`/api/owner/bookings/${id}/confirm`));
-const rejectBooking = (who: string | null, id: string) => as(who)(http().post(`/api/owner/bookings/${id}/reject`));
-const cancelBooking = (who: string | null, id: string) => as(who)(http().post(`/api/bookings/${id}/cancel`));
-const openMatch = (who: string | null, body: Record<string, unknown>) => as(who)(http().post('/api/matches')).send(body);
-const joinMatch = (who: string | null, id: string) => as(who)(http().post(`/api/matches/${id}/join`));
-const leaveMatch = (who: string | null, id: string) => as(who)(http().post(`/api/matches/${id}/leave`));
-const cancelMatch = (who: string | null, id: string) => as(who)(http().post(`/api/matches/${id}/cancel`));
+const requestBooking = (who: string | null, body: Record<string, unknown>) => as(who)(nest().post('/api/bookings')).send(body);
+const confirmBooking = (who: string | null, id: string) => as(who)(nest().post(`/api/owner/bookings/${id}/confirm`));
+const rejectBooking = (who: string | null, id: string) => as(who)(nest().post(`/api/owner/bookings/${id}/reject`));
+const cancelBooking = (who: string | null, id: string) => as(who)(nest().post(`/api/bookings/${id}/cancel`));
+const openMatch = (who: string | null, body: Record<string, unknown>) => as(who)(nest().post('/api/matches')).send(body);
+const joinMatch = (who: string | null, id: string) => as(who)(nest().post(`/api/matches/${id}/join`));
+const leaveMatch = (who: string | null, id: string) => as(who)(nest().post(`/api/matches/${id}/leave`));
+const cancelMatch = (who: string | null, id: string) => as(who)(nest().post(`/api/matches/${id}/cancel`));
 const listNotifications = (who: string | null) => as(who)(http().get('/api/notifications'));
 const readNotification = (who: string | null, id: string) => as(who)(http().post(`/api/notifications/${id}/read`));
 const readAllNotifications = (who: string | null) => as(who)(http().post('/api/notifications/read-all'));
@@ -65,19 +66,21 @@ async function book(
 
 beforeAll(async () => {
   passwordHash = await hash('test-password');
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  db = oracleDb();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 describe('notifications in app (F-013)', () => {
   beforeEach(async () => {
-    clock.at = new Date(vn('10:00'));
+    await oracleClock.set(new Date(vn('10:00')));
     await db.$executeRawUnsafe('TRUNCATE "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
     const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
       db.user.create({ data: { name, phone, role, passwordHash } }).then((u) => (ids[name] = u.id));

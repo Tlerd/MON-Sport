@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { formatNotificationContent, isAllowedPushEndpoint, type NotificationType, type PushPayload } from '@monsport/shared';
 import pg from 'pg';
+import { matchesRoute, parseRustRoutes } from '../../rust-proxy.js';
 import { Clock } from '../database/clock.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { isValidVapid, PushSender, type PushVapid } from './push-sender.js';
@@ -39,6 +40,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   async onModuleInit(): Promise<void> {
+    if (matchesRoute(parseRustRoutes(process.env.RUST_ROUTES), '/api/push')) return;
     const vapid = readVapid();
     if (!vapid) {
       this.logger.log('Web Push is off');

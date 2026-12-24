@@ -16,19 +16,19 @@ import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../setup-app.js';
 import { issueSession } from '../auth/session.js';
 import { Clock } from '../database/clock.js';
-import { PrismaService } from '../database/prisma.service.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../../test/oracle-target.js';
 
 // Brief F-028 step 3. Data as in join-requests.e2e.test.ts: Bình runs "Cầu lông A". Users: An (host), Chi, Em, Giang, Hà.
 // Now is 20/11/2026 10:00 Asia/Ho_Chi_Minh.
 const vn = (hhmm: string, day = '2026-11-20') => `${day}T${hhmm.length === 5 ? `${hhmm}:00` : hhmm}+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaClient;
 let passwordHash: string;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`) : r);
+const http = () => oracleHttp(app)();
+const as = (who: string | null) => (r: request.Test) => (who ? r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`) : r);
 const openMatch = (who: string | null, body: Record<string, unknown>) => as(who)(http().post('/api/matches')).send(body);
 const cancelMatch = (who: string | null, id: string) => as(who)(http().post(`/api/matches/${id}/cancel`));
 const joinMatch = (who: string | null, id: string) => as(who)(http().post(`/api/matches/${id}/join`));
@@ -73,19 +73,21 @@ const matchOf = (matchId: string) => db.match.findUniqueOrThrow({ where: { id: m
 
 beforeAll(async () => {
   passwordHash = await hash('test-password');
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
+  db = oracleDb();
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
+  await db?.$disconnect();
 });
 
 describe('host approves and rejects join requests (F-028 step 3)', () => {
   beforeEach(async () => {
-    clock.at = new Date(vn('10:00'));
+    await oracleClock.set(new Date(vn('10:00')));
     await db.$executeRawUnsafe('TRUNCATE "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "User", "AuthThrottle" CASCADE');
     const user = (name: string, phone: string, role: 'ADMIN' | 'OWNER' | 'USER') =>
       db.user.create({ data: { name, phone, role, passwordHash } }).then((u) => (ids[name] = u.id));
@@ -186,7 +188,7 @@ describe('host approves and rejects join requests (F-028 step 3)', () => {
 
     const started = (await openApproval('20:00', '21:00')).matchId;
     await joinMatch('Em', started).expect(200);
-    clock.at = new Date(vn('20:30'));
+    await oracleClock.set(new Date(vn('20:30')));
     expect((await approve('An', started, 'Em').expect(409)).body.message).toBe(REQUEST_EXPIRED_MESSAGE);
     expect((await reject('An', started, 'Em').expect(409)).body.message).toBe(REQUEST_EXPIRED_MESSAGE);
     expect(await row(started, 'Em')).toMatchObject({ status: 'PENDING' });

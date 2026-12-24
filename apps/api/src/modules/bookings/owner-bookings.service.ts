@@ -11,6 +11,7 @@ import {
   type PaidAtVenueResponse,
   type RecurringPhoneBookingRequest,
   type RecurringPhoneBookingResponse,
+  InstantInput,
 } from '@monsport/shared';
 import { type Booking, Prisma } from '../../generated/prisma/client.js';
 import { Clock } from '../database/clock.js';
@@ -32,6 +33,8 @@ import {
 } from './booking-sync.js';
 import { toOwnerView, toView, UP_TO_YEAR_9999 } from './booking-views.js';
 import { assertScope, matchesScope, type VenueScope } from './venue-scope.js';
+
+const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class OwnerBookingsService {
@@ -66,6 +69,8 @@ export class OwnerBookingsService {
     creatorId: string,
     input: RecurringPhoneBookingRequest,
   ): Promise<RecurringPhoneBookingResponse> {
+    const lastEnd = new Date(Date.parse(input.endAt) + (input.weeks - 1) * ONE_WEEK_MS);
+    if (!InstantInput.safeParse(lastEnd.toISOString()).success) throw new BadRequestException('Dữ liệu đặt sân không hợp lệ');
     const now = this.clock.now();
     const startAt = new Date(input.startAt);
     const endAt = new Date(input.endAt);
@@ -88,7 +93,6 @@ export class OwnerBookingsService {
     firstEnd: Date,
     now: Date,
   ): Promise<RecurringPhoneBookingResponse> {
-    const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
     const occurrences = Array.from({ length: input.weeks }, (_, k) => ({
       startAt: new Date(firstStart.getTime() + k * ONE_WEEK_MS),
       endAt: new Date(firstEnd.getTime() + k * ONE_WEEK_MS),
