@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
+import { migrateIfNeeded } from './migrate-if-needed.js';
 import { assertSessionSecret } from './modules/auth/session.js';
 import { assertGoogleConfig } from './modules/auth/google.config.js';
 import { assertOtpConfig } from './modules/otp/otp-config.js';
@@ -12,6 +13,7 @@ import { setupApp } from './setup-app.js';
 assertSessionSecret();
 assertOtpConfig();
 assertGoogleConfig();
+if (process.env.MIGRATE_ON_START) await migrateIfNeeded();
 const app = setupApp(await NestFactory.create<NestExpressApplication>(AppModule));
 const rustRoutes = parseRustRoutes(process.env.RUST_ROUTES);
 if (rustRoutes.length > 0) {

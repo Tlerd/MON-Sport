@@ -24,7 +24,7 @@ import {
   insertUnderLock,
   NOT_CANCELLABLE,
 } from './booking-sync.js';
-import { toMyView, toView } from './booking-views.js';
+import { toMyView, toView, UP_TO_YEAR_9999 } from './booking-views.js';
 
 @Injectable()
 export class BookingsService {
@@ -83,7 +83,7 @@ export class BookingsService {
     };
     await retryOnDeadlock(syncMine, BUSY);
     const rows = await this.prisma.booking.findMany({
-      where: { createdById: userId },
+      where: { createdById: userId, endAt: UP_TO_YEAR_9999 },
       include: { court: { include: { venue: true } }, match: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });

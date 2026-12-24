@@ -249,6 +249,15 @@ describe('MCP tool layer (F-036)', () => {
       expect(await db.booking.count()).toBe(0);
     });
 
+    it('AC-1: request_booking in year 10000 is an error, never reaches the service, and stores nothing', async () => {
+      const spy = vi.spyOn(app.get(BookingsService), 'request');
+      const input = { courtId: ids.F1, startAt: '9999-12-31T13:00:00-23:00', endAt: '9999-12-31T14:00:00-23:00' };
+      const res = await tool('An', 'request_booking', input).catch((e: Error): Called => ({ isError: true, text: e.message, data: undefined }));
+      expect(res.isError).toBe(true);
+      expect(spy).not.toHaveBeenCalled();
+      expect(await db.booking.count()).toBe(0);
+    });
+
     it('AC-8: 5 users request one slot at once: one wins, four get "Khung giờ này vừa có người đặt"', async () => {
       const input = { courtId: ids.F1, startAt: vn('18:00', '2026-12-01'), endAt: vn('19:00', '2026-12-01') };
       const results = await Promise.all(['An', 'Bao', 'Chi', 'Dung', 'Em'].map((who) => tool(who, 'request_booking', input)));

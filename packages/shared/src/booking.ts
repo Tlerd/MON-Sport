@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { InstantInput } from './time-input.ts';
 
 export const Role = z.enum(['ADMIN', 'OWNER', 'USER', 'STAFF']);
 export type Role = z.infer<typeof Role>;
@@ -53,8 +54,8 @@ export type VenueView = z.infer<typeof VenueView>;
 
 export const CreateBookingRequest = z.object({
   courtId: z.uuid(),
-  startAt: Instant,
-  endAt: Instant,
+  startAt: InstantInput,
+  endAt: InstantInput,
 });
 export type CreateBookingRequest = z.infer<typeof CreateBookingRequest>;
 

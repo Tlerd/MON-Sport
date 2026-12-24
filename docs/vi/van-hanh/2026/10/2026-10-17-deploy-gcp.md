@@ -2,11 +2,11 @@
 style: ste80
 lang: vi
 ---
-<!-- vi: translated from docs/en/van-hanh/2026/10/2026-10-17-deploy-gcp.md sha256:6def392baa04. Edit the English file, then run pnpm docs:vi. -->
+<!-- vi: translated from docs/en/van-hanh/2026/10/2026-10-17-deploy-gcp.md sha256:37a537b7eead. Edit the English file, then run pnpm docs:vi. -->
 
 # Triển khai MONSPORT lên Google Cloud
 
-Tài liệu này triển khai bản build trên `main` lên Google Cloud để kiểm thử. Một dịch vụ Cloud Run chạy cả API và trang web. Cloud SQL chạy PostgreSQL 18. Secret Manager lưu chuỗi kết nối, khóa phiên, các khóa Web Push VAPID (mục 7b), khóa Google và các khóa eSMS (mục 7c). Lý do cho lựa chọn này nằm trong `docs/en/adr/2026/10/2026-10-17-0003-google-cloud-run-cloud-sql.md`.
+Tài liệu này hướng dẫn triển khai bản dựng trên nhánh `main` lên Google Cloud để kiểm thử. Một dịch vụ Cloud Run chạy cả API và trang web. Cloud SQL chạy PostgreSQL 18. Secret Manager lưu chuỗi kết nối, khóa phiên, các khóa Web Push VAPID (mục 7b), khóa Google và các khóa eSMS (mục 7c). Lý do cho lựa chọn này nằm trong `docs/en/adr/2026/10/2026-10-17-0003-google-cloud-run-cloud-sql.md`.
 
 Chạy các lệnh trong PowerShell, tại `D:\MON-Sport`, trên nhánh `main`. Thay `<...>` bằng giá trị của bạn.
 
@@ -25,7 +25,7 @@ gcloud projects create $Project
 gcloud config set project $Project
 ```
 
-Mở `https://console.cloud.google.com/billing/linkedaccount?project=<project>` và liên kết một tài khoản thanh toán. Các bước tiếp theo yêu cầu phải có thanh toán.
+Mở `https://console.cloud.google.com/billing/linkedaccount?project=<project>` và liên kết một tài khoản thanh toán. Các bước tiếp theo yêu cầu bật thanh toán.
 
 Tạo một ngân sách kèm cảnh báo tại `Billing > Budgets & alerts`, ví dụ 10 USD mỗi tháng. Cloud SQL tính phí theo giờ, ngay cả khi không có ai sử dụng.
 
@@ -37,7 +37,7 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregi
 
 ## 4. Tạo cơ sở dữ liệu
 
-PostgreSQL 16 trở lên sử dụng phiên bản Enterprise Plus theo mặc định, phiên bản này rất đắt. Hãy chỉ định `--edition=ENTERPRISE` và bậc máy nhỏ nhất.
+PostgreSQL 16 trở lên mặc định dùng phiên bản Enterprise Plus, khá đắt. Chỉ định `--edition=ENTERPRISE` và cấu hình máy nhỏ nhất.
 
 ```powershell
 gcloud sql instances create monsport-db --database-version=POSTGRES_18 --edition=ENTERPRISE --tier=db-f1-micro --region=$Region --storage-size=10 --storage-auto-increase
@@ -47,9 +47,9 @@ gcloud sql users create monsport --instance=monsport-db --password=$DbPass
 $Conn = gcloud sql instances describe monsport-db --format="value(connectionName)"
 ```
 
-Nếu `db-f1-micro` bị từ chối, hãy thay `--tier=db-f1-micro` bằng `--cpu=1 --memory=3840MB`.
+Nếu `db-f1-micro` bị từ chối, thay `--tier=db-f1-micro` bằng `--cpu=1 --memory=3840MB`.
 
-Từ ngày 18/10/2026, instance `monsport-db` có các lớp bảo vệ sau:
+Từ ngày 18/10/2026, instance `monsport-db` có các cơ chế bảo vệ sau:
 
 - 7 bản sao lưu hằng ngày, bắt đầu lúc 02:00 (giờ `Asia/Ho_Chi_Minh`).
 - Khôi phục theo thời điểm (PITR), lưu giữ trong 7 ngày.
@@ -71,9 +71,9 @@ Remove-Item $Tmp
 
 Không dán hai giá trị này vào chat, issue hoặc commit.
 
-## 6. Cấp quyền cho tài khoản dịch vụ
+## 6. Cấp quyền cho service account
 
-Cloud Run và Cloud Build sử dụng tài khoản dịch vụ Compute Engine mặc định.
+Cloud Run và Cloud Build sử dụng Compute Engine service account mặc định.
 
 ```powershell
 $Sa = "$(gcloud projects describe $Project --format='value(projectNumber)')-compute@developer.gserviceaccount.com"
@@ -88,13 +88,13 @@ foreach ($Role in "roles/cloudsql.client", "roles/secretmanager.secretAccessor",
 gcloud run deploy monsport --source . --region=$Region --allow-unauthenticated --add-cloudsql-instances=$Conn --update-secrets="DATABASE_URL=monsport-database-url:latest,SESSION_SECRET=monsport-session-secret:latest" --memory=512Mi --max-instances=2 --concurrency=60
 ```
 
-`--concurrency=60` giới hạn số yêu cầu mà một instance giữ cùng một lúc. Mặc định là 80. Mỗi instance có một pool gồm 6 kết nối cơ sở dữ liệu (`prisma.service.ts`), vì vậy các yêu cầu dư sẽ chờ trong pool.
+`--concurrency=60` giới hạn số lượng request mà một instance xử lý cùng lúc. Mặc định là 80. Mỗi instance có một pool gồm 6 kết nối cơ sở dữ liệu (`prisma.service.ts`), nên các request dư ra sẽ đợi trong pool.
 
-Mỗi người xem sảnh chờ giữ một vị trí trong suốt thời gian kết nối luồng. API giới hạn 40 luồng mỗi instance (biến `LOBBY_STREAM_MAX`), vì vậy còn lại 20 vị trí cho các yêu cầu đặt sân. Người xem thứ 41 nhận một luồng trả về trạng thái 200, có một sự kiện `ping` với `retry: 30000`, và sau đó kết thúc. Trình duyệt tự động kết nối lại sau 30 giây. Trình duyệt giữ giá trị `retry` cuối cùng. Do đó, lần ping đầu tiên cho mỗi người xem sẽ đặt lại `retry: 3000`. Bằng cách đó, lần ngắt luồng Cloud Run tiếp theo chỉ mất khoảng 3 giây. Trạng thái 503 không được dùng ở đây, vì `EventSource` dừng hoàn toàn sau bất kỳ trạng thái nào khác 200.
+Mỗi người xem sảnh chờ giữ một slot trong suốt thời gian kết nối stream. API giới hạn 40 stream mỗi instance (biến `LOBBY_STREAM_MAX`), nên còn lại 20 slot cho các request đặt sân. Người xem thứ 41 nhận một stream trả về trạng thái 200, có một sự kiện `ping` với `retry: 30000`, rồi kết thúc. Trình duyệt tự động kết nối lại sau 30 giây. Trình duyệt giữ giá trị `retry` cuối cùng. Do đó, lần ping đầu tiên cho mỗi người xem đặt lại `retry: 3000`. Nhờ vậy, lần ngắt stream tiếp theo của Cloud Run chỉ mất khoảng 3 giây. Trạng thái 503 không được dùng ở đây, vì `EventSource` dừng hẳn sau bất kỳ trạng thái nào khác 200.
 
-Hai con số 60 và 40 là ước tính và chưa qua kiểm thử tải. Chỉ tăng cả hai cùng lúc, và chỉ sau khi kiểm thử tải cho thấy còn dư năng lực. Quy trình triển khai đặt cùng các cờ này, nên mỗi lần triển khai đều giữ nguyên các giá trị này.
+Hai con số 60 và 40 là ước lượng và chưa qua kiểm thử tải. Chỉ tăng cả hai cùng lúc khi kiểm thử tải cho thấy còn dư năng lực. Workflow triển khai đặt các cờ giống hệt nhau, nên mỗi lần triển khai đều giữ các giá trị này.
 
-Cloud Build dựng image từ `Dockerfile`. Image không dựng ứng dụng di động: web trước (owner OK 2026-12-22). Máy chủ chỉ phục vụ `/app/` khi `MOBILE_DIST` được đặt. Mỗi lần container khởi động, nó chạy `prisma migrate deploy` trước khi khởi động máy chủ. Lệnh in ra một URL dạng `https://monsport-....run.app`.
+Cloud Build dựng image từ `Dockerfile`. Image không dựng ứng dụng di động: ưu tiên web trước (chủ sở hữu OK 2026-12-22). Máy chủ chỉ phục vụ `/app/` khi `MOBILE_DIST` được thiết lập. Khi khởi động, máy chủ chỉ chạy `prisma migrate deploy` trước khi có migration bị thiếu (`docs/en/van-hanh/2026/12/2026-12-23-cold-start-and-caching.md`). Lệnh in ra một URL dạng `https://monsport-....run.app`.
 
 Kiểm tra:
 
@@ -106,9 +106,9 @@ Kết quả mong đợi là `{"status":"ok","db":"up"}`. Mở URL trên điện 
 
 ## 7b. Bật Web Push (F-014)
 
-Web Push cần một cặp khóa VAPID. Khóa riêng nằm trong Secret Manager, được ghim ở phiên bản 1. Khóa công khai và subject là các biến môi trường thông thường. Nếu thiếu bất kỳ giá trị nào trong ba giá trị này, Web Push sẽ tắt và API vẫn chạy bình thường. Lý do nằm trong `docs/en/adr/2026/10/2026-10-20-0005-thong-bao-web-push.md`.
+Web Push cần một cặp khóa VAPID. Khóa riêng nằm trong Secret Manager, được ghim ở phiên bản 1. Khóa công khai và subject là các biến môi trường thông thường. Nếu thiếu bất kỳ biến nào trong ba biến này, Web Push sẽ tắt và API vẫn chạy bình thường. Lý do nằm trong `docs/en/adr/2026/10/2026-10-20-0005-thong-bao-web-push.md`.
 
-Chạy một lần, trong PowerShell. Lệnh tạo khóa ghi trực tiếp vào một tệp tạm. Không in khóa ra màn hình, và không dán nó vào chat, issue hoặc commit.
+Chạy một lần, trong PowerShell. Lệnh tạo khóa ghi trực tiếp vào một tệp tạm. Không in khóa ra màn hình, và không dán vào chat, issue hoặc commit.
 
 ```powershell
 $Keys = New-TemporaryFile
@@ -124,15 +124,15 @@ gcloud run services update monsport --region=$Region --update-secrets="VAPID_PRI
 Remove-Variable Pair, Public
 ```
 
-Không tạo lại cặp khóa sau khi người dùng đã đăng ký nhận thông báo. Mỗi lượt đăng ký gắn với khóa công khai tại thời điểm tạo, vì vậy một khóa mới sẽ làm mất hiệu lực tất cả các lượt đăng ký cũ.
+Không tạo lại cặp khóa sau khi người dùng đã đăng ký nhận thông báo. Mỗi đăng ký gắn với khóa công khai tại thời điểm tạo, nên khóa mới sẽ làm mất hiệu lực tất cả các đăng ký cũ.
 
-Việc gửi thông báo đẩy chạy ngay sau khi API phản hồi. Theo mặc định, Cloud Run điều tiết CPU của một instance khi không có yêu cầu nào, nên việc gửi thông báo đẩy có thể mất hơn 30 giây. Cấp CPU luôn bật cho dịch vụ:
+Việc gửi thông báo đẩy chạy ngay sau khi API phản hồi. Mặc định, Cloud Run bóp CPU của một instance khi không có request, nên việc gửi thông báo đẩy có thể mất hơn 30 giây. Cấp CPU luôn bật cho dịch vụ:
 
 ```powershell
 gcloud run services update monsport --region asia-southeast1 --no-cpu-throttling
 ```
 
-Cloud Run tính phí theo thời gian một instance duy trì hoạt động, không chỉ trong lúc xử lý yêu cầu. Để quay lại chế độ tính phí trước đó, chạy lệnh trên với `--cpu-throttling`.
+Cloud Run tính phí theo thời gian một instance duy trì hoạt động, không chỉ trong lúc xử lý request. Để quay lại chế độ tính phí trước đó, chạy lệnh trên với `--cpu-throttling`.
 
 ## 7c. Bật đăng nhập Google và OTP (F-004)
 
@@ -151,19 +151,19 @@ Cloud Run cấu hình các biến môi trường sau:
 - `ESMS_BRANDNAME`
 
 Các biến môi trường API khác:
-- `PUBLIC_ORIGIN`: origin công khai của dịch vụ, ví dụ `https://monsport-774323404592.asia-southeast1.run.app`. Các máy chủ OAuth và MCP dùng nó để tạo các URL metadata. Nếu thiếu biến này, các route OAuth trả về 404. `deploy.yml` đặt biến này ở mỗi lần triển khai.
+- `PUBLIC_ORIGIN`: origin công khai của dịch vụ, ví dụ `https://monsport-774323404592.asia-southeast1.run.app`. Các máy chủ OAuth và MCP dùng biến này để tạo các URL metadata. Nếu thiếu biến này, các route OAuth trả về 404. `deploy.yml` đặt biến này ở mỗi lần triển khai.
 - `OAUTH_CIMD_HOSTS`: danh sách các host phân tách bằng dấu phẩy được phép làm OAuth `client_id` (CIMD). Mặc định là `claude.ai`. Không có đăng ký client động.
-- `LOBBY_STREAM_MAX_PER_IP`: số lượng tối đa luồng SSE sảnh chờ trên mỗi IP. Mặc định là 4. `LOBBY_STREAM_MAX` giới hạn toàn bộ instance (mặc định 40, mục 7).
+- `LOBBY_STREAM_MAX_PER_IP`: số lượng stream SSE sảnh chờ tối đa trên mỗi IP. Mặc định là 4. `LOBBY_STREAM_MAX` giới hạn toàn bộ instance (mặc định 40, mục 7).
 
-Lưu ý: mỗi loại cookie sử dụng khóa ký riêng. Các cookie phiên cũ không còn hợp lệ nữa: người dùng đăng nhập lại sau lần triển khai này.
+Lưu ý: mỗi loại cookie sử dụng khóa ký riêng. Các cookie phiên cũ không còn hợp lệ: người dùng đăng nhập lại sau lần triển khai này.
 
 ## 8. Thêm dữ liệu mẫu (tùy chọn)
 
 Ứng dụng đã có màn hình đăng ký (UC-1) và quản lý sân (UC-10) từ F-003. Để kiểm thử ứng dụng với dữ liệu có sẵn, hãy nạp dữ liệu mẫu: tài khoản mẫu, sân, trận đấu và lượt đặt sân.
 
-Lệnh seed xóa toàn bộ dữ liệu trong các bảng. Chỉ chạy nó trước khi có dữ liệu thật.
+Lệnh seed xóa toàn bộ dữ liệu trong các bảng. Chỉ chạy lệnh này trước khi có dữ liệu thật.
 
-1. Mở PowerShell tại `D:\MON-Sport`. Lấy lại tên kết nối và mật khẩu, vì một cửa sổ mới không có các biến từ bước 4:
+1. Mở PowerShell tại `D:\MON-Sport`. Lấy lại tên kết nối và mật khẩu, vì cửa sổ mới không có các biến từ bước 4:
 
 ```powershell
 $Conn = gcloud sql instances describe monsport-db --format="value(connectionName)"
@@ -173,7 +173,7 @@ $DbPass = ((gcloud secrets versions access latest --secret=monsport-database-url
 2. Tải Cloud SQL Auth Proxy: `https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.26.2/cloud-sql-proxy.x64.exe`. Đổi tên tệp thành `cloud-sql-proxy.exe`.
 3. Chạy `gcloud auth application-default login`.
 4. Trong một cửa sổ khác, chạy `.\cloud-sql-proxy.exe --port 5433 <connection name>`. Lấy `<connection name>` từ biến `$Conn`.
-5. Trong cửa sổ có `$DbPass`, đặt một mật khẩu riêng cho các tài khoản mẫu, sau đó chạy seed:
+5. Trong cửa sổ có `$DbPass`, đặt một mật khẩu riêng cho các tài khoản mẫu, rồi chạy seed:
 
 ```powershell
 $env:DATABASE_URL = "postgresql://monsport:$DbPass@localhost:5433/monsport"
@@ -182,27 +182,27 @@ pnpm --filter @monsport/api db:seed
 Remove-Item Env:DATABASE_URL, Env:SEED_PASSWORD
 ```
 
-Các số điện thoại mẫu nằm trong `apps/api/prisma/seed.ts`. Bất kỳ ai có URL và mật khẩu mẫu đều có thể đăng nhập. Do đó, không dùng `monsport123` trên bản build đám mây.
+Các số điện thoại mẫu nằm trong `apps/api/prisma/seed.ts`. Bất kỳ ai có URL và mật khẩu mẫu đều có thể đăng nhập. Do đó, không dùng `monsport123` trên bản dựng cloud.
 
 ## 9. Tự động triển khai từ main
 
-Mỗi khi một pull request được gộp vào `main` và `ci` cho commit đó đạt, job `.github/workflows/deploy.yml` triển khai bản build mới lên Cloud Run. Sau đó job gọi `/api/health`. GitHub không giữ khóa nào. Google Cloud tin cậy nhánh `main` của repo thông qua Workload Identity Federation.
+Mỗi khi một pull request được gộp vào `main` và `ci` cho commit đó đạt, job `.github/workflows/deploy.yml` triển khai bản dựng mới lên Cloud Run. Sau đó job gọi `/api/health`. GitHub không giữ khóa nào. Google Cloud tin cậy nhánh `main` của repo thông qua Workload Identity Federation.
 
-Quy trình làm việc có ba quy tắc:
+Workflow có ba quy tắc:
 
-- Chỉ commit mới nhất trên `main` được triển khai. Khi hai lần gộp xảy ra sát nhau, commit cũ hơn sẽ bị bỏ qua.
-- Triển khai bị bỏ qua khi chỉ các tệp bên ngoài image thay đổi kể từ commit của bản sửa đổi đang chạy (`scripts/ci-changes.mjs` quyết định). Các lần chạy thủ công luôn triển khai.
-- Nếu `/api/health` thất bại sau khi triển khai, quy trình làm việc định tuyến lưu lượng truy cập quay lại bản sửa đổi trước đó.
+- Chỉ commit mới nhất trên `main` được triển khai. Khi hai lần gộp xảy ra sát nhau, commit cũ hơn bị bỏ qua.
+- Việc triển khai bị bỏ qua khi chỉ các tệp bên ngoài image thay đổi kể từ commit của revision đang chạy (`scripts/ci-changes.mjs` quyết định). Lần chạy thủ công luôn triển khai.
+- Nếu `/api/health` thất bại sau khi triển khai, workflow điều hướng lưu lượng quay lại revision trước đó.
 
-CI chạy trên `ubuntu-latest` từ ngày 19/11/2026, vì repo là công khai. Một pull request chỉ chạy `check` và `image` khi `scripts/ci-changes.mjs` báo cáo rằng các tệp đã thay đổi có thể làm thay đổi kết quả của chúng. Mọi lần đẩy lên `main` đều chạy tất cả các job.
+CI chạy trên `ubuntu-latest` từ ngày 19/11/2026, vì repo ở chế độ công khai. Một pull request chỉ chạy `check` và `image` khi `scripts/ci-changes.mjs` báo rằng các tệp thay đổi có thể làm thay đổi kết quả của chúng. Mọi lần đẩy lên `main` đều chạy tất cả các job.
 
-Thiết lập hoàn tất vào ngày 17/10/2026:
+Thiết lập đã hoàn tất vào ngày 17/10/2026:
 
-- Tài khoản dịch vụ `monsport-deployer` có 3 vai trò: `roles/run.sourceDeveloper`, `roles/serviceusage.serviceUsageConsumer`, `roles/logging.viewer`. Nó có `roles/iam.serviceAccountUser` trên tài khoản Compute mặc định.
+- Service account `monsport-deployer` có 3 vai trò: `roles/run.sourceDeveloper`, `roles/serviceusage.serviceUsageConsumer`, `roles/logging.viewer`. Nó có `roles/iam.serviceAccountUser` trên tài khoản Compute mặc định.
 - Pool `github`, provider `monsport-repo`. Provider chỉ chấp nhận token từ `Tlerd/MON-Sport` trên `refs/heads/main`.
 - Hai biến repo: `GCP_WIF_PROVIDER` và `GCP_DEPLOY_SA`.
 
-Để triển khai lại thủ công, mở tab Actions, chọn `deploy`, và nhấn `Run workflow`.
+Để triển khai lại thủ công, mở tab Actions, chọn `deploy`, rồi nhấn `Run workflow`.
 
 ### Các route do Rust phục vụ
 
@@ -212,19 +212,19 @@ Workflow deploy đặt biến `RUST_ROUTES`. Biến này liệt kê các tiền 
 
 Khi nhận `SIGTERM`, NestJS đóng server rồi đợi tiến trình Rust thoát. Sau 8 giây, NestJS dừng tiến trình Rust.
 
-## 10. Xem nhật ký, dừng
+## 10. Xem log, dừng
 
-- Xem nhật ký: `gcloud run services logs read monsport --region=$Region --limit=50`.
-- Cloud Run không tính phí khi không có yêu cầu nào. Cloud SQL tính phí theo giờ. Để ngừng trả phí khi không sử dụng, chạy `gcloud sql instances patch monsport-db --activation-policy=NEVER`. Chạy lại với `ALWAYS` để bật lại. Lưu trữ và sao lưu vẫn tính phí khi instance đang dừng.
+- Xem log: `gcloud run services logs read monsport --region=$Region --limit=50`.
+- Cloud Run không tính phí khi không có request. Cloud SQL tính phí theo giờ. Để ngừng trả phí khi không sử dụng, chạy `gcloud sql instances patch monsport-db --activation-policy=NEVER`. Chạy lại lệnh với `ALWAYS` để bật lại. Dung lượng lưu trữ và các bản sao lưu vẫn tính phí trong lúc instance đang dừng.
 
-Lệnh `gcloud sql instances delete monsport-db` xóa cơ sở dữ liệu vĩnh viễn, bao gồm cả các bản sao lưu. Chỉ chạy lệnh này khi bạn loại bỏ hoàn toàn bản build đám mây.
+Lệnh `gcloud sql instances delete monsport-db` xóa vĩnh viễn cơ sở dữ liệu, bao gồm cả các bản sao lưu. Chỉ chạy lệnh này khi bạn loại bỏ hoàn toàn bản dựng cloud.
 
 ## Nguồn tham khảo
 
-- Cloud SQL, phiên bản PostgreSQL: https://docs.cloud.google.com/sql/docs/postgres/db-versions
+- Cloud SQL, các phiên bản PostgreSQL: https://docs.cloud.google.com/sql/docs/postgres/db-versions
 - Cloud SQL, tạo một instance: https://docs.cloud.google.com/sql/docs/postgres/create-instance
 - Cloud Run kết nối tới Cloud SQL: https://docs.cloud.google.com/sql/docs/postgres/connect-run
-- Cloud Run, các secret: https://docs.cloud.google.com/run/docs/configuring/services/secrets
+- Cloud Run, secrets: https://docs.cloud.google.com/run/docs/configuring/services/secrets
 - Cloud Run, triển khai từ mã nguồn: https://docs.cloud.google.com/run/docs/deploying-source-code
 - Cloud SQL Auth Proxy: https://docs.cloud.google.com/sql/docs/postgres/connect-auth-proxy
 - Bảng giá: https://cloud.google.com/sql/pricing và https://cloud.google.com/run/pricing

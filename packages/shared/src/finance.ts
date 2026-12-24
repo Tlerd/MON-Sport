@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { DateInput } from './time-input.ts';
 
 export const FinancialPeriod = z.enum(['day', 'week', 'month']);
 export type FinancialPeriod = z.infer<typeof FinancialPeriod>;
 
 export const FinancialQuerySchema = z.object({
   period: FinancialPeriod.default('week'),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải theo định dạng YYYY-MM-DD').optional(),
+  date: DateInput.optional(),
 });
 export type FinancialQuery = z.infer<typeof FinancialQuerySchema>;
 

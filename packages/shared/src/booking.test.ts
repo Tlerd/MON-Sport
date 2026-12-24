@@ -16,6 +16,7 @@ import {
   Role,
   SessionUser,
 } from './booking.ts';
+import { RequestBookingInput } from './mcp.ts';
 
 const slot = { courtId: '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', startAt: '2026-11-20T17:00:00+07:00', endAt: '2026-11-20T18:00:00+07:00' };
 
@@ -235,6 +236,29 @@ describe('recurring phone booking contract, brief F-030', () => {
     const uuid = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d';
     expect(BookingView.parse({ ...ownerBooking, seriesId: uuid }).seriesId).toBe(uuid);
     expect(OwnerBookingView.parse({ ...ownerBooking, seriesId: uuid }).seriesId).toBe(uuid);
+  });
+});
+
+describe('booking time bounds', () => {
+  const schemas = [
+    CreateBookingRequest,
+    CreatePhoneBookingRequest,
+    RecurringPhoneBookingRequest.omit({ weeks: true }),
+    RequestBookingInput,
+  ];
+  const takes = (schema: (typeof schemas)[number], time: Partial<typeof slot>) => schema.safeParse({ ...slot, ...time }).success;
+
+  it('AC-1: every booking request refuses a start or an end outside the years 2000 to 2999, after the offset', () => {
+    const outside = ['9999-12-31T22:00:00-23:00', '3000-01-01T00:00:00Z', '2999-12-31T23:00:00-23:00', '1999-12-31T23:30:00Z', '0000-01-01T00:00:00Z'];
+    for (const schema of schemas) {
+      for (const time of outside) {
+        expect(takes(schema, { startAt: time }), `startAt ${time}`).toBe(false);
+        expect(takes(schema, { endAt: time }), `endAt ${time}`).toBe(false);
+      }
+      for (const time of ['2000-01-01T00:00:00Z', '2999-12-31T23:30:00Z']) {
+        expect(takes(schema, { startAt: time, endAt: time }), time).toBe(true);
+      }
+    }
   });
 });
 

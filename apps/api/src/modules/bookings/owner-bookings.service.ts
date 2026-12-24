@@ -30,7 +30,7 @@ import {
   overlapWhere,
   takenOnOverlap,
 } from './booking-sync.js';
-import { toOwnerView, toView } from './booking-views.js';
+import { toOwnerView, toView, UP_TO_YEAR_9999 } from './booking-views.js';
 import { assertScope, matchesScope, type VenueScope } from './venue-scope.js';
 
 @Injectable()
@@ -188,9 +188,8 @@ export class OwnerBookingsService {
       : Prisma.sql`SELECT c.id FROM "Court" c JOIN "Venue" v ON v.id = c."venueId" WHERE v."ownerId" = ${scope.ownerId}::uuid`;
     const expireAll = () => expireBookings(this.prisma, Prisma.sql`"courtId" IN (${courts})`, this.clock.now());
     await retryOnDeadlock(expireAll, BUSY);
-    const where = scope.venueId
-      ? { status, court: { venueId: scope.venueId } }
-      : { status, court: { venue: { ownerId: scope.ownerId } } };
+    const court = scope.venueId ? { venueId: scope.venueId } : { venue: { ownerId: scope.ownerId } };
+    const where = { status, court, endAt: UP_TO_YEAR_9999 };
     const rows = await this.prisma.booking.findMany({ where, include: { createdBy: true }, orderBy: { startAt: 'asc' } });
     return rows.map(toOwnerView);
   }

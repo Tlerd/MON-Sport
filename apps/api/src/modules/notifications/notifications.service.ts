@@ -8,6 +8,7 @@ import {
   type NotificationType,
 } from '@monsport/shared';
 import { Prisma } from '../../generated/prisma/client.js';
+import { UP_TO_YEAR_9999 } from '../bookings/booking-views.js';
 import { Clock } from '../database/clock.js';
 import { PrismaService } from '../database/prisma.service.js';
 
@@ -43,9 +44,10 @@ export class NotificationsService {
   }
 
   async listForUser(userId: string): Promise<NotificationsListResponse> {
+    const shown = { userId, booking: { endAt: UP_TO_YEAR_9999 } };
     const [rows, unreadCount] = await Promise.all([
       this.prisma.notification.findMany({
-        where: { userId },
+        where: shown,
         include: {
           booking: {
             include: {
@@ -58,7 +60,7 @@ export class NotificationsService {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: LIST_LIMIT,
       }),
-      this.prisma.notification.count({ where: { userId, readAt: null } }),
+      this.prisma.notification.count({ where: { ...shown, readAt: null } }),
     ]);
 
     const items: NotificationItemView[] = rows.map((r) => {
