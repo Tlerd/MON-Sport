@@ -129,6 +129,12 @@ beforeEach(async () => {
 });
 
 describe('Finance API (F-015 / UC-12)', () => {
+  it('AC-2: a date outside the years 2000 to 2999, or a date that is not real, answers 400', async () => {
+    const dates = ['9999-12-31', '9999-99-99', '0000-01-01', '2026-02-30'];
+    const answers = await Promise.all(dates.map((date) => getFinancials('Bình', ids.VA, { period: 'week', date })));
+    expect(answers.map((res) => res.status)).toEqual([400, 400, 400, 400]);
+  });
+
   it('AC-1: in a week with 10 confirmed 1h bookings at 120.000đ and 8 marked paid, revenue is 960.000đ', async () => {
     // Week 16/11 to 22/11/2026. Create 10 bookings across the days.
     // 8 marked paid, 2 marked unpaid.

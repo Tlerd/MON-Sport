@@ -1,6 +1,8 @@
 import type { BookingView, MyBookingView, OwnerBookingView } from '@monsport/shared';
 import type { Booking, Prisma } from '../../generated/prisma/client.js';
 
+export const UP_TO_YEAR_9999 = { lte: new Date('9999-12-31T23:59:59.999Z') } satisfies Prisma.DateTimeFilter;
+
 export const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
 export function toView(b: Booking): BookingView {

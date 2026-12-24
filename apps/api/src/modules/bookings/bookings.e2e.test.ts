@@ -187,6 +187,35 @@ describe('owner decisions', () => {
   });
 });
 
+describe('booking time bounds', () => {
+  // 19:00 to 20:00 on 01/01/10000 in Asia/Ho_Chi_Minh, inside the opening hours.
+  const far = { startAt: '9999-12-31T13:00:00-23:00', endAt: '9999-12-31T14:00:00-23:00' };
+
+  it.each([
+    ['an app request', 'an', '/api/bookings', {}],
+    ['a phone booking', 'binh', '/api/owner/bookings', {}],
+    ['a recurring booking', 'binh', '/api/owner/bookings/recurring', { weeks: 2 }],
+  ] as const)('AC-1: %s in year 10000 answers 400 and stores nothing', async (_, who, path, extra) => {
+    const res = await http().post(path).set('Cookie', cookie(who)).send({ courtId: ids.san1, ...far, ...extra }).expect(400);
+    expect(res.body.message).toBe('Dữ liệu đặt sân không hợp lệ');
+    expect(await db.booking.count()).toBe(0);
+  });
+
+  it('AC-3: a stored booking past year 9999 leaves every list working', async () => {
+    const good = (await ask('an', '20:00', '21:00').expect(201)).body.id as string;
+    const bad = (await ask('an', '19:00', '20:00').expect(201)).body.id as string;
+    await http().post('/api/matches').set('Cookie', cookie('an')).send({ bookingId: bad, capacity: 4, pricePerSlot: 0 }).expect(201);
+    await db.$executeRaw`UPDATE "Booking" SET "startAt" = '10000-01-01 12:00:00+00', "endAt" = '10000-01-01 13:00:00+00' WHERE id = ${bad}::uuid`;
+    const read = async (who: string, path: string) => (await http().get(path).set('Cookie', cookie(who)).expect(200)).body;
+
+    expect(await read('an', '/api/bookings/mine')).toMatchObject([{ id: good }]);
+    expect(await read('binh', '/api/owner/bookings')).toMatchObject([{ id: good }]);
+    expect(await read('an', '/api/matches')).toEqual([]);
+    expect(await read('an', '/api/matches/joined')).toEqual([]);
+    expect(await read('binh', '/api/notifications')).toMatchObject({ unreadCount: 1, items: [{ bookingId: good }] });
+  });
+});
+
 describe('POST /api/auth/login', () => {
   it('AC-19: a wrong password gives 401', async () => {
     const res = await http().post('/api/auth/login').send({ phone: '0901234567', password: 'wrong' }).expect(401);
