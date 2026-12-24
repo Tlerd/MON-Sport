@@ -74,3 +74,15 @@ pub const MSG_RATE_TOO_LATE: &str = "Đã quá 7 ngày sau trận, không chấm
 pub const MSG_RATE_CANCELLED: &str = "Trận đã hủy, không chấm điểm được";
 pub const MSG_RATE_NOT_PLAYER: &str = "Người này không có suất trong trận";
 pub const MSG_RATE_CHOICE: &str = "Chọn số sao, hoặc chọn Vắng mặt";
+pub const MSG_OAUTH_REQUEST_NOT_FOUND: &str = "Không tìm thấy yêu cầu";
+pub const MSG_OAUTH_EXPIRED: &str = "Yêu cầu đã hết hạn. Nối lại từ Claude";
+pub const MSG_OAUTH_DONE: &str = "Yêu cầu đã được xử lý";
+pub const MSG_OAUTH_FULL: &str = "Bạn đã có 10 kết nối AI. Thu hồi một kết nối trước";
+pub const MSG_OAUTH_CONNECTION_NOT_FOUND: &str = "Không tìm thấy kết nối";
+pub const MSG_TOO_MANY_COMMANDS: &str = "Quá nhiều lệnh. Thử lại sau";
+pub const OAUTH_DATA_READ: [&str; 4] = [
+    "Tên của bạn",
+    "Booking của bạn: sân, giờ, giá, trạng thái",
+    "Trận bạn mở hoặc đã vào, và phòng chờ ghép trận",
+    "AI không thấy số điện thoại, mật khẩu hay email của bạn",
+];

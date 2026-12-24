@@ -96,6 +96,7 @@ async fn setup(now_iso: &str) -> Result<Fixtures, Box<dyn Error>> {
         auth,
         lobby: Default::default(),
         vapid: None,
+        oauth: Default::default(),
     };
     let app = build_router(state.clone());
 

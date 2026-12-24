@@ -11,6 +11,7 @@ use time::{OffsetDateTime, UtcOffset};
 
 use super::database::Clock;
 use super::matches::lobby::{Lobby, LobbyCaps};
+use super::oauth::fetcher::ClientMetadataFetcher;
 use crate::app::AppState;
 
 #[derive(Default)]
@@ -68,9 +69,27 @@ pub async fn set_lobby_caps(
     StatusCode::NO_CONTENT
 }
 
-pub fn router(clock: Arc<TestClock>, lobby: Lobby) -> Router<AppState> {
+#[derive(Deserialize)]
+pub struct CimdBody {
+    pub origin: Option<String>,
+}
+
+pub async fn set_cimd(
+    State(fetcher): State<ClientMetadataFetcher>,
+    Json(body): Json<CimdBody>,
+) -> StatusCode {
+    fetcher.set_test_origin(body.origin);
+    StatusCode::NO_CONTENT
+}
+
+pub fn router(
+    clock: Arc<TestClock>,
+    lobby: Lobby,
+    fetcher: ClientMetadataFetcher,
+) -> Router<AppState> {
     Router::new()
         .route("/api/__test/clock", post(set_clock).with_state(clock))
+        .route("/api/__test/cimd", post(set_cimd).with_state(fetcher))
         .route(
             "/api/__test/lobby-caps",
             post(set_lobby_caps).with_state(lobby),

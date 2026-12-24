@@ -8,6 +8,7 @@ pub mod finance;
 pub mod health;
 pub mod matches;
 pub mod notifications;
+pub mod oauth;
 pub mod push;
 pub mod staff;
 #[cfg(feature = "test-hooks")]

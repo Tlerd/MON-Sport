@@ -57,7 +57,7 @@ fn is_json_content_type(headers: &HeaderMap) -> bool {
             || (sub.len() > 5 && sub[sub.len() - 5..].eq_ignore_ascii_case("+json")))
 }
 
-fn too_large() -> AppError {
+pub(crate) fn too_large() -> AppError {
     AppError::Http {
         status: StatusCode::PAYLOAD_TOO_LARGE,
         body: json!({ "statusCode": 413, "message": "request entity too large" }),

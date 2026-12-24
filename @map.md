@@ -29,7 +29,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 
 ## apps/api-rs/src/modules/auth/
 - accounts.rs: create_user
-- extract.rs: MAX_JSON_BYTES, ClientIp, JsonBody, SentJsonBody
+- extract.rs: MAX_JSON_BYTES, ClientIp, too_large, JsonBody, SentJsonBody
 - guard.rs: AuthUser, compute_session_user, RolePolicy, OwnerUserStaff, OwnerOnly, OwnerOrStaff, …
 - handlers.rs: register, login, logout, me, consent
 - mod.rs: accounts, extract, guard, handlers, passwords, session, …
@@ -87,6 +87,18 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - mod.rs: handlers, service
 - service.rs: list_for_user, mark_as_read, mark_all_as_read, create_notification
 
+## apps/api-rs/src/modules/oauth/
+- authorize.rs: AuthorizeResult, start_authorization
+- connections.rs: Owner, count_valid, is_live, list, revoke, OAuthContext, …
+- exchange.rs: exchange_code
+- fetcher.rs: ClientMetadata, ClientMetadataFetcher, parse_metadata, host_with_port
+- form.rs: Fields, query_fields, read_form
+- handlers.rs: router
+- helpers.rs: DAY_MS, REQUEST_TTL_MS, CODE_TTL_MS, ACCESS_TTL_MS, REFRESH_IDLE_MS, CONNECTION_MAX_MS, …
+- mod.rs: authorize, connections, fetcher, handlers, helpers, service, …
+- service.rs: consent, approve, deny
+- token.rs: INVALID_GRANT, OAuthTokenResponse, TokenError, response, required, issue
+
 ## apps/api-rs/src/modules/push/
 - handlers.rs: router
 - mod.rs: handlers, sender, subscriptions, vapid, worker
@@ -101,7 +113,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - service.rs: create_staff, list_staff, lock_staff
 
 ## apps/api-rs/src/modules/test_hooks/
-- mod.rs: TestClock, ClockBody, set_clock, LobbyCapsBody, set_lobby_caps, router
+- mod.rs: TestClock, ClockBody, set_clock, LobbyCapsBody, set_lobby_caps, CimdBody, …
 
 ## apps/api-rs/src/modules/venues/
 - availability_service.rs: AVAILABILITY_SQL, get_availability
@@ -130,6 +142,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - messages.rs: LEGAL_DOCS_VERSION, MSG_INVALID, MSG_PUSH_OFF, MSG_COURT_NOT_FOUND, MSG_CONSENT, MSG_PASSWORD_LENGTH, …
 - mod.rs: access_token, account, account_input, admin_views, availability, booking, …
 - notification.rs: NotificationType, NotificationItemView, NotificationsListResponse, NotificationReadResponse, NotificationReadAllResponse, format_slot_time, …
+- oauth.rs: OAUTH_ACCESS_TOKEN_PREFIX, OAUTH_REFRESH_TOKEN_PREFIX, OAUTH_ACCESS_TTL_SECONDS, OAUTH_REFRESH_IDLE_DAYS, OAUTH_CONNECTION_MAX_DAYS, MAX_ACTIVE_OAUTH_CONNECTIONS, …
 - openapi.rs: ApiDoc
 - push.rs: PushPublicKeyResponse, PushPayload, PushSubscribeRequest, is_allowed_push_endpoint, validate_push_subscribe, validate_push_unsubscribe, …
 - user_row.rs: USER_COLUMNS, UserRow

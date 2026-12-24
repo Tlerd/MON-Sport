@@ -22,6 +22,8 @@ pub struct Config {
     pub push_listen: bool,
     pub push_timeout: Duration,
     pub vapid: Option<Vapid>,
+    pub public_origin: Option<String>,
+    pub cimd_hosts: Option<String>,
 }
 
 impl std::fmt::Debug for Config {
@@ -37,6 +39,8 @@ impl std::fmt::Debug for Config {
             .field("push_listen", &self.push_listen)
             .field("push_timeout", &self.push_timeout)
             .field("vapid", &self.vapid)
+            .field("public_origin", &self.public_origin)
+            .field("cimd_hosts", &self.cimd_hosts)
             .finish()
     }
 }
@@ -141,6 +145,8 @@ impl Config {
             push_listen: serves_push(get("RUST_ROUTES").as_deref()),
             push_timeout: push_timeout(get("PUSH_TIMEOUT_MS").as_deref()),
             vapid: Vapid::from_lookup(&get),
+            public_origin: get("PUBLIC_ORIGIN"),
+            cimd_hosts: get("OAUTH_CIMD_HOSTS"),
         })
     }
 

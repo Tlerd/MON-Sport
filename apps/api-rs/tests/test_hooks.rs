@@ -22,9 +22,13 @@ fn app(clock: Arc<TestClock>) -> axum::Router {
         auth: AuthState::default(),
         lobby: Lobby::default(),
         vapid: None,
+        oauth: Default::default(),
     };
     let lobby = state.lobby.clone();
-    api_router().merge(router(clock, lobby)).with_state(state)
+    let fetcher = state.oauth.fetcher.clone();
+    api_router()
+        .merge(router(clock, lobby, fetcher))
+        .with_state(state)
 }
 
 fn post(body: &str) -> Request<Body> {

@@ -9,6 +9,7 @@ use monsport_api::config::Config;
 use monsport_api::modules::database::{Clock, health_pool, main_pool};
 use monsport_api::modules::express_parity::express_parity;
 use monsport_api::modules::matches::lobby::{Lobby, LobbyCaps};
+use monsport_api::modules::oauth::OAuthState;
 use monsport_api::modules::push::{PushWorker, Vapid, WebPushSender};
 use sqlx::PgPool;
 use sqlx::postgres::PgConnectOptions;
@@ -22,6 +23,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
     let auth = AuthState::from_config(&config);
     auth.passwords.warm()?;
+    let oauth = OAuthState::new(
+        config.public_origin.as_deref(),
+        config.cimd_hosts.as_deref(),
+    );
     let db = main_pool(&config.database_url, config.pool_max)?;
     let health = health_pool(&config.database_url, config.health_pool_max)?;
 
@@ -36,7 +41,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let clock = Arc::new(TestClock::default());
         (
             clock.clone() as Arc<dyn Clock>,
-            api_router().merge(router(clock, lobby.clone())),
+            api_router().merge(router(clock, lobby.clone(), oauth.fetcher.clone())),
         )
     };
     #[cfg(not(feature = "test-hooks"))]
@@ -55,6 +60,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         auth,
         lobby: lobby.clone(),
         vapid: config.vapid.clone().map(Arc::new),
+        oauth,
     }));
     let listener = tokio::net::TcpListener::bind(config.addr).await?;
     axum::serve(
