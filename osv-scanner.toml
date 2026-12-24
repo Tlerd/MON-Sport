@@ -35,3 +35,18 @@ reason = "minimatch 9 comes with @swc/cli, a build tool. The fix is minimatch 11
 id = "GHSA-c859-jr93-m5j4"
 effectiveUntil = 2027-03-03
 reason = "minimatch 9 comes with @swc/cli, a build tool. The fix is minimatch 11, a major version that @swc/cli does not take yet."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2023-0071"
+effectiveUntil = 2027-02-19
+reason = "rsa is in Cargo.lock only as an optional sqlx MySQL dependency. It is not compiled (cargo tree -i rsa@0.9.10 prints nothing)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0459"
+effectiveUntil = 2027-02-19
+reason = "libsqlite3-sys is in Cargo.lock only as an optional sqlx SQLite dependency. It is not compiled."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0387"
+effectiveUntil = 2027-01-25
+reason = "crypto-bigint 0.5 comes with p256 in web-push-native. It signs VAPID tokens in a background worker, which a caller cannot time closely. No compatible fixed version yet."
