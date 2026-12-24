@@ -41,7 +41,6 @@ struct CodeRow {
     granted_scope: Option<String>,
     code_expires_ms: Option<i64>,
     used: bool,
-    connection_id: Option<String>,
     client_id: String,
     client_name: String,
     redirect_uri: String,
@@ -79,8 +78,7 @@ pub async fn exchange_code(
     let row: Option<CodeRow> = sqlx::query_as(
         r#"SELECT id::text AS id, "userId"::text AS user_id, "grantedScope" AS granted_scope,
                   (EXTRACT(EPOCH FROM "codeExpiresAt") * 1000)::bigint AS code_expires_ms,
-                  "codeUsedAt" IS NOT NULL AS used, "connectionId"::text AS connection_id,
-                  "clientId" AS client_id, "clientName" AS client_name,
+                  "codeUsedAt" IS NOT NULL AS used, "clientId" AS client_id, "clientName" AS client_name,
                   "redirectUri" AS redirect_uri, resource, "codeChallenge" AS challenge
            FROM "OAuthRequest" WHERE "codeHash" = $1::text::bpchar"#,
     )
@@ -101,16 +99,10 @@ pub async fn exchange_code(
         || row.client_id != client_id
         || row.resource != resource
         || resource != format!("{origin}/api/mcp");
-    if other_grant || !matches_challenge(verifier, &row.challenge) {
+    if row.used || expires_ms <= now_ms || other_grant {
         return Err(invalid());
     }
-    if row.used {
-        if let Some(connection_id) = row.connection_id.as_deref() {
-            revoke_connection(pool, connection_id, now_ms).await?;
-        }
-        return Err(invalid());
-    }
-    if expires_ms <= now_ms {
+    if !matches_challenge(verifier, &row.challenge) {
         return Err(invalid());
     }
 
@@ -152,8 +144,6 @@ async fn connect(pool: &PgPool, grant: &Grant<'_>) -> Result<(), TokenError> {
     .execute(&mut *tx)
     .await?;
     if used.rows_affected() == 0 {
-        tx.rollback().await?;
-        revoke_connection_by_request(pool, &grant.row.id, grant.now_ms).await?;
         return Err(invalid());
     }
     let user: Option<LockedUser> = sqlx::query_as(
@@ -209,40 +199,5 @@ async fn connect(pool: &PgPool, grant: &Grant<'_>) -> Result<(), TokenError> {
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(())
-}
-
-async fn revoke_connection(
-    pool: &PgPool,
-    connection_id: &str,
-    now_ms: i64,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        r#"UPDATE "OAuthConnection"
-           SET "revokedAt" = to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
-           WHERE id = $1::text::uuid AND "revokedAt" IS NULL"#,
-    )
-    .bind(connection_id)
-    .bind(now_ms)
-    .execute(pool)
-    .await?;
-    Ok(())
-}
-
-async fn revoke_connection_by_request(
-    pool: &PgPool,
-    request_id: &str,
-    now_ms: i64,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        r#"UPDATE "OAuthConnection" c
-           SET "revokedAt" = to_timestamp($2::bigint::double precision / 1000)::timestamptz(3)
-           FROM "OAuthRequest" r
-           WHERE r.id = $1::text::uuid AND c.id = r."connectionId" AND c."revokedAt" IS NULL"#,
-    )
-    .bind(request_id)
-    .bind(now_ms)
-    .execute(pool)
-    .await?;
     Ok(())
 }
