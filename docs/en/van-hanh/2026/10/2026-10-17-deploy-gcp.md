@@ -5,7 +5,7 @@ lang: en
 
 # Deploy MONSPORT to Google Cloud
 
-This document deploys the build on `main` to Google Cloud for testing. One Cloud Run service runs both the API and the website. Cloud SQL runs PostgreSQL 18. Secret Manager stores the connection string, the session key, the Web Push VAPID keys (section 7b), the Google key, and the eSMS keys (section 7c). The reason for this choice is in `docs/en/adr/2026/10/2026-10-17-0003-google-cloud-run-cloud-sql.md`.
+This document deploys the build on `main` to Google Cloud for testing. One Cloud Run service runs both the API and the website. Cloud SQL runs PostgreSQL 18. Secret Manager stores the connection string, the session key, the Web Push VAPID keys (section 7b), the Google key, and the optional eSMS keys (section 7c). The reason for this choice is in `docs/en/adr/2026/10/2026-10-17-0003-google-cloud-run-cloud-sql.md`.
 
 Run the commands in PowerShell, at `D:\MON-Sport`, on the `main` branch. Replace `<...>` with your values.
 
@@ -135,19 +135,18 @@ Cloud Run bills for the time an instance stays alive, not only during requests. 
 
 ## 7c. Enable Google login and OTP (F-004)
 
-Google login and phone verification via OTP use the following secrets and environment variables.
+Google login needs only the three `GOOGLE_*` values below. `OTP_PROVIDER` is optional.
 
-Secret Manager stores three secrets:
-- `monsport-google-client-secret`: maps to the `GOOGLE_CLIENT_SECRET` environment variable.
-- `monsport-esms-api-key`: maps to the `ESMS_API_KEY` environment variable.
-- `monsport-esms-secret-key`: maps to the `ESMS_SECRET_KEY` environment variable.
+Google login variables:
+- `GOOGLE_CLIENT_ID`: Cloud Run environment variable.
+- `GOOGLE_REDIRECT_URI`: Cloud Run environment variable.
+- `GOOGLE_CLIENT_SECRET`: Secret Manager secret `monsport-google-client-secret`.
 
-Cloud Run configures these environment variables:
-- `GOOGLE_CLIENT_ID`
-- `GOOGLE_REDIRECT_URI`
-- `OTP_PROVIDER` (`esms` on Cloud Run, `dev` when running locally)
-- `OTP_DAILY_CAP` (default 200)
-- `ESMS_BRANDNAME`
+SMS OTP verification (`OTP_PROVIDER`) is optional:
+- Leave `OTP_PROVIDER` unset or blank to let users sign in and sign up with Google without SMS OTP (BR-33, BR-34).
+- Set `OTP_PROVIDER=esms` on Cloud Run (or `dev` locally) to turn on SMS OTP verification.
+- Any other non-blank `OTP_PROVIDER` value keeps OTP required and fails closed when sending.
+- When `OTP_PROVIDER=esms`, Secret Manager stores `monsport-esms-api-key` (`ESMS_API_KEY`) and `monsport-esms-secret-key` (`ESMS_SECRET_KEY`), and Cloud Run sets `ESMS_BRANDNAME` and optional `OTP_DAILY_CAP` (default 200).
 
 Other API environment variables:
 - `PUBLIC_ORIGIN`: public origin of the service, for example `https://monsport-774323404592.asia-southeast1.run.app`. The OAuth and MCP servers use it to build metadata URLs. If this variable is missing, OAuth routes return 404. `deploy.yml` sets this variable on every deploy.

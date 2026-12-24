@@ -1205,3 +1205,44 @@ async fn ac_6_otp_and_verify_return_404_when_otp_provider_is_empty() -> TestResu
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn ac_1_unknown_otp_provider_keeps_otp_required_and_fails_closed() -> TestResult {
+    let world = World::with_otp(OtpConfig {
+        provider: OtpProvider::Unknown,
+        daily_cap: 200.0,
+    })
+    .await?;
+    let pending = world
+        .sign_in("g-unknown-otp")
+        .await?
+        .cookie("google_pending")?;
+
+    let view = world.get("/api/auth/google/pending", &pending).await?;
+    assert_eq!(view.status, StatusCode::OK);
+    assert_eq!(view.body["otpRequired"], true);
+
+    let without_code = world
+        .post(
+            "/api/auth/google/complete",
+            &pending,
+            json!({ "name": "Chi", "phone": PHONE, "consent": true }),
+        )
+        .await?;
+    assert_eq!(without_code.status, StatusCode::BAD_REQUEST);
+
+    let otp = world
+        .post("/api/auth/google/otp", &pending, signup(PHONE))
+        .await?;
+    assert_eq!(otp.status, StatusCode::SERVICE_UNAVAILABLE);
+
+    world
+        .user(PHONE, Some("g-unknown-unverified"), true)
+        .await?;
+    let login = world.sign_in("g-unknown-unverified").await?;
+    assert_eq!(login.status, StatusCode::FOUND);
+    assert_eq!(login.location, "/?google=verify");
+    assert!(login.cookie("google_verify").is_ok());
+    assert!(login.cookie("session").is_err());
+    Ok(())
+}

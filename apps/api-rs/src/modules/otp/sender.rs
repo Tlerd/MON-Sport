@@ -19,7 +19,7 @@ pub(super) async fn deliver(
     match provider {
         OtpProvider::Esms(credentials) => send_esms(credentials, phone, code).await.is_some(),
         OtpProvider::Dev => write_outbox(pool, phone, code).await.is_ok(),
-        OtpProvider::Unset => false,
+        OtpProvider::Unset | OtpProvider::Unknown => false,
     }
 }
 

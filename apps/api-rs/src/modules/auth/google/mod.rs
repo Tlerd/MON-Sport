@@ -52,7 +52,10 @@ impl FromRequestParts<AppState> for Enabled {
 }
 
 pub(super) fn otp_required(state: &AppState) -> bool {
-    !matches!(state.otp.config().provider, OtpProvider::Unset)
+    match state.otp.config().provider {
+        OtpProvider::Unset => false,
+        OtpProvider::Esms(_) | OtpProvider::Dev | OtpProvider::Unknown => true,
+    }
 }
 
 struct OtpEnabled;

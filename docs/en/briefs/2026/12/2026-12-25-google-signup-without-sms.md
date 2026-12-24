@@ -11,7 +11,7 @@ Source: Owner decision on 2026-12-25 (sign in with Google first, verify by SMS l
 
 ## Goal
 
-Users can sign in and register with Google when `OTP_PROVIDER` is empty. When `OTP_PROVIDER` is set, all existing SMS OTP verification rules stay unchanged.
+Users can sign in and register with Google when `OTP_PROVIDER` is unset or blank after trim. When `OTP_PROVIDER` has any non-blank value, SMS OTP verification stays required and fails closed on unknown values.
 
 ## Non-goals
 
@@ -21,11 +21,11 @@ Users can sign in and register with Google when `OTP_PROVIDER` is empty. When `O
 | Remove OTP code verification permanently | SMS verification turns back on automatically when `OTP_PROVIDER` is set | When owner sets `OTP_PROVIDER` |
 | Auto-link existing phone accounts | Phone numbers can change owners; keeps BR-35 and BR-37 | Never |
 
-## Behavior when `OTP_PROVIDER` is empty
+## Behavior when `OTP_PROVIDER` is unset or blank
 
 1. Google sign-in is enabled when `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` are all set, even without `OTP_PROVIDER`.
-2. `GET /api/auth/google/pending` returns `otpRequired: false` alongside `name` and `email`. When `OTP_PROVIDER` is set, it returns `otpRequired: true`.
-3. The web completion screen (`GoogleComplete`) hides the send-code button, phone-change link, and OTP input when `otpRequired` is `false`. It submits `{ name, phone, consent }` directly to `POST /api/auth/google/complete`.
+2. `GET /api/auth/google/pending` returns `otpRequired: false` alongside `name` and `email`. When `OTP_PROVIDER` is any non-blank value, it returns `otpRequired: true`.
+3. The web completion screen (`GoogleComplete`) shows no OTP controls and no submit button until `GET /api/auth/google/pending` answers. When `otpRequired` is `false`, it hides OTP controls and submits `{ name, phone, consent }` directly to `POST /api/auth/google/complete`.
 4. `POST /api/auth/google/complete` creates a `USER` account with `phoneVerifiedAt` set to `NULL` and no password. It still validates `google_pending` cookie, name, phone, consent, `complete-ip` and `complete-sub` throttles, and 409 on an existing phone number.
 5. `GET /api/auth/google/callback` signs in linked accounts with `phoneVerifiedAt` `NULL` directly instead of redirecting to `/?google=verify`. Locked and deleted accounts are still refused with `/?google_error=locked`.
 6. `POST /api/auth/google/otp` and `POST /api/auth/google/verify` return `404 Not Found` with no cookies, the same as when Google is off.
@@ -42,6 +42,7 @@ Users can sign in and register with Google when `OTP_PROVIDER` is empty. When `O
 | AC-6 | `OTP_PROVIDER` is empty | Call `POST /api/auth/google/otp` or `POST /api/auth/google/verify` | 404 `{ message: "Not Found" }` with no cookies |
 | AC-7 | Zod contract in `packages/shared` | Parse `GooglePendingView` with `otpRequired` boolean or omitted | Valid booleans pass; non-boolean values fail |
 | AC-8 | Web `GoogleComplete` receives `otpRequired: false` | User enters phone, checks consent, and clicks "Hoàn tất" | OTP controls stay hidden; POST `/api/auth/google/complete` sends `{ name, phone, consent }` and logs in |
+| AC-8a | Web `GoogleComplete` is waiting for `GET /api/auth/google/pending` | Page renders before `/pending` answers | No OTP controls and no submit button appear until `/pending` answers |
 
 ## Contract
 

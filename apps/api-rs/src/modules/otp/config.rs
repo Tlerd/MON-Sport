@@ -45,6 +45,7 @@ pub enum OtpProvider {
     Esms(EsmsCredentials),
     Dev,
     Unset,
+    Unknown,
 }
 
 #[derive(Clone)]
@@ -68,6 +69,7 @@ impl std::fmt::Debug for OtpConfig {
             OtpProvider::Esms(_) => "esms [REDACTED]",
             OtpProvider::Dev => "dev",
             OtpProvider::Unset => "unset",
+            OtpProvider::Unknown => "unknown",
         };
         f.debug_struct("OtpConfig")
             .field("provider", &provider)
@@ -105,6 +107,7 @@ impl OtpConfig {
                 ))
             }
             Some("dev") => OtpProvider::Dev,
+            Some(value) if !value.trim().is_empty() => OtpProvider::Unknown,
             _ => OtpProvider::Unset,
         };
         Ok(Self {

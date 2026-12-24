@@ -145,7 +145,7 @@ Source: `intake-monsport-v1.md` (Data section), `business-rules.md`, `use-cases.
 | User.name | Display name | text | 1–100 characters | — |
 | User.passwordHash | Argon2 hash of the password | text | ≤ 200 | Never returned via API. Nullable for Google-only accounts (brief F-004) |
 | User.phone | Login phone number | phone | 10 | Unique (BR-24) |
-| User.phoneVerifiedAt | When the phone number was verified by OTP | timestamptz(3) | — | Nullable. Legacy accounts keep null (brief F-004) |
+| User.phoneVerifiedAt | When the phone number was verified by OTP | timestamptz(3) | — | Nullable. Null for legacy accounts and for Google accounts registered while `OTP_PROVIDER` is unset or blank (brief F-004, BR-34) |
 | User.role | Role | Role | — | Default `USER` |
 | User.sessionsValidFrom | Sessions created before this time are no longer valid | timestamptz(3) | — | When admin unlocks an account, set to the unlock time (BR-32). Null means no limit (brief F-006) |
 | User.skillLevel | Player skill level chosen when registering on the web | SkillLevel | — | Nullable. Null for app, Google, admin, and seed accounts (brief F-029) |

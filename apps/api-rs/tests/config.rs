@@ -206,3 +206,24 @@ fn ac_1_google_is_enabled_with_only_three_google_vars_and_empty_otp_provider() {
     assert!(config.google.enabled);
     assert!(matches!(config.otp.provider, OtpProvider::Unset));
 }
+
+#[test]
+fn ac_1_otp_provider_skips_only_when_unset_or_blank_and_keeps_unknown_required() {
+    for blank in [None, Some(""), Some("   \t\n  ")] {
+        let mut pairs = vec![("DATABASE_URL", "u")];
+        pairs.extend(blank.map(|value| ("OTP_PROVIDER", value)));
+        let config = Config::from_lookup(lookup(&pairs)).expect("config");
+        assert!(
+            matches!(config.otp.provider, OtpProvider::Unset),
+            "{blank:?}"
+        );
+    }
+    for typo in ["esms-typo", "DEV", " esms ", "zalo"] {
+        let config = Config::from_lookup(lookup(&[("DATABASE_URL", "u"), ("OTP_PROVIDER", typo)]))
+            .expect("config");
+        assert!(
+            matches!(config.otp.provider, OtpProvider::Unknown),
+            "{typo}"
+        );
+    }
+}

@@ -171,9 +171,10 @@ describe('Google Auth Web Screens (F-004)', () => {
 
     render(<GoogleComplete onLogin={vi.fn()} />);
 
+    const sendBtn = await screen.findByRole('button', { name: 'Gửi mã' });
     type(/^Số điện thoại/, '0901112233');
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi mã' }));
+    fireEvent.click(sendBtn);
 
     const codeInput = await screen.findByLabelText('Mã OTP');
     fireEvent.change(codeInput, { target: { value: '654321' } });
@@ -369,9 +370,10 @@ describe('Google Auth Web Screens (F-004)', () => {
       }),
     );
     render(<GoogleComplete onLogin={vi.fn()} />);
+    const sendBtn = await screen.findByRole('button', { name: 'Gửi mã' });
     type(/^Số điện thoại/, '0901112233');
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi mã' }));
+    fireEvent.click(sendBtn);
     await expectExpired();
   });
 
@@ -393,9 +395,10 @@ describe('Google Auth Web Screens (F-004)', () => {
       }),
     );
     render(<GoogleComplete onLogin={vi.fn()} />);
+    const sendBtn = await screen.findByRole('button', { name: 'Gửi mã' });
     type(/^Số điện thoại/, '0901112233');
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi mã' }));
+    fireEvent.click(sendBtn);
     fireEvent.change(await screen.findByLabelText(/^Mã OTP/), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất' }));
     await expectExpired();
@@ -441,9 +444,10 @@ describe('Google Auth Web Screens (F-004)', () => {
 
     cleanup();
     render(<GoogleComplete onLogin={vi.fn()} />);
+    const sendBtn = await screen.findByRole('button', { name: 'Gửi mã' });
     type(/^Số điện thoại/, '0901112233');
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi mã' }));
+    fireEvent.click(sendBtn);
     const completeBtn = await screen.findByRole('button', { name: 'Gửi mã (30s)' });
     expect((completeBtn as HTMLButtonElement).disabled).toBe(true);
   });
@@ -459,10 +463,11 @@ describe('Google Auth Web Screens (F-004)', () => {
       }),
     );
     render(<GoogleComplete onLogin={vi.fn()} />);
+    const sendBtn = await screen.findByRole('button', { name: 'Gửi mã' });
     const phoneInput = screen.getByLabelText(/^Số điện thoại/) as HTMLInputElement;
     type(/^Số điện thoại/, '0901112233');
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi mã' }));
+    fireEvent.click(sendBtn);
 
     fireEvent.change(await screen.findByLabelText('Mã OTP'), { target: { value: '123456' } });
     expect(phoneInput.readOnly).toBe(true);
@@ -575,5 +580,53 @@ describe('Google Auth Web Screens (F-004)', () => {
       phone: '0901112233',
       consent: true,
     });
+  });
+
+  it('AC-8a: GoogleComplete shows no OTP controls and no submit until /api/auth/google/pending has answered', async () => {
+    let resolvePending!: (res: unknown) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise((resolve) => {
+        resolvePending = resolve;
+      })),
+    );
+
+    render(<GoogleComplete onLogin={vi.fn()} />);
+
+    expect(screen.queryByRole('button', { name: /Gửi mã/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Đổi số' })).toBeNull();
+    expect(screen.queryByLabelText(/^Mã OTP/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hoàn tất' })).toBeNull();
+
+    resolvePending({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ name: 'Lan', email: 'lan@example.com', otpRequired: false }),
+    });
+
+    expect(await screen.findByRole('button', { name: 'Hoàn tất' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Gửi mã/ })).toBeNull();
+
+    cleanup();
+    let resolveOtpPending!: (res: unknown) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise((resolve) => {
+        resolveOtpPending = resolve;
+      })),
+    );
+
+    render(<GoogleComplete onLogin={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /Gửi mã/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hoàn tất' })).toBeNull();
+
+    resolveOtpPending({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ name: 'Lan', email: 'lan@example.com', otpRequired: true }),
+    });
+
+    expect(await screen.findByRole('button', { name: 'Gửi mã' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hoàn tất' })).toBeTruthy();
   });
 });

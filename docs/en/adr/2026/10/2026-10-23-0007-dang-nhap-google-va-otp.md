@@ -1,6 +1,6 @@
 # 0007: Sign in and register with Google, verify phone number with OTP
 
-Status: Accepted
+Status: Accepted. Amended on 2026-12-25. See "Amendment (2026-12-25)".
 Date: 2026-10-23. Approved by the user on the same day: "accept F-004 (Add proposal to send an OTP code to verify the phone number; whether signing in or registering with Gmail, verify the phone number, or if signing in with Zalo, verify with Zalo)".
 
 ## Context
@@ -49,6 +49,18 @@ Choose option 3.
 - Two new tables are created: `PhoneOtp` and `DevOtpOutbox`.
 - The system adds environment variables and secrets for Google OAuth and the OTP service.
 - When a user deletes their account (BR-26, R8), the server clears `googleSub`, `email`, `phoneVerifiedAt`, and `PhoneOtp`.
+
+## Amendment (2026-12-25)
+
+The owner decided on 2026-12-25 to allow Google sign-in and sign-up without SMS OTP until an SMS provider is chosen.
+This amends the OTP requirement above (`docs/en/briefs/2026/12/2026-12-25-google-signup-without-sms.md`, BR-33, BR-34, BR-41).
+
+- SMS OTP verification turns off only when `OTP_PROVIDER` is unset or blank after trim.
+- `GET /api/auth/google/pending` returns `otpRequired: false`. `GoogleComplete` hides OTP controls and submit until `/api/auth/google/pending` answers.
+- `POST /api/auth/google/complete` creates a `USER` account without an OTP code and leaves `User.phoneVerifiedAt` null.
+- `GET /api/auth/google/callback` signs in a linked account even when `phoneVerifiedAt` is null.
+- `POST /api/auth/google/otp` and `POST /api/auth/google/verify` return 404.
+- Any non-blank `OTP_PROVIDER` value, including an unknown value, keeps OTP required and fails closed when sending.
 
 ## Open
 
