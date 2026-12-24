@@ -80,6 +80,9 @@ pub const MSG_OAUTH_DONE: &str = "Yêu cầu đã được xử lý";
 pub const MSG_OAUTH_FULL: &str = "Bạn đã có 10 kết nối AI. Thu hồi một kết nối trước";
 pub const MSG_OAUTH_CONNECTION_NOT_FOUND: &str = "Không tìm thấy kết nối";
 pub const MSG_TOO_MANY_COMMANDS: &str = "Quá nhiều lệnh. Thử lại sau";
+pub const MSG_OTP_SEND_FAILED: &str = "Không gửi được mã. Thử lại sau";
+pub const MSG_OTP_EXPIRED: &str = "Mã đã hết hạn. Hãy xin mã mới";
+pub const MSG_OTP_WRONG: &str = "Mã không đúng";
 pub const OAUTH_DATA_READ: [&str; 4] = [
     "Tên của bạn",
     "Booking của bạn: sân, giờ, giá, trạng thái",

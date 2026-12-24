@@ -34,7 +34,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - handlers.rs: register, login, logout, me, consent
 - mod.rs: accounts, extract, guard, handlers, passwords, session, …
 - passwords.rs: Passwords
-- session.rs: SESSION_COOKIE, SESSION_MS, SESSION_MAX_AGE_SECS, SessionClaims, cookie_key, keyed_digest, …
+- session.rs: SESSION_COOKIE, SESSION_MS, SESSION_MAX_AGE_SECS, SessionClaims, hmac_sha256, cookie_key, …
 - throttle.rs: ThrottleCounter, ip_bucket, ThrottleService
 
 ## apps/api-rs/src/modules/bookings/
@@ -106,6 +106,13 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - service.rs: consent, approve, deny
 - token.rs: INVALID_GRANT, OAuthTokenResponse, TokenError, response, required, issue
 
+## apps/api-rs/src/modules/otp/
+- config.rs: EsmsCredentials, OtpProvider, OtpConfig
+- counters.rs: count_phone_and_day, decrement
+- mod.rs
+- sender.rs: deliver
+- service.rs: OtpState, code_hash, OtpService
+
 ## apps/api-rs/src/modules/push/
 - handlers.rs: router
 - mod.rs: handlers, sender, subscriptions, vapid, worker
@@ -121,6 +128,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 
 ## apps/api-rs/src/modules/test_hooks/
 - mod.rs: TestClock, ClockBody, set_clock, LobbyCapsBody, set_lobby_caps, CimdBody, …
+- otp.rs: router
 
 ## apps/api-rs/src/modules/venues/
 - availability_service.rs: AVAILABILITY_SQL, get_availability
@@ -285,7 +293,7 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 ## apps/api/test/
 - database-url.ts: TEST_DATABASE_URL
 - migrate.ts: setup
-- oracle-target.ts: ORACLE_BASE_URL, ORACLE_STREAM_BASE_URL, oracleLobbyCaps, CimdReply, startCimdStub, oracleClock, …
+- oracle-target.ts: ORACLE_BASE_URL, ORACLE_STREAM_BASE_URL, oracleLobbyCaps, CimdReply, startCimdStub, startEsmsStub, …
 
 ## apps/mobile/src/app/
 - App.tsx: ShellContextType, App

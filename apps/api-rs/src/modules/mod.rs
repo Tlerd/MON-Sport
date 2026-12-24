@@ -10,6 +10,7 @@ pub mod matches;
 pub mod mcp;
 pub mod notifications;
 pub mod oauth;
+pub mod otp;
 pub mod push;
 pub mod staff;
 #[cfg(feature = "test-hooks")]

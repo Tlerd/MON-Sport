@@ -23,6 +23,7 @@ fn app(clock: Arc<TestClock>) -> axum::Router {
         lobby: Lobby::default(),
         vapid: None,
         oauth: Default::default(),
+        otp: Default::default(),
     };
     let lobby = state.lobby.clone();
     let fetcher = state.oauth.fetcher.clone();

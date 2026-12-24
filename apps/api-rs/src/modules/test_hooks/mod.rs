@@ -9,6 +9,8 @@ use serde::Deserialize;
 use time::serde::rfc3339;
 use time::{OffsetDateTime, UtcOffset};
 
+mod otp;
+
 use super::database::Clock;
 use super::matches::lobby::{Lobby, LobbyCaps};
 use super::oauth::fetcher::ClientMetadataFetcher;
@@ -88,6 +90,7 @@ pub fn router(
     fetcher: ClientMetadataFetcher,
 ) -> Router<AppState> {
     Router::new()
+        .merge(otp::router())
         .route("/api/__test/clock", post(set_clock).with_state(clock))
         .route("/api/__test/cimd", post(set_cimd).with_state(fetcher))
         .route(

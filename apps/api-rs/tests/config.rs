@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use monsport_api::Config;
 use monsport_api::config::ConfigError;
+use monsport_api::modules::otp::OtpProvider;
 
 fn lookup(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
     let map: HashMap<String, String> = pairs
@@ -54,5 +55,64 @@ fn ac_19_rust_listens_only_when_it_serves_the_lobby_stream() {
         Some("/api/matches/joined"),
     ] {
         assert!(!serves_lobby_stream(routes), "{routes:?}");
+    }
+}
+
+#[test]
+fn ac_34_production_refuses_the_dev_otp_provider() {
+    let secret = "s".repeat(32);
+    let dev = [
+        ("DATABASE_URL", "u"),
+        ("NODE_ENV", "production"),
+        ("SESSION_SECRET", secret.as_str()),
+        ("OTP_PROVIDER", "dev"),
+    ];
+    let error = Config::from_lookup(lookup(&dev)).unwrap_err();
+    assert_eq!(error, ConfigError::DevOtpInProduction);
+    assert_eq!(
+        error.to_string(),
+        "OTP_PROVIDER must not be dev in production."
+    );
+    assert!(Config::from_lookup(lookup(&[("DATABASE_URL", "u"), ("OTP_PROVIDER", "dev")])).is_ok());
+}
+
+#[test]
+fn ac_34a_esms_needs_all_three_credentials() {
+    let base = [("DATABASE_URL", "u"), ("OTP_PROVIDER", "esms")];
+    let keys = ["ESMS_API_KEY", "ESMS_SECRET_KEY", "ESMS_BRANDNAME"];
+    for missing in keys {
+        let mut pairs = base.to_vec();
+        pairs.extend(
+            keys.iter()
+                .filter(|key| **key != missing)
+                .map(|key| (*key, "x")),
+        );
+        assert_eq!(
+            Config::from_lookup(lookup(&pairs)).unwrap_err(),
+            ConfigError::MissingEsmsConfig,
+            "{missing}"
+        );
+    }
+    let mut all = base.to_vec();
+    all.extend(keys.map(|key| (key, "hidden-value")));
+    let config = Config::from_lookup(lookup(&all)).expect("config");
+    assert!(matches!(config.otp.provider, OtpProvider::Esms(_)));
+    assert!(!format!("{config:?}").contains("hidden-value"));
+}
+
+#[test]
+fn ac_43_the_daily_cap_reads_like_nestjs() {
+    for (raw, cap) in [
+        (None, 200.0),
+        (Some(""), 200.0),
+        (Some("0"), 200.0),
+        (Some("abc"), 200.0),
+        (Some("inf"), 200.0),
+        (Some(" 2 "), 2.0),
+    ] {
+        let mut pairs = vec![("DATABASE_URL", "u")];
+        pairs.extend(raw.map(|value| ("OTP_DAILY_CAP", value)));
+        let config = Config::from_lookup(lookup(&pairs)).expect("config");
+        assert_eq!(config.otp.daily_cap, cap, "{raw:?}");
     }
 }

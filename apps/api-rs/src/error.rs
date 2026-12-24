@@ -3,6 +3,8 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 
+use crate::shared::messages::MSG_TOO_MANY_ATTEMPTS;
+
 #[derive(Debug)]
 pub enum AppError {
     Http {
@@ -13,6 +15,9 @@ pub enum AppError {
         retry_after: i64,
         message: &'static str,
     },
+    OtpThrottled {
+        retry_after: i64,
+    },
     Db(sqlx::Error),
 }
 
@@ -21,6 +26,13 @@ impl AppError {
         Self::Http {
             status,
             body: json!({ "message": message }),
+        }
+    }
+
+    pub fn plain(status: StatusCode, message: &str) -> Self {
+        Self::Http {
+            status,
+            body: json!({ "statusCode": status.as_u16(), "message": message }),
         }
     }
 
@@ -62,10 +74,16 @@ impl AppError {
         }
     }
 
+    pub fn otp_throttled(retry_after: i64) -> Self {
+        Self::OtpThrottled { retry_after }
+    }
+
     pub fn status(&self) -> StatusCode {
         match self {
             Self::Http { status, .. } => *status,
-            Self::TooManyRequests { .. } => StatusCode::TOO_MANY_REQUESTS,
+            Self::TooManyRequests { .. } | Self::OtpThrottled { .. } => {
+                StatusCode::TOO_MANY_REQUESTS
+            }
             Self::Db(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -90,6 +108,15 @@ impl IntoResponse for AppError {
                 Json(json!({
                     "statusCode": 429,
                     "message": message,
+                })),
+            )
+                .into_response(),
+            Self::OtpThrottled { retry_after } => (
+                StatusCode::TOO_MANY_REQUESTS,
+                [(header::RETRY_AFTER, retry_after.to_string())],
+                Json(json!({
+                    "message": MSG_TOO_MANY_ATTEMPTS,
+                    "retryAfter": retry_after,
                 })),
             )
                 .into_response(),

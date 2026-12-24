@@ -18,7 +18,7 @@ pub struct SessionClaims {
     pub issued_at_ms: i64,
 }
 
-fn hmac_sha256(key: &[u8], data: &[u8]) -> Option<[u8; 32]> {
+pub(crate) fn hmac_sha256(key: &[u8], data: &[u8]) -> Option<[u8; 32]> {
     let mut mac = HmacSha256::new_from_slice(key).ok()?;
     mac.update(data);
     Some(mac.finalize().into_bytes().into())
@@ -28,7 +28,7 @@ pub fn cookie_key(secret: &str, name: &str) -> Option<[u8; 32]> {
     hmac_sha256(secret.as_bytes(), name.as_bytes())
 }
 
-fn sign_with_key(payload: &str, key: &[u8; 32]) -> Option<String> {
+pub(crate) fn sign_with_key(payload: &str, key: &[u8; 32]) -> Option<String> {
     let digest = hmac_sha256(key, payload.as_bytes())?;
     Some(URL_SAFE_NO_PAD.encode(digest))
 }

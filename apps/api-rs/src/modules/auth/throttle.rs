@@ -1,7 +1,7 @@
 use std::net::Ipv6Addr;
 
 use axum::http::StatusCode;
-use sqlx::PgPool;
+use sqlx::{PgExecutor, PgPool};
 
 use crate::error::AppError;
 use crate::modules::database::Clock;
@@ -173,6 +173,16 @@ impl<'a> ThrottleService<'a> {
         value: &str,
         max_override: Option<i32>,
     ) -> Result<Option<i64>, AppError> {
+        self.hit_on(self.pool, counter, value, max_override).await
+    }
+
+    pub async fn hit_on<'e>(
+        &self,
+        executor: impl PgExecutor<'e>,
+        counter: ThrottleCounter,
+        value: &str,
+        max_override: Option<i32>,
+    ) -> Result<Option<i64>, AppError> {
         let (_, default_max, window_ms) = counter.spec();
         let max = max_override.unwrap_or(default_max);
         let now_ms = self.now_ms()?;
@@ -188,7 +198,7 @@ impl<'a> ThrottleService<'a> {
         .bind(key)
         .bind(now_ms)
         .bind(cutoff_ms)
-        .fetch_one(self.pool)
+        .fetch_one(executor)
         .await?;
 
         if row.count <= max {

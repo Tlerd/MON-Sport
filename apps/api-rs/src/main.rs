@@ -10,6 +10,7 @@ use monsport_api::modules::database::{Clock, health_pool, main_pool};
 use monsport_api::modules::express_parity::express_parity;
 use monsport_api::modules::matches::lobby::{Lobby, LobbyCaps};
 use monsport_api::modules::oauth::OAuthState;
+use monsport_api::modules::otp::OtpState;
 use monsport_api::modules::push::{PushWorker, Vapid, WebPushSender};
 use sqlx::PgPool;
 use sqlx::postgres::PgConnectOptions;
@@ -61,6 +62,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         lobby: lobby.clone(),
         vapid: config.vapid.clone().map(Arc::new),
         oauth,
+        otp: OtpState::new(config.otp.clone()),
     }));
     let listener = tokio::net::TcpListener::bind(config.addr).await?;
     axum::serve(

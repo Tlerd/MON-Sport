@@ -1,6 +1,7 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
+use crate::modules::otp::OtpConfig;
 use crate::modules::push::{Vapid, push_timeout};
 
 pub const DEFAULT_PORT: u16 = 3001;
@@ -24,6 +25,7 @@ pub struct Config {
     pub vapid: Option<Vapid>,
     pub public_origin: Option<String>,
     pub cimd_hosts: Option<String>,
+    pub otp: OtpConfig,
 }
 
 impl std::fmt::Debug for Config {
@@ -41,6 +43,7 @@ impl std::fmt::Debug for Config {
             .field("vapid", &self.vapid)
             .field("public_origin", &self.public_origin)
             .field("cimd_hosts", &self.cimd_hosts)
+            .field("otp", &self.otp)
             .finish()
     }
 }
@@ -52,6 +55,8 @@ pub enum ConfigError {
     BadHost(String),
     BadPool(String),
     InvalidSessionSecret,
+    DevOtpInProduction,
+    MissingEsmsConfig,
 }
 
 impl std::fmt::Display for ConfigError {
@@ -64,6 +69,11 @@ impl std::fmt::Display for ConfigError {
             Self::InvalidSessionSecret => write!(
                 f,
                 "SESSION_SECRET must be set to a random value of 32 characters or more in production."
+            ),
+            Self::DevOtpInProduction => write!(f, "OTP_PROVIDER must not be dev in production."),
+            Self::MissingEsmsConfig => write!(
+                f,
+                "ESMS_API_KEY, ESMS_SECRET_KEY, and ESMS_BRANDNAME must be set when OTP_PROVIDER is esms."
             ),
         }
     }
@@ -131,6 +141,7 @@ impl Config {
             || get("K_SERVICE").is_some_and(|v| !v.is_empty());
         let raw_secret = get("SESSION_SECRET");
         assert_session_secret(is_production, raw_secret.as_deref())?;
+        let otp = OtpConfig::from_lookup(&get, is_production)?;
         let session_secret = raw_secret
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| DEV_SESSION_SECRET.to_owned());
@@ -147,6 +158,7 @@ impl Config {
             vapid: Vapid::from_lookup(&get),
             public_origin: get("PUBLIC_ORIGIN"),
             cimd_hosts: get("OAUTH_CIMD_HOSTS"),
+            otp,
         })
     }
 

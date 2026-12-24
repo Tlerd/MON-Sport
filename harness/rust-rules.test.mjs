@@ -9,6 +9,8 @@ const LIB_RS_PATH = join(ROOT, 'apps', 'api-rs', 'src', 'lib.rs');
 const RUST_SOURCE = /^apps\/api-rs\/src\/.+\.rs$/;
 const RUST_TEST = /(?:^|\/)tests\/|_test\.rs$/;
 const DATABASE_PREFIX = 'apps/api-rs/src/modules/database/';
+const DOCKERFILE_PATH = join(ROOT, 'Dockerfile');
+const CARGO_TOML_PATH = join(ROOT, 'apps', 'api-rs', 'Cargo.toml');
 const REQUIRED_CRATE_DENIES = ['clippy::unwrap_used', 'clippy::expect_used', 'clippy::panic', 'unsafe_code'];
 
 function isCheckedRustSource(path) {
@@ -152,6 +154,30 @@ function findSqlStateLines(text) {
   return [...lines].sort((a, b) => a - b);
 }
 
+/** Lines that could turn on the test-only routes and endpoint overrides in the production image. */
+function dockerfileFeatureLines(text) {
+  return text
+    .replace(/\\\r?\n/g, ' ')
+    .split(/\r?\n/)
+    .filter((line) => !line.trimStart().startsWith('#'))
+    .filter((line) => /test-hooks|--all-features|--features|\scargo\s.*\s-F/.test(line));
+}
+
+/** Cargo.toml lines that turn test-hooks on in a normal build: a default, another feature, or a normal dependency. */
+function manifestTestHookLines(text) {
+  let section = '';
+  return text.split(/\r?\n/).filter((line) => {
+    const header = line.match(/^\s*\[+([^\]]+)\]+\s*$/);
+    if (header) {
+      section = header[1];
+      return false;
+    }
+    if (line.trimStart().startsWith('#') || !line.includes('test-hooks')) return false;
+    if (section === 'dev-dependencies') return false;
+    return !(section === 'features' && /^\s*test-hooks\s*=\s*\[\s*\]/.test(line));
+  });
+}
+
 function loadRustFiles() {
   return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: ROOT,
@@ -247,5 +273,39 @@ test('apps/api-rs/src/lib.rs denies required safety and clippy lints when presen
     (lint) =>
       `FAIL rust: apps/api-rs/src/lib.rs is missing crate lint #![deny(${lint})]. Fix: add #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, unsafe_code)] to apps/api-rs/src/lib.rs.`,
   );
+  expect(violations).toEqual([]);
+});
+
+test('the feature matchers find every way to turn on test-hooks', () => {
+  expect(dockerfileFeatureLines('RUN cargo build --release --locked\n# never --features test-hooks')).toEqual([]);
+  for (const line of [
+    'RUN cargo build --release --features test-hooks',
+    'RUN cargo build --release --all-features',
+    'RUN cargo build \\\n  -F test-hooks',
+    'ENV RUSTFLAGS="--cfg feature=\\"test-hooks\\""',
+  ]) {
+    expect(dockerfileFeatureLines(line), line).toHaveLength(1);
+  }
+  const clean = '[features]\ndefault = []\ntest-hooks = []\n[dev-dependencies]\nx = { path = ".", features = ["test-hooks"] }';
+  expect(manifestTestHookLines(clean)).toEqual([]);
+  for (const bad of [
+    '[features]\ndefault = ["test-hooks"]',
+    '[features]\nfast = ["test-hooks"]',
+    '[features]\ntest-hooks = []\n[dependencies]\nx = { path = ".", features = ["test-hooks"] }',
+  ]) {
+    expect(manifestTestHookLines(bad), bad).toHaveLength(1);
+  }
+});
+
+test('the production image never builds apps/api-rs with test-hooks', () => {
+  const violations = [
+    ...dockerfileFeatureLines(readFileSync(DOCKERFILE_PATH, 'utf8')).map(
+      (line) => `FAIL rust: Dockerfile turns on a Cargo feature: ${line.trim()}. Fix: build the image with no --features flag.`,
+    ),
+    ...manifestTestHookLines(readFileSync(CARGO_TOML_PATH, 'utf8')).map(
+      (line) =>
+        `FAIL rust: apps/api-rs/Cargo.toml turns on test-hooks outside tests: ${line.trim()}. Fix: keep it in [dev-dependencies] only.`,
+    ),
+  ];
   expect(violations).toEqual([]);
 });

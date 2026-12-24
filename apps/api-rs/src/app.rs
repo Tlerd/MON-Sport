@@ -11,6 +11,7 @@ use crate::modules::database::Clock;
 use crate::modules::express_parity::express_parity;
 use crate::modules::matches::lobby::Lobby;
 use crate::modules::oauth::OAuthState;
+use crate::modules::otp::OtpState;
 use crate::modules::push::Vapid;
 use crate::modules::{
     access_tokens, admin, auth, bookings, finance, health, matches, mcp, notifications, oauth,
@@ -63,6 +64,7 @@ pub struct AppState {
     pub lobby: Lobby,
     pub vapid: Option<Arc<Vapid>>,
     pub oauth: OAuthState,
+    pub otp: OtpState,
 }
 
 impl AppState {
@@ -75,6 +77,7 @@ impl AppState {
             lobby: Lobby::default(),
             vapid: None,
             oauth: OAuthState::default(),
+            otp: OtpState::default(),
         }
     }
 }
