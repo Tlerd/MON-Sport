@@ -51,7 +51,7 @@ fn is_offset(zone: &[u8]) -> bool {
     }
 }
 
-fn is_iso_datetime(text: &str) -> bool {
+pub fn is_iso_datetime(text: &str) -> bool {
     let bytes = text.as_bytes();
     let Some(date) = text.get(..10) else {
         return false;

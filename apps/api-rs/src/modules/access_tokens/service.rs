@@ -239,7 +239,7 @@ pub async fn authenticate(
                   (EXTRACT(EPOCH FROM u."sessionsValidFrom") * 1000)::bigint AS "sessionsValidFromMs"
            FROM "AccessToken" t
            JOIN "User" u ON u.id = t."userId"
-           WHERE t."tokenHash" = $1"#,
+           WHERE t."tokenHash" = $1::text::bpchar"#,
     )
     .bind(&token_hash)
     .fetch_optional(pool)

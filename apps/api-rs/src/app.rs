@@ -13,8 +13,8 @@ use crate::modules::matches::lobby::Lobby;
 use crate::modules::oauth::OAuthState;
 use crate::modules::push::Vapid;
 use crate::modules::{
-    access_tokens, admin, auth, bookings, finance, health, matches, notifications, oauth, push,
-    staff, venues,
+    access_tokens, admin, auth, bookings, finance, health, matches, mcp, notifications, oauth,
+    push, staff, venues,
 };
 
 #[derive(Clone)]
@@ -102,6 +102,7 @@ pub fn api_router() -> Router<AppState> {
         .merge(push::router())
         .merge(oauth::router())
         .merge(finance::router())
+        .merge(mcp::router())
         .layer(DefaultBodyLimit::max(auth::extract::MAX_JSON_BYTES))
 }
 

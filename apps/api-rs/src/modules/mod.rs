@@ -7,6 +7,7 @@ pub mod express_parity;
 pub mod finance;
 pub mod health;
 pub mod matches;
+pub mod mcp;
 pub mod notifications;
 pub mod oauth;
 pub mod push;

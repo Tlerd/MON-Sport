@@ -32,8 +32,6 @@ pub struct MatchSummary {
 pub struct BookingView {
     pub id: Uuid,
     pub court_id: Uuid,
-    #[schema(required = false)]
-    pub series_id: Option<Uuid>,
     pub start_at: String,
     pub end_at: String,
     pub status: BookingStatus,
@@ -47,6 +45,8 @@ pub struct BookingView {
     #[schema(required = true)]
     pub cancelled_at: Option<String>,
     pub created_at: String,
+    #[schema(required = false)]
+    pub series_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

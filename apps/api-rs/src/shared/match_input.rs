@@ -62,7 +62,7 @@ pub fn parse_lobby_query(pairs: &[(String, String)]) -> Option<LobbyQuery> {
     Some(query)
 }
 
-fn is_zod_uuid(text: &str) -> Option<Uuid> {
+pub fn is_zod_uuid(text: &str) -> Option<Uuid> {
     let uuid = Uuid::parse_str(text).ok()?;
     let bytes = text.as_bytes();
     let rfc = bytes.len() == 36
