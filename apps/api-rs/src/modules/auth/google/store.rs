@@ -77,6 +77,7 @@ pub(super) struct NewAccount<'a> {
     pub phone: &'a str,
     pub google_sub: &'a str,
     pub email: Option<&'a str>,
+    pub phone_verified: bool,
     pub now_ms: i64,
 }
 
@@ -90,7 +91,7 @@ impl NewAccount<'_> {
                    $1::text::uuid, $2, $3, $4, $5, 'USER'::"Role",
                    to_timestamp($6::bigint::double precision / 1000)::timestamptz(3),
                    $7,
-                   to_timestamp($6::bigint::double precision / 1000)::timestamptz(3),
+                   CASE WHEN $8 THEN to_timestamp($6::bigint::double precision / 1000)::timestamptz(3) ELSE NULL END,
                    to_timestamp($6::bigint::double precision / 1000)::timestamptz(3)
                )"#,
         )
@@ -101,6 +102,7 @@ impl NewAccount<'_> {
         .bind(self.email)
         .bind(self.now_ms)
         .bind(LEGAL_DOCS_VERSION)
+        .bind(self.phone_verified)
         .execute(conn)
         .await?;
         Ok(SessionUser {

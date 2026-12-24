@@ -131,6 +131,18 @@ fn token_reply(id_token: &str) -> Value {
 
 impl World {
     async fn new() -> TestResult<Self> {
+        Self::with_otp(OtpConfig {
+            provider: OtpProvider::Dev,
+            daily_cap: 200.0,
+        })
+        .await
+    }
+
+    async fn without_otp() -> TestResult<Self> {
+        Self::with_otp(OtpConfig::default()).await
+    }
+
+    async fn with_otp(otp: OtpConfig) -> TestResult<Self> {
         let lock = DB_LOCK.lock().await;
         let pool = main_pool(&db_url(), 8)?;
         sqlx::query(r#"TRUNCATE "PhoneOtp", "AuthThrottle", "DevOtpOutbox", "User" CASCADE"#)
@@ -159,10 +171,7 @@ impl World {
         let clock = Arc::new(FixedClock::new(at("2026-10-17T10:00:00+07:00")?));
         let mut state = AppState::new(pool.clone(), health_pool(&db_url(), 1)?, clock.clone());
         state.google = google.clone();
-        state.otp = OtpState::new(OtpConfig {
-            provider: OtpProvider::Dev,
-            daily_cap: 200.0,
-        });
+        state.otp = OtpState::new(otp);
         Ok(Self {
             _lock: lock,
             pool,
@@ -364,7 +373,7 @@ async fn ac_1_a_new_google_user_signs_up_with_a_phone_and_a_code() -> TestResult
     let view = world.get("/api/auth/google/pending", &pending).await?;
     assert_eq!(
         view.body,
-        json!({ "name": "Chi Google", "email": "chi@example.com" })
+        json!({ "name": "Chi Google", "email": "chi@example.com", "otpRequired": true })
     );
 
     let otp = world
@@ -981,5 +990,218 @@ async fn ac_19a_a_failed_discovery_shows_a_config_error_and_is_tried_again() -> 
     world.start().await?;
     world.start().await?;
     assert_eq!(*hits.lock().map_err(|_| "lock")?, 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_2_pending_reports_otp_required_false_and_providers_true_without_otp() -> TestResult {
+    let world = World::without_otp().await?;
+    let providers = world.get("/api/auth/providers", "").await?;
+    assert_eq!(providers.status, StatusCode::OK);
+    assert_eq!(providers.body, json!({ "google": true }));
+
+    let sent = world.sign_in("g-no-otp-1").await?;
+    assert_eq!(sent.status, StatusCode::FOUND);
+    assert_eq!(sent.location, "/?google=complete");
+    let pending = sent.cookie("google_pending")?;
+    let view = world.get("/api/auth/google/pending", &pending).await?;
+    assert_eq!(view.status, StatusCode::OK);
+    assert_eq!(
+        view.body,
+        json!({ "name": "Chi Google", "email": "chi@example.com", "otpRequired": false })
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_3_signup_without_otp_creates_user_with_phone_verified_null() -> TestResult {
+    let world = World::without_otp().await?;
+    let sent = world.sign_in("g-no-otp-2").await?;
+    let pending = sent.cookie("google_pending")?;
+    let done = world
+        .post(
+            "/api/auth/google/complete",
+            &pending,
+            json!({ "name": "  Chi  ", "phone": PHONE, "consent": true }),
+        )
+        .await?;
+    assert_eq!(done.status, StatusCode::CREATED, "{}", done.body);
+    assert_eq!(done.body["name"], "Chi");
+    assert_eq!(done.body["role"], "USER");
+    assert_eq!(done.body["consentRequired"], false);
+    assert!(done.clears("google_pending"));
+    let session = done.cookie("session")?;
+    let me = world.get("/api/auth/me", &session).await?;
+    assert_eq!(me.body["id"], done.body["id"]);
+
+    let row: (Option<String>, Option<String>, Option<String>, bool, bool) = sqlx::query_as(
+        r#"SELECT "googleSub", email, "passwordHash", "consentAt" IS NOT NULL, "phoneVerifiedAt" IS NULL
+           FROM "User" WHERE phone = $1"#,
+    )
+    .bind(PHONE)
+    .fetch_one(&world.pool)
+    .await?;
+    assert_eq!(
+        row,
+        (
+            Some("g-no-otp-2".to_owned()),
+            Some("chi@example.com".to_owned()),
+            None,
+            true,
+            true,
+        )
+    );
+    let events: i64 = sqlx::query_scalar(
+        r#"SELECT count(*) FROM "AuthEvent" WHERE "userId" = $1::text::uuid AND kind = 'LOGIN'"#,
+    )
+    .bind(done.body["id"].as_str().ok_or("id")?)
+    .fetch_one(&world.pool)
+    .await?;
+    assert_eq!(events, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_4_signup_without_otp_keeps_cookie_validation_phone_taken_and_throttles() -> TestResult {
+    let world = World::without_otp().await?;
+    let existing = world.user("0901234567", None, true).await?;
+
+    let missing_cookie = world
+        .post(
+            "/api/auth/google/complete",
+            "",
+            json!({ "name": "Chi", "phone": PHONE, "consent": true }),
+        )
+        .await?;
+    assert_eq!(missing_cookie.status, StatusCode::BAD_REQUEST);
+    assert_eq!(message(&missing_cookie), MSG_GOOGLE_SIGNUP_BROKEN);
+
+    let pending = world
+        .sign_in("g-no-otp-3")
+        .await?
+        .cookie("google_pending")?;
+
+    for (body, expected) in [
+        (json!({ "phone": PHONE, "consent": true }), MSG_NAME),
+        (
+            json!({ "name": "Chi", "phone": "123", "consent": true }),
+            MSG_PHONE,
+        ),
+        (
+            json!({ "name": "Chi", "phone": PHONE, "consent": false }),
+            MSG_CONSENT,
+        ),
+    ] {
+        let bad = world
+            .post("/api/auth/google/complete", &pending, body.clone())
+            .await?;
+        assert_eq!(bad.status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(message(&bad), expected, "{body}");
+    }
+
+    let taken = world
+        .post(
+            "/api/auth/google/complete",
+            &pending,
+            json!({ "name": "Chi", "phone": "0901234567", "consent": true }),
+        )
+        .await?;
+    assert_eq!(taken.status, StatusCode::CONFLICT);
+    assert_eq!(message(&taken), MSG_PHONE_EXISTS_GOOGLE);
+    assert_eq!(world.google_sub(existing).await?, None);
+
+    for _ in 0..24 {
+        let sent = world
+            .post(
+                "/api/auth/google/complete",
+                &pending,
+                json!({ "name": "Chi", "phone": "0901234567", "consent": true }),
+            )
+            .await?;
+        assert_eq!(sent.status, StatusCode::CONFLICT);
+    }
+    let throttled = world
+        .post(
+            "/api/auth/google/complete",
+            &pending,
+            json!({ "name": "Chi", "phone": PHONE, "consent": true }),
+        )
+        .await?;
+    assert_eq!(throttled.status, StatusCode::TOO_MANY_REQUESTS);
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_5_login_without_otp_logs_in_unverified_and_refuses_locked_or_deleted() -> TestResult {
+    let world = World::without_otp().await?;
+    let id = world.user(PHONE, Some("g-no-otp-4"), true).await?;
+    let verified_before: Option<bool> = sqlx::query_scalar(
+        r#"SELECT "phoneVerifiedAt" IS NOT NULL FROM "User" WHERE id = $1::text::uuid"#,
+    )
+    .bind(id.to_string())
+    .fetch_one(&world.pool)
+    .await?;
+    assert_eq!(verified_before, Some(false));
+
+    let sent = world.sign_in("g-no-otp-4").await?;
+    assert_eq!(sent.status, StatusCode::FOUND);
+    assert_eq!(sent.location, "/");
+    let me = world.get("/api/auth/me", &sent.cookie("session")?).await?;
+    assert_eq!(me.body["id"], id.to_string());
+    let verified_after: Option<bool> = sqlx::query_scalar(
+        r#"SELECT "phoneVerifiedAt" IS NOT NULL FROM "User" WHERE id = $1::text::uuid"#,
+    )
+    .bind(id.to_string())
+    .fetch_one(&world.pool)
+    .await?;
+    assert_eq!(verified_after, Some(false));
+
+    sqlx::query(r#"UPDATE "User" SET "lockedAt" = now() WHERE id = $1::text::uuid"#)
+        .bind(id.to_string())
+        .execute(&world.pool)
+        .await?;
+    let locked = world.sign_in("g-no-otp-4").await?;
+    assert_eq!(locked.location, "/?google_error=locked");
+    assert!(locked.cookie("session").is_err());
+
+    sqlx::query(
+        r#"UPDATE "User" SET "lockedAt" = NULL, "deletedAt" = now() WHERE id = $1::text::uuid"#,
+    )
+    .bind(id.to_string())
+    .execute(&world.pool)
+    .await?;
+    let deleted = world.sign_in("g-no-otp-4").await?;
+    assert_eq!(deleted.location, "/?google_error=locked");
+    assert!(deleted.cookie("session").is_err());
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_6_otp_and_verify_return_404_when_otp_provider_is_empty() -> TestResult {
+    let world = World::without_otp().await?;
+    let pending = world
+        .sign_in("g-no-otp-5")
+        .await?
+        .cookie("google_pending")?;
+
+    for (path, cookie, body) in [
+        ("/api/auth/google/otp", "", None),
+        (
+            "/api/auth/google/otp",
+            pending.as_str(),
+            Some(signup(PHONE)),
+        ),
+        ("/api/auth/google/verify", "", None),
+        (
+            "/api/auth/google/verify",
+            pending.as_str(),
+            Some(json!({ "code": "123456" })),
+        ),
+    ] {
+        let sent = world.send("POST", path, cookie, body).await?;
+        assert_eq!(sent.status, StatusCode::NOT_FOUND, "{path}");
+        assert_eq!(message(&sent), "Not Found", "{path}");
+        assert!(sent.cookies.is_empty(), "{path}");
+    }
     Ok(())
 }

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::cookies::{self, Payload, PendingPayload, VerifyPayload};
 use super::store::{self, Account, NewAccount};
-use super::{Enabled, now_ms, session_cookie, set_cookies};
+use super::{Enabled, OtpEnabled, now_ms, otp_required, session_cookie, set_cookies};
 use crate::app::AppState;
 use crate::error::AppError;
 use crate::modules::auth::{
@@ -61,13 +61,16 @@ pub(super) async fn pending(
 ) -> Result<Json<Value>, AppError> {
     let pending = cookie::<PendingPayload>(&state, &headers)?
         .ok_or_else(|| AppError::plain(StatusCode::NOT_FOUND, "Not Found"))?;
-    Ok(Json(
-        json!({ "name": pending.name, "email": pending.email }),
-    ))
+    Ok(Json(json!({
+        "name": pending.name,
+        "email": pending.email,
+        "otpRequired": otp_required(&state),
+    })))
 }
 
 pub(super) async fn otp(
     Enabled(_): Enabled,
+    OtpEnabled: OtpEnabled,
     State(state): State<AppState>,
     ClientIp(ip): ClientIp,
     headers: HeaderMap,
@@ -115,29 +118,38 @@ pub(super) async fn complete(
     let now = now_ms(&state)?;
     let pending = cookie::<PendingPayload>(&state, &headers)?
         .ok_or_else(|| AppError::bad_request(MSG_GOOGLE_SIGNUP_BROKEN))?;
-    let input = validate_complete(&body).map_err(AppError::bad_request)?;
+    let need_otp = otp_required(&state);
+    let input = validate_complete(&body, need_otp).map_err(AppError::bad_request)?;
     let limits = throttle(&state);
     let ip = meta.raw_ip.as_deref();
-    refuse(limits.otp_request_blocked(ip, &pending.sub).await?)?;
+    if need_otp {
+        refuse(limits.otp_request_blocked(ip, &pending.sub).await?)?;
+    }
     refuse(limits.consume_google_complete(ip, &pending.sub).await?)?;
     if store::phone_taken(&state.db, &input.phone).await? {
-        refuse(limits.consume_otp_request(ip, &pending.sub).await?)?;
+        if need_otp {
+            refuse(limits.consume_otp_request(ip, &pending.sub).await?)?;
+        }
         return Err(AppError::conflict_nestjs(MSG_PHONE_EXISTS_GOOGLE));
     }
 
     let service = OtpService::from_state(&state);
-    let hash = service
-        .verify_code(&input.phone, SIGNUP, &input.code)
-        .await?;
+    let hash = match input.code.as_deref() {
+        Some(code) => Some(service.verify_code(&input.phone, SIGNUP, code).await?),
+        None => None,
+    };
     let mut tx = state.db.begin().await?;
-    service
-        .delete_code(&mut tx, &input.phone, SIGNUP, &hash)
-        .await?;
+    if let Some(hash) = hash.as_deref() {
+        service
+            .delete_code(&mut tx, &input.phone, SIGNUP, hash)
+            .await?;
+    }
     let account = NewAccount {
         name: &input.name,
         phone: &input.phone,
         google_sub: &pending.sub,
         email: pending.email.as_deref(),
+        phone_verified: need_otp,
         now_ms: now,
     };
     let user = match account.insert(&mut tx).await {
@@ -159,6 +171,7 @@ pub(super) async fn complete(
 
 pub(super) async fn verify(
     Enabled(_): Enabled,
+    OtpEnabled: OtpEnabled,
     State(state): State<AppState>,
     meta: ClientMeta,
     headers: HeaderMap,

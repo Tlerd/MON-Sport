@@ -20,6 +20,7 @@ use crate::app::AppState;
 use crate::error::AppError;
 use crate::modules::auth::session::format_session_cookie;
 use crate::modules::auth::session::issue_session;
+use crate::modules::otp::OtpProvider;
 use crate::shared::booking_time::to_unix_ms;
 
 pub use config::GoogleConfig;
@@ -47,6 +48,26 @@ impl FromRequestParts<AppState> for Enabled {
             return Err(AppError::plain(StatusCode::NOT_FOUND, "Not Found"));
         }
         Ok(Self(setup))
+    }
+}
+
+pub(super) fn otp_required(state: &AppState) -> bool {
+    !matches!(state.otp.config().provider, OtpProvider::Unset)
+}
+
+struct OtpEnabled;
+
+impl FromRequestParts<AppState> for OtpEnabled {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        _parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        if !otp_required(state) {
+            return Err(AppError::plain(StatusCode::NOT_FOUND, "Not Found"));
+        }
+        Ok(Self)
     }
 }
 

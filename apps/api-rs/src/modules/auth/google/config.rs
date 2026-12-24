@@ -38,7 +38,7 @@ impl GoogleConfig {
             return Err(ConfigError::PartialGoogleConfig);
         }
         Ok(Self {
-            enabled: set == 3 && !value("OTP_PROVIDER").is_empty(),
+            enabled: set == 3,
             client_id,
             client_secret,
             redirect_uri,

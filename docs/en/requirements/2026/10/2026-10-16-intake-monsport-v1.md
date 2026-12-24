@@ -264,7 +264,7 @@ Each example uses court "Sân 1" of venue "Cầu lông A", on 20/11/2026, `Asia/
 - Launch order: UC-1, UC-10, UC-11 → UC-2 to UC-6 → UC-7 to UC-9 → UC-14 → UC-12, UC-13.
 - A booking entered by the venue owner for a phone-call customer stores the customer's name and phone number, both optional.
 - A match moves to "Completed" automatically after the end time passes.
-- Users log in or register with Google. Google accounts must verify their phone number with an OTP code sent via SMS (brief F-004).
+- Users log in or register with Google. Google accounts verify their phone number with an SMS OTP code only when `OTP_PROVIDER` is set (owner decision 2026-12-25; brief F-004 and `2026-12-25-google-signup-without-sms.md`).
 - Users log in or register with Zalo. The Zalo account's phone number is verified through Zalo (brief F-018).
 - Registration with phone number and password stays as is, without requiring OTP. This is an agent assumption on 23/10/2026, pending your confirmation (Open item 6).
 - Admin counts active users by weekly activity (booking, joining a match, creating a match), not by login count (brief F-016).
