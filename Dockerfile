@@ -11,6 +11,13 @@ RUN pnpm install --frozen-lockfile --filter @monsport/web... \
 FROM rust:1.100-slim-bookworm AS rust-build
 WORKDIR /src
 COPY apps/api-rs/Cargo.toml apps/api-rs/Cargo.lock ./
+RUN mkdir -p src/bin \
+ && : > src/lib.rs \
+ && printf 'fn main() {}\n' > src/main.rs \
+ && printf 'fn main() {}\n' > src/bin/seed.rs \
+ && cargo build --release --locked --bin monsport-api --bin seed \
+ && cargo clean --release -p monsport-api \
+ && rm -rf src target/release/monsport-api target/release/seed
 COPY apps/api-rs/migrations ./migrations
 COPY apps/api-rs/src ./src
 RUN cargo build --release --locked --bin monsport-api --bin seed
