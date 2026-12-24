@@ -1,9 +1,13 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::time::Duration;
+
+use crate::modules::push::{Vapid, push_timeout};
 
 pub const DEFAULT_PORT: u16 = 3001;
 pub const DEFAULT_POOL_MAX: u32 = 2;
 pub const DEFAULT_HEALTH_POOL_MAX: u32 = 1;
 const LOBBY_STREAM_PATH: &str = "/api/matches/stream";
+const PUSH_PATH: &str = "/api/push";
 pub const DEV_SESSION_SECRET: &str = "local-development-only";
 
 #[derive(Clone)]
@@ -15,6 +19,9 @@ pub struct Config {
     pub session_secret: String,
     pub is_production: bool,
     pub lobby_listen: bool,
+    pub push_listen: bool,
+    pub push_timeout: Duration,
+    pub vapid: Option<Vapid>,
 }
 
 impl std::fmt::Debug for Config {
@@ -27,6 +34,9 @@ impl std::fmt::Debug for Config {
             .field("session_secret", &"[REDACTED]")
             .field("is_production", &self.is_production)
             .field("lobby_listen", &self.lobby_listen)
+            .field("push_listen", &self.push_listen)
+            .field("push_timeout", &self.push_timeout)
+            .field("vapid", &self.vapid)
             .finish()
     }
 }
@@ -58,6 +68,14 @@ impl std::fmt::Display for ConfigError {
 impl std::error::Error for ConfigError {}
 
 pub fn serves_lobby_stream(rust_routes: Option<&str>) -> bool {
+    serves(rust_routes, LOBBY_STREAM_PATH)
+}
+
+pub fn serves_push(rust_routes: Option<&str>) -> bool {
+    serves(rust_routes, PUSH_PATH)
+}
+
+fn serves(rust_routes: Option<&str>, path: &str) -> bool {
     let routes: Vec<&str> = rust_routes
         .unwrap_or("")
         .split(',')
@@ -66,8 +84,7 @@ pub fn serves_lobby_stream(rust_routes: Option<&str>) -> bool {
         .collect();
     routes.is_empty()
         || routes.iter().any(|route| {
-            LOBBY_STREAM_PATH
-                .strip_prefix(route)
+            path.strip_prefix(route)
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
         })
 }
@@ -121,6 +138,9 @@ impl Config {
             session_secret,
             is_production,
             lobby_listen: serves_lobby_stream(get("RUST_ROUTES").as_deref()),
+            push_listen: serves_push(get("RUST_ROUTES").as_deref()),
+            push_timeout: push_timeout(get("PUSH_TIMEOUT_MS").as_deref()),
+            vapid: Vapid::from_lookup(&get),
         })
     }
 

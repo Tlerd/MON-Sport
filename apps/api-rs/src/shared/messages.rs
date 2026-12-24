@@ -1,5 +1,6 @@
 pub const LEGAL_DOCS_VERSION: &str = "2026-12-03";
 pub const MSG_INVALID: &str = "Dữ liệu không hợp lệ";
+pub const MSG_PUSH_OFF: &str = "Thông báo đẩy chưa bật";
 pub const MSG_COURT_NOT_FOUND: &str = "Không tìm thấy sân";
 pub const MSG_CONSENT: &str = "Bạn cần đồng ý với thông báo bảo vệ dữ liệu cá nhân";
 pub const MSG_PASSWORD_LENGTH: &str = "Mật khẩu có ít nhất 8 ký tự";

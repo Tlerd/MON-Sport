@@ -15,5 +15,6 @@ pub mod match_views;
 pub mod messages;
 pub mod notification;
 pub mod openapi;
+pub mod push;
 pub mod user_row;
 pub mod venue_input;

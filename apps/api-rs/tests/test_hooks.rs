@@ -21,6 +21,7 @@ fn app(clock: Arc<TestClock>) -> axum::Router {
         clock: clock.clone(),
         auth: AuthState::default(),
         lobby: Lobby::default(),
+        vapid: None,
     };
     let lobby = state.lobby.clone();
     api_router().merge(router(clock, lobby)).with_state(state)

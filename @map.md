@@ -87,6 +87,14 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - mod.rs: handlers, service
 - service.rs: list_for_user, mark_as_read, mark_all_as_read, create_notification
 
+## apps/api-rs/src/modules/push/
+- handlers.rs: router
+- mod.rs: handlers, sender, subscriptions, vapid, worker
+- sender.rs: PushTarget, SendError, PushSender, build_request, WebPushSender
+- subscriptions.rs: MAX_SUBSCRIPTIONS, subscribe, unsubscribe
+- vapid.rs: Vapid, decode_key
+- worker.rs: push_timeout, PushWorker
+
 ## apps/api-rs/src/modules/staff/
 - handlers.rs: create_staff, list_staff, lock_staff, router
 - mod.rs: handlers, service
@@ -119,10 +127,11 @@ For rules and layout, read `AGENTS.md`. For the next step, read `PROGRESS.md`.
 - finance.rs: FinancialPeriod, FinancialQuery, FinancialChartPoint, FinancialDashboardView, parse_financial_query
 - match_input.rs: LobbyQuery, NewMatch, Rating, parse_lobby_query, validate_create_match, validate_rating
 - match_views.rs: JoinMode, MatchViewerRole, RequestState, MatchView, MatchPlayerView, MatchDetailView, …
-- messages.rs: LEGAL_DOCS_VERSION, MSG_INVALID, MSG_COURT_NOT_FOUND, MSG_CONSENT, MSG_PASSWORD_LENGTH, MSG_PASSWORD_MAX, …
+- messages.rs: LEGAL_DOCS_VERSION, MSG_INVALID, MSG_PUSH_OFF, MSG_COURT_NOT_FOUND, MSG_CONSENT, MSG_PASSWORD_LENGTH, …
 - mod.rs: access_token, account, account_input, admin_views, availability, booking, …
 - notification.rs: NotificationType, NotificationItemView, NotificationsListResponse, NotificationReadResponse, NotificationReadAllResponse, format_slot_time, …
 - openapi.rs: ApiDoc
+- push.rs: PushPublicKeyResponse, PushPayload, PushSubscribeRequest, is_allowed_push_endpoint, validate_push_subscribe, validate_push_unsubscribe, …
 - user_row.rs: USER_COLUMNS, UserRow
 - venue_input.rs: VenuePatch, VenueFields, CourtFields, CourtPatch, validate_venue_input, validate_venue_update, …
 

@@ -2,12 +2,20 @@
 
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
 
 use monsport_api::app::{AppState, AuthState, api_router};
 use monsport_api::config::Config;
 use monsport_api::modules::database::{Clock, health_pool, main_pool};
 use monsport_api::modules::express_parity::express_parity;
 use monsport_api::modules::matches::lobby::{Lobby, LobbyCaps};
+use monsport_api::modules::push::{PushWorker, Vapid, WebPushSender};
+use sqlx::PgPool;
+use sqlx::postgres::PgConnectOptions;
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
+
+const PUSH_DRAIN: Duration = Duration::from_secs(7);
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -37,12 +45,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         api_router(),
     );
 
+    let (stop_push, stopping) = watch::channel(false);
+    let push = start_push(&config, db.clone(), clock.clone(), stopping)?;
+
     let app = express_parity(router.with_state(AppState {
         db,
         health_pool: health,
         clock,
         auth,
         lobby: lobby.clone(),
+        vapid: config.vapid.clone().map(Arc::new),
     }));
     let listener = tokio::net::TcpListener::bind(config.addr).await?;
     axum::serve(
@@ -52,9 +64,46 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     .with_graceful_shutdown(async move {
         shutdown().await;
         lobby.close();
+        stop_push.send_replace(true);
     })
     .await?;
+    if let Some(push) = push
+        && tokio::time::timeout(PUSH_DRAIN, push).await.is_err()
+    {
+        eprintln!("Push sends still running at shutdown");
+    }
     Ok(())
+}
+
+fn start_push(
+    config: &Config,
+    db: PgPool,
+    clock: Arc<dyn Clock>,
+    stopping: watch::Receiver<bool>,
+) -> Result<Option<JoinHandle<()>>, Box<dyn std::error::Error>> {
+    if !config.push_listen {
+        return Ok(None);
+    }
+    let Some(vapid) = config.vapid.clone() else {
+        eprintln!("Web Push is off");
+        return Ok(None);
+    };
+    if !Vapid::is_valid(&vapid) {
+        eprintln!("Web Push is off (invalid VAPID keys)");
+        return Ok(None);
+    }
+    let options = config
+        .database_url
+        .parse::<PgConnectOptions>()?
+        .options([("TimeZone", "UTC")]);
+    let worker = Arc::new(PushWorker {
+        db,
+        clock,
+        vapid: Arc::new(vapid),
+        sender: WebPushSender::new()?,
+        timeout: config.push_timeout,
+    });
+    Ok(Some(worker.listen(options, stopping)))
 }
 
 async fn shutdown() {

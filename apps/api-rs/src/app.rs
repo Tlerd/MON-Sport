@@ -10,8 +10,10 @@ use crate::modules::auth::Passwords;
 use crate::modules::database::Clock;
 use crate::modules::express_parity::express_parity;
 use crate::modules::matches::lobby::Lobby;
+use crate::modules::push::Vapid;
 use crate::modules::{
-    access_tokens, admin, auth, bookings, finance, health, matches, notifications, staff, venues,
+    access_tokens, admin, auth, bookings, finance, health, matches, notifications, push, staff,
+    venues,
 };
 
 #[derive(Clone)]
@@ -58,6 +60,7 @@ pub struct AppState {
     pub clock: Arc<dyn Clock>,
     pub auth: AuthState,
     pub lobby: Lobby,
+    pub vapid: Option<Arc<Vapid>>,
 }
 
 impl AppState {
@@ -68,6 +71,7 @@ impl AppState {
             clock,
             auth: AuthState::default(),
             lobby: Lobby::default(),
+            vapid: None,
         }
     }
 }
@@ -92,6 +96,7 @@ pub fn api_router() -> Router<AppState> {
         .merge(admin::router())
         .merge(access_tokens::router())
         .merge(notifications::router())
+        .merge(push::router())
         .merge(finance::router())
         .layer(DefaultBodyLimit::max(auth::extract::MAX_JSON_BYTES))
 }
