@@ -6,12 +6,12 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module.js';
 import { setupApp } from '../setup-app.js';
+import { oracleClock, oracleDb, oracleHttp } from '../../test/oracle-target.js';
 import { issueSession } from './auth/session.js';
 import { Clock } from './database/clock.js';
-import { PrismaService } from './database/prisma.service.js';
+import type { PrismaService } from './database/prisma.service.js';
 
 const vn = (hhmm: string) => `2026-11-20T${hhmm}:00+07:00`;
-const clock = { at: new Date(vn('10:00')), now() { return this.at; } };
 const DENIED = [403, 404];
 const expectDenied = (res: request.Response) => {
   expect(DENIED).toContain(res.status);
@@ -19,10 +19,10 @@ const expectDenied = (res: request.Response) => {
 };
 
 let app: INestApplication;
-let db: PrismaService;
+let db: PrismaService | ReturnType<typeof oracleDb>;
 const ids: Record<string, string> = {};
-const http = () => request(app.getHttpServer());
-const as = (who: string) => (r: request.Test) => r.set('Cookie', `session=${issueSession(ids[who], clock.now())}`);
+const http = () => oracleHttp(app)();
+const as = (who: string) => (r: request.Test) => r.set('Cookie', `session=${issueSession(ids[who], oracleClock.now())}`);
 
 async function booking(who: string, court: string, status: 'PENDING' | 'CONFIRMED', start = '20:00', end = '21:00') {
   const row = await db.booking.create({
@@ -43,18 +43,19 @@ async function booking(who: string, court: string, status: 'PENDING' | 'CONFIRME
 }
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(clock).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Clock).useValue(oracleClock).compile();
   app = setupApp(moduleRef.createNestApplication());
   await app.init();
-  db = app.get(PrismaService);
+  db = oracleDb();
 });
 
 afterAll(async () => {
+  await oracleClock.set(null);
   await app?.close();
 });
 
 beforeEach(async () => {
-  clock.at = new Date(vn('10:00'));
+  await oracleClock.set(new Date(vn('10:00')));
   await db.$executeRawUnsafe(
     'TRUNCATE "Notification", "MatchPlayer", "Match", "Booking", "Court", "Venue", "AccessToken", "OAuthConnection", "OAuthRequest", "User", "AuthThrottle" CASCADE',
   );
