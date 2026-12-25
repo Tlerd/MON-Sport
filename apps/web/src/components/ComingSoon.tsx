@@ -30,10 +30,13 @@ export function ComingSoonPage({ title, description, actionLabel, wide = false }
           <h1>{title}</h1>
           {description && <p>{description}</p>}
         </div>
-        {actionLabel && <ComingSoonButton className="btn lime">
+        {actionLabel && (
+          <ComingSoonButton className="btn lime" aria-label={actionLabel}>
             <Plus size={18} className="ic" aria-hidden="true" />
-            {actionLabel}
-          </ComingSoonButton>}
+            <span>{actionLabel}</span>
+            <span className="tag soon-tag">Sắp ra mắt</span>
+          </ComingSoonButton>
+        )}
       </div>
       <section className="card">
         <div className="empty">

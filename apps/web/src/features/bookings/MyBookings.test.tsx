@@ -40,17 +40,17 @@ describe('MyBookings', () => {
     vi.unstubAllGlobals();
   });
 
-  it('AC-15: each row shows venue · court, day, time, price and the status label, in API order', async () => {
+  it('AC-15: each row shows venue · court, day, time, price and the status label, with active bookings first', async () => {
     stubApi([[cancelled, pending, sevenHours, rejected, expired]]);
     render(<MyBookings />);
 
     expect(await screen.findAllByText('Cầu lông A · Sân 1')).toHaveLength(5);
     const items = screen.getAllByRole('listitem');
-    expect(items.map((li) => li.getAttribute('data-status'))).toEqual(['CANCELLED', 'PENDING', 'CONFIRMED', 'REJECTED', 'EXPIRED']);
-    expect(items.map((li) => li.querySelector('.status')?.textContent)).toEqual(['Đã hủy', 'Chờ xác nhận', 'Đã xác nhận', 'Bị từ chối', 'Hết hạn']);
-    expect(within(items[1]).getByText('Ngày 20/11/2026')).toBeTruthy();
-    expect(within(items[1]).getByText('12:00')).toBeTruthy();
-    expect(within(items[1]).getByText('120.000đ')).toBeTruthy();
+    expect(items.map((li) => li.getAttribute('data-status'))).toEqual(['PENDING', 'CONFIRMED', 'CANCELLED', 'REJECTED', 'EXPIRED']);
+    expect(items.map((li) => li.querySelector('.status')?.textContent)).toEqual(['Chờ xác nhận', 'Đã xác nhận', 'Đã hủy', 'Bị từ chối', 'Hết hạn']);
+    expect(within(items[0]).getByText('Ngày 20/11/2026')).toBeTruthy();
+    expect(within(items[0]).getByText('12:00')).toBeTruthy();
+    expect(within(items[0]).getByText('120.000đ')).toBeTruthy();
   });
 
   it('AC-15: an empty list shows "Bạn chưa có booking nào"', async () => {
@@ -390,5 +390,37 @@ describe('MyBookings', () => {
     render(<MyBookings />);
     await screen.findAllByText('Cầu lông A · Sân 1');
     expect(screen.queryByRole('button', { name: 'Chấm điểm người chơi' })).toBeNull();
+  });
+
+  it('AC-5: orders active bookings by startAt asc and puts past or cancelled bookings under "Đã qua hoặc đã hủy" ordered by startAt desc', async () => {
+    const pastConfirmed = row(8, 'CONFIRMED', '2026-11-20T01:00:00.000Z', '2026-11-20T02:00:00.000Z');
+    const newerCancelled = row(9, 'CANCELLED', '2026-11-21T10:00:00.000Z', '2026-11-21T11:00:00.000Z');
+    stubApi([[newerCancelled, sevenHours, pastConfirmed, pending, expired]]);
+    render(<MyBookings />);
+
+    await screen.findAllByText('Cầu lông A · Sân 1');
+    const heading = screen.getByRole('heading', { name: 'Đã qua hoặc đã hủy' });
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(5);
+
+    expect(items.map((li) => li.getAttribute('data-status'))).toEqual(['PENDING', 'CONFIRMED', 'CANCELLED', 'EXPIRED', 'CONFIRMED']);
+    expect(within(items[0]).getByText('12:00')).toBeTruthy();
+    expect(within(items[1]).getByText('17:00')).toBeTruthy();
+    expect(within(items[2]).getByText('Ngày 21/11/2026')).toBeTruthy();
+    expect(within(items[3]).getByText('17:00')).toBeTruthy();
+    expect(within(items[4]).getByText('08:00')).toBeTruthy();
+    expect(Boolean(items[1].compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(Boolean(heading.compareDocumentPosition(items[2]) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+
+  it('AC-5: shows "Bạn chưa có lịch sắp tới." with "Đặt sân" link to /san when there is no active booking', async () => {
+    const pastConfirmed = row(8, 'CONFIRMED', '2026-11-20T01:00:00.000Z', '2026-11-20T02:00:00.000Z');
+    stubApi([[cancelled, pastConfirmed]]);
+    render(<MyBookings />);
+
+    expect(await screen.findByText('Bạn chưa có lịch sắp tới.')).toBeTruthy();
+    const bookLink = screen.getByRole('link', { name: 'Đặt sân' });
+    expect(bookLink.getAttribute('href')).toBe('/san');
+    expect(screen.getByRole('heading', { name: 'Đã qua hoặc đã hủy' })).toBeTruthy();
   });
 });

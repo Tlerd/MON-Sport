@@ -89,9 +89,10 @@ export function PlayerShell() {
               <MapPin size={18} className="ic" aria-hidden="true" />
               <span>Sân</span>
             </NavLink>
-            <NavLink to="/doi" className={navClass} title="Đội" aria-label="Đội">
+            <NavLink to="/doi" className={navClass} title="Đội — Sắp ra mắt" aria-label="Đội">
               <Shield size={18} className="ic" aria-hidden="true" />
               <span>Đội</span>
+              <span className="tag soon-tag top-soon">Sắp ra mắt</span>
             </NavLink>
             <NavLink to="/lich-cua-toi" className={navClass} title="Lịch" aria-label="Lịch">
               <Calendar size={18} className="ic" aria-hidden="true" />
@@ -114,7 +115,8 @@ export function PlayerShell() {
             <button
               type="button"
               className="ib"
-              aria-label="Tin nhắn"
+              aria-label="Tin nhắn — Sắp ra mắt"
+              title="Tin nhắn — Sắp ra mắt"
               onClick={comingSoon}
             >
               <MessageSquare size={19} className="ic" aria-hidden="true" />
@@ -187,6 +189,7 @@ export function PlayerShell() {
               >
                 <Shield size={18} className="ic" aria-hidden="true" />
                 <span>Đội của tôi</span>
+                <span className="tag soon-tag lnav-soon">Sắp ra mắt</span>
               </button>
               <button
                 type="button"
@@ -198,6 +201,7 @@ export function PlayerShell() {
               >
                 <Trophy size={18} className="ic" aria-hidden="true" />
                 <span>Thành tích</span>
+                <span className="tag soon-tag lnav-soon">Sắp ra mắt</span>
               </button>
             </nav>
           </aside>

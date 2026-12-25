@@ -16,6 +16,25 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 export const navClass = ({ isActive }: { isActive: boolean }) => (isActive ? 'on active' : '');
 
+function useNarrowScreen(): boolean {
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 719px)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 719px)');
+    setNarrow(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setNarrow(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return narrow;
+}
+
 export function TopBar({
   homeTo,
   hasSidebar = false,
@@ -24,6 +43,7 @@ export function TopBar({
   menuBtnRef,
   leftExtra,
   center,
+  mobileNav,
   rightExtra,
 }: {
   homeTo: string;
@@ -33,12 +53,14 @@ export function TopBar({
   menuBtnRef?: RefObject<HTMLButtonElement | null>;
   leftExtra?: ReactNode;
   center: ReactNode;
+  mobileNav?: ReactNode;
   rightExtra?: ReactNode;
 }) {
   const { user, logout, refreshKey } = useSession();
   const navigate = useNavigate();
   const [popOpen, setPopOpen] = useState(false);
   const whoRef = useRef<HTMLDivElement>(null);
+  const narrow = useNarrowScreen();
 
   useEffect(() => {
     if (!popOpen) return;
@@ -81,6 +103,7 @@ export function TopBar({
       </div>
 
       {center}
+      {narrow && mobileNav}
 
       <div className="top-r">
         {rightExtra}

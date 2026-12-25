@@ -58,6 +58,8 @@ describe('MatchCard (F-034)', () => {
     const card = renderCard(match);
     const footer = card.querySelector('.mc-f') as HTMLElement;
     const stack = within(footer).getByRole('img', { name: '3/4 suất' });
+    expect(stack.classList.contains('av-stack')).toBe(true);
+    expect(stack.classList.contains('stack')).toBe(false);
     expect(stack.querySelectorAll('.av:not(.hole):not(.more)')).toHaveLength(3);
     expect(stack.querySelectorAll('.av.hole')).toHaveLength(1);
     expect(stack.querySelector('.av')?.textContent).toBe('A');

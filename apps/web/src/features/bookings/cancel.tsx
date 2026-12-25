@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '@monsport/client';
 
-export function useCancelFlow(run: (id: string) => Promise<void>, onFail?: () => Promise<unknown>) {
+export function useCancelFlow<T extends HTMLElement = HTMLUListElement>(run: (id: string) => Promise<void>, onFail?: () => Promise<unknown>) {
   const [asking, setAsking] = useState('');
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
   const [focus, setFocus] = useState('');
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<T>(null);
 
   useEffect(() => {
     if (!focus) return;

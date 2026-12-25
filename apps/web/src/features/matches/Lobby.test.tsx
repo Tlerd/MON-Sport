@@ -1209,4 +1209,15 @@ describe('Lobby (F-011 and F-012)', () => {
     resolveApprove({ ok: true, status: 200, json: () => Promise.resolve(detail) });
     await vi.waitFor(() => expect((screen.getByRole('button', { name: 'Duyệt' }) as HTMLButtonElement).disabled).toBe(false));
   });
+
+  it('AC-7: empty state keeps "Chưa có trận nào đang mở", adds next-step sentence, and links "Đặt sân" to /san', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) })));
+    render(<Lobby />);
+
+    const status = await screen.findByRole('status');
+    expect(within(status).getByText('Chưa có trận nào đang mở')).toBeTruthy();
+    expect(within(status).getByText('Đặt một sân rồi bấm Mở trận ở Lịch của tôi để rủ thêm người.')).toBeTruthy();
+    const link = within(status).getByRole('link', { name: 'Đặt sân' });
+    expect(link.getAttribute('href')).toBe('/san');
+  });
 });

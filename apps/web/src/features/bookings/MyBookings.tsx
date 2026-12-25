@@ -30,7 +30,7 @@ export function MyBookings({ refresh = 0, onMatchChanged }: { refresh?: number; 
     void load();
   }, [load, refresh]);
 
-  const { list, failure, ask } = useCancelFlow(async (id) => {
+  const { list, failure, ask } = useCancelFlow<HTMLDivElement>(async (id) => {
     const done = await api<MyBookingView>(`/api/bookings/${id}/cancel`, { method: 'POST' });
     setRows((all) => all?.map((r) => (r.id === done.id ? done : r)) ?? null);
     onMatchChanged?.();
@@ -121,157 +121,143 @@ export function MyBookings({ refresh = 0, onMatchChanged }: { refresh?: number; 
 
   if (!rows) return null;
   const now = new Date();
+  const nowMs = now.getTime();
   const alertText = failure || matchError;
+  const isActive = (b: MyBookingView) =>
+    (b.status === 'PENDING' || b.status === 'CONFIRMED') && new Date(b.endAt).getTime() > nowMs;
+  const activeRows = rows.filter(isActive).sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+  const pastRows = rows.filter((b) => !isActive(b)).sort((a, b) => Date.parse(b.startAt) - Date.parse(a.startAt));
+
+  function renderBookingRow(b: MyBookingView) {
+    const startAt = new Date(b.startAt);
+    const endAt = new Date(b.endAt);
+    const decision = userCancelDecision({ status: b.status, startAt }, now);
+    const isMuted = endAt.getTime() <= nowMs || b.status === 'CANCELLED' || b.status === 'EXPIRED' || b.status === 'REJECTED';
+    const activeMatch = b.match && (b.match.status === 'OPEN' || b.match.status === 'FULL') ? b.match : null;
+    const canOpenMatch = !b.match && (b.status === 'PENDING' || b.status === 'CONFIRMED') && startAt.getTime() > nowMs;
+    const canRate = canRateBooking(b, now);
+    const label = `${b.venueName} · ${b.courtName}, ${formatSlot(b.startAt, b.endAt)}`;
+    return (
+      <li key={b.id} className={`card ticket si-item ${isMuted ? 'is-muted' : ''}`.trim()} data-status={b.status}>
+        <div className="si">
+          <div className="stub si-t">
+            <strong>{formatTime(b.startAt)}</strong>
+            <span>đến {formatTime(b.endAt)}</span>
+          </div>
+          <div className="body si-b">
+            <b className="where">{`${b.venueName} · ${b.courtName}`}</b>
+            <div className="si-meta">
+              <span>Ngày {formatDay(b.startAt)}</span>
+              <span aria-hidden="true"> · </span>
+              <span className="money">{formatVnd(b.priceTotal)}</span>
+            </div>
+            {b.match && (
+              <span className="match-summary">
+                {`${MATCH_STATUS_LABEL[b.match.status]} · ${b.match.joinedCount}/${b.match.capacity} suất · ${formatVnd(b.match.pricePerSlot)}/suất`}
+              </span>
+            )}
+            {decision === 'CALL_OWNER' && (
+              <span className="call-owner">
+                <span>{CALL_OWNER_MESSAGE}</span>
+                <a className="phone link" href={`tel:${b.venuePhone}`}>Gọi chủ sân</a>
+              </span>
+            )}
+          </div>
+          <div className="si-r">
+            <StatusBadge
+              className="status"
+              status={b.status}
+              label={STATUS_LABEL[b.status]}
+              {...(decision !== 'ALLOW' && { tabIndex: -1, 'data-focus': b.id })}
+            />
+            {canOpenMatch && openingId !== b.id && (
+              <span className="actions single">
+                <button type="button" className="btn sm lime" aria-label={`Mở trận ${label}`} onClick={() => startOpenMatch(b.id)}>Mở trận</button>
+              </span>
+            )}
+            {activeMatch && decision === 'ALLOW' && (
+              cancelMatchId === activeMatch.id ? (
+                <span className="actions">
+                  <button type="button" className="btn sm danger" autoFocus disabled={matchBusy} aria-label={`Xác nhận hủy trận ${label}`} onClick={() => void confirmCancelMatch(b.id, activeMatch.id)}>Xác nhận hủy trận</button>
+                  <button type="button" className="btn sm ghost" onClick={() => setCancelMatchId('')}>Giữ trận</button>
+                </span>
+              ) : (
+                <span className="actions single">
+                  <button type="button" className="btn sm ghost" aria-label={`Hủy trận ${label}`} onClick={() => setCancelMatchId(activeMatch.id)}>Hủy trận</button>
+                </span>
+              )
+            )}
+            {!activeMatch && decision === 'ALLOW' && <CancelAsk id={b.id} label={label} ask={ask} />}
+            {canRate && (
+              <span className="actions single">
+                <button type="button" className="btn sm ghost" onClick={() => setRatingMatchId((curr) => (curr === b.match!.id ? '' : b.match!.id))}>Chấm điểm người chơi</button>
+              </span>
+            )}
+          </div>
+          {canOpenMatch && openingId === b.id && (
+            <form className="match-form stack" onSubmit={(e) => void submitMatch(e, b.id)}>
+              <div className="fgrid">
+                <label className="fld">
+                  <span>Số suất</span>
+                  <input type="number" min={2} max={30} required value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+                </label>
+                <label className="fld">
+                  <span>Giá mỗi suất (đ)</span>
+                  <input type="number" min={0} max={10_000_000} required value={pricePerSlot} onChange={(e) => setPricePerSlot(e.target.value)} />
+                </label>
+              </div>
+              <fieldset className="join-mode-fieldset">
+                <legend>Cách vào trận</legend>
+                <div className="type-pick join-mode-options">
+                  <label className={`join-mode-option ${joinMode === 'INSTANT' ? 'on' : ''}`}>
+                    <input type="radio" name={`joinMode-${b.id}`} value="INSTANT" checked={joinMode === 'INSTANT'} onChange={() => setJoinMode('INSTANT')} />
+                    <span>Vào ngay</span>
+                  </label>
+                  <label className={`join-mode-option ${joinMode === 'APPROVAL' ? 'on' : ''}`}>
+                    <input type="radio" name={`joinMode-${b.id}`} value="APPROVAL" checked={joinMode === 'APPROVAL'} onChange={() => setJoinMode('APPROVAL')} />
+                    <span>Host duyệt</span>
+                  </label>
+                </div>
+              </fieldset>
+              <span className="actions">
+                <button type="submit" className="btn sm lime" disabled={matchBusy}>Tạo trận</button>
+                <button type="button" className="btn sm ghost" onClick={closeOpenMatch}>Đóng</button>
+              </span>
+            </form>
+          )}
+          {b.match && ratingMatchId === b.match.id && (
+            <RatingPanel matchId={b.match.id} onClose={() => setRatingMatchId('')} />
+          )}
+        </div>
+      </li>
+    );
+  }
+
   return (
     <section className="panel">
       <h2>Booking của tôi</h2>
       {alertText && <p className="error" role="alert">{alertText}</p>}
       {rows.length === 0 ? (
-        <EmptyState message="Bạn chưa có booking nào. Chọn đơn vị ở trên để đặt sân." />
+        <EmptyState message="Bạn chưa có booking nào." actionText="Đặt sân" actionHref="/san" />
       ) : (
-        <ul className="tickets schedule-list" ref={list}>
-          {rows.map((b) => {
-            const startAt = new Date(b.startAt);
-            const endAt = new Date(b.endAt);
-            const decision = userCancelDecision({ status: b.status, startAt }, now);
-            const isMuted =
-              endAt.getTime() <= now.getTime() ||
-              b.status === 'CANCELLED' ||
-              b.status === 'EXPIRED' ||
-              b.status === 'REJECTED';
-            const activeMatch = b.match && (b.match.status === 'OPEN' || b.match.status === 'FULL') ? b.match : null;
-            const canOpenMatch = !b.match && (b.status === 'PENDING' || b.status === 'CONFIRMED') && startAt.getTime() > now.getTime();
-            const canRate = canRateBooking(b, now);
-            const label = `${b.venueName} · ${b.courtName}, ${formatSlot(b.startAt, b.endAt)}`;
-            return (
-              <li key={b.id} className={`card ticket si-item ${isMuted ? 'is-muted' : ''}`.trim()} data-status={b.status}>
-                <div className="si">
-                  <div className="stub si-t">
-                    <strong>{formatTime(b.startAt)}</strong>
-                    <span>đến {formatTime(b.endAt)}</span>
-                  </div>
-                  <div className="body si-b">
-                    <b className="where">{`${b.venueName} · ${b.courtName}`}</b>
-                    <div className="si-meta">
-                      <span>Ngày {formatDay(b.startAt)}</span>
-                      <span aria-hidden="true"> · </span>
-                      <span className="money">{formatVnd(b.priceTotal)}</span>
-                    </div>
-                    {b.match && (
-                      <span className="match-summary">
-                        {`${MATCH_STATUS_LABEL[b.match.status]} · ${b.match.joinedCount}/${b.match.capacity} suất · ${formatVnd(b.match.pricePerSlot)}/suất`}
-                      </span>
-                    )}
-                    {decision === 'CALL_OWNER' && (
-                      <span className="call-owner">
-                        <span>{CALL_OWNER_MESSAGE}</span>
-                        <a className="phone link" href={`tel:${b.venuePhone}`}>Gọi chủ sân</a>
-                      </span>
-                    )}
-                  </div>
-                  <div className="si-r">
-                    <StatusBadge
-                      className="status"
-                      status={b.status}
-                      label={STATUS_LABEL[b.status]}
-                      {...(decision !== 'ALLOW' && { tabIndex: -1, 'data-focus': b.id })}
-                    />
-                    {canOpenMatch && openingId !== b.id && (
-                      <span className="actions single">
-                        <button type="button" className="btn sm lime" aria-label={`Mở trận ${label}`} onClick={() => startOpenMatch(b.id)}>
-                          Mở trận
-                        </button>
-                      </span>
-                    )}
-                    {activeMatch && decision === 'ALLOW' && (
-                      cancelMatchId === activeMatch.id ? (
-                        <span className="actions">
-                          <button
-                            type="button"
-                            className="btn sm danger"
-                            autoFocus
-                            disabled={matchBusy}
-                            aria-label={`Xác nhận hủy trận ${label}`}
-                            onClick={() => void confirmCancelMatch(b.id, activeMatch.id)}
-                          >
-                            Xác nhận hủy trận
-                          </button>
-                          <button type="button" className="btn sm ghost" onClick={() => setCancelMatchId('')}>
-                            Giữ trận
-                          </button>
-                        </span>
-                      ) : (
-                        <span className="actions single">
-                          <button type="button" className="btn sm ghost" aria-label={`Hủy trận ${label}`} onClick={() => setCancelMatchId(activeMatch.id)}>
-                            Hủy trận
-                          </button>
-                        </span>
-                      )
-                    )}
-                    {!activeMatch && decision === 'ALLOW' && <CancelAsk id={b.id} label={label} ask={ask} />}
-                    {canRate && (
-                      <span className="actions single">
-                        <button
-                          type="button"
-                          className="btn sm ghost"
-                          onClick={() => setRatingMatchId((curr) => (curr === b.match!.id ? '' : b.match!.id))}
-                        >
-                          Chấm điểm người chơi
-                        </button>
-                      </span>
-                    )}
-                  </div>
-                  {canOpenMatch && openingId === b.id && (
-                    <form className="match-form stack" onSubmit={(e) => void submitMatch(e, b.id)}>
-                      <div className="fgrid">
-                        <label className="fld">
-                          <span>Số suất</span>
-                          <input type="number" min={2} max={30} required value={capacity} onChange={(e) => setCapacity(e.target.value)} />
-                        </label>
-                        <label className="fld">
-                          <span>Giá mỗi suất (đ)</span>
-                          <input type="number" min={0} max={10_000_000} required value={pricePerSlot} onChange={(e) => setPricePerSlot(e.target.value)} />
-                        </label>
-                      </div>
-                      <fieldset className="join-mode-fieldset">
-                        <legend>Cách vào trận</legend>
-                        <div className="type-pick join-mode-options">
-                          <label className={`join-mode-option ${joinMode === 'INSTANT' ? 'on' : ''}`}>
-                            <input
-                              type="radio"
-                              name={`joinMode-${b.id}`}
-                              value="INSTANT"
-                              checked={joinMode === 'INSTANT'}
-                              onChange={() => setJoinMode('INSTANT')}
-                            />
-                            <span>Vào ngay</span>
-                          </label>
-                          <label className={`join-mode-option ${joinMode === 'APPROVAL' ? 'on' : ''}`}>
-                            <input
-                              type="radio"
-                              name={`joinMode-${b.id}`}
-                              value="APPROVAL"
-                              checked={joinMode === 'APPROVAL'}
-                              onChange={() => setJoinMode('APPROVAL')}
-                            />
-                            <span>Host duyệt</span>
-                          </label>
-                        </div>
-                      </fieldset>
-                      <span className="actions">
-                        <button type="submit" className="btn sm lime" disabled={matchBusy}>Tạo trận</button>
-                        <button type="button" className="btn sm ghost" onClick={closeOpenMatch}>Đóng</button>
-                      </span>
-                    </form>
-                  )}
-                  {b.match && ratingMatchId === b.match.id && (
-                    <RatingPanel matchId={b.match.id} onClose={() => setRatingMatchId('')} />
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <div ref={list}>
+          {activeRows.length === 0 && (
+            <EmptyState message="Bạn chưa có lịch sắp tới." actionText="Đặt sân" actionHref="/san" />
+          )}
+          <ul className="tickets schedule-list">
+            {[
+              ...activeRows.map(renderBookingRow),
+              ...(pastRows.length > 0
+                ? [
+                    <li key="past-heading" role="none" className="si-heading">
+                      <h3 className="sec">Đã qua hoặc đã hủy</h3>
+                    </li>,
+                  ]
+                : []),
+              ...pastRows.map(renderBookingRow),
+            ]}
+          </ul>
+        </div>
       )}
     </section>
   );
