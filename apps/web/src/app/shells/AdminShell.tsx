@@ -37,6 +37,18 @@ export function AdminShell() {
         onToggleDrawer={() => setDrawerOpen((v) => !v)}
         menuBtnRef={menuBtnRef}
         center={<span className="role-pill">Trang quản trị</span>}
+        mobileNav={
+          <nav className="top-c top-c-mobile" aria-label="Điều hướng quản trị">
+            <NavLink to="/admin" end className={navClass} title="Tổng quan">
+              <LayoutDashboard size={18} className="ic" aria-hidden="true" />
+              <span>Tổng quan</span>
+            </NavLink>
+            <NavLink to="/admin/tai-khoan" className={navClass} title="Tài khoản">
+              <Users size={18} className="ic" aria-hidden="true" />
+              <span>Tài khoản</span>
+            </NavLink>
+          </nav>
+        }
       />
       <div className="dash">
         {drawerOpen && (

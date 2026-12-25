@@ -46,6 +46,37 @@ export function OwnerShell() {
         onToggleDrawer={() => setDrawerOpen((v) => !v)}
         menuBtnRef={menuBtnRef}
         center={<span className="role-pill">Kênh chủ sân</span>}
+        mobileNav={
+          <nav className="top-c top-c-mobile" aria-label="Điều hướng chủ sân">
+            {user?.role !== 'STAFF' && (
+              <NavLink to="/chu-san/tong-quan" className={navClass} title="Tổng quan">
+                <LayoutDashboard size={18} className="ic" aria-hidden="true" />
+                <span>Tổng quan</span>
+              </NavLink>
+            )}
+            <NavLink to="/chu-san/yeu-cau" className={navClass} title="Yêu cầu">
+              <Inbox size={18} className="ic" aria-hidden="true" />
+              <span>Yêu cầu</span>
+              {pendingCount > 0 && <span className="count-badge top-c-badge">{pendingCount}</span>}
+            </NavLink>
+            <NavLink to="/chu-san/lich" className={navClass} title="Lịch sân">
+              <Calendar size={18} className="ic" aria-hidden="true" />
+              <span>Lịch sân</span>
+            </NavLink>
+            {user?.role !== 'STAFF' && (
+              <>
+                <NavLink to="/chu-san/doanh-thu" className={navClass} title="Doanh thu">
+                  <TrendingUp size={18} className="ic" aria-hidden="true" />
+                  <span>Doanh thu</span>
+                </NavLink>
+                <NavLink to="/chu-san/don-vi" className={navClass} title="Đơn vị">
+                  <Store size={18} className="ic" aria-hidden="true" />
+                  <span>Đơn vị</span>
+                </NavLink>
+              </>
+            )}
+          </nav>
+        }
       />
       <div className="dash">
         {drawerOpen && (

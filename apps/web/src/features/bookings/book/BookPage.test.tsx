@@ -174,4 +174,20 @@ describe('BookPage (F-017)', () => {
     const cell2230 = (await screen.findByLabelText(/Sân 1 22:30/)) as HTMLButtonElement;
     expect(cell2230.disabled).toBe(true);
   });
+
+  it('AC-4: shows pick-time hint next to disabled "Gửi yêu cầu" and hides it once price is shown', async () => {
+    setupFetch({ authed: true });
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Cầu lông A' })).toBeTruthy();
+    const submitBtn = screen.getByRole('button', { name: 'Gửi yêu cầu' }) as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(true);
+    expect(screen.getByText('Bấm vào ô trống trên lưới giờ để chọn giờ.')).toBeTruthy();
+
+    const cell0600 = await screen.findByLabelText('Sân 1 06:00 trống');
+    fireEvent.click(cell0600);
+
+    expect(submitBtn.disabled).toBe(false);
+    expect(screen.queryByText('Bấm vào ô trống trên lưới giờ để chọn giờ.')).toBeNull();
+  });
 });

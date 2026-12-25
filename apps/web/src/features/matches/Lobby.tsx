@@ -118,7 +118,14 @@ function LobbyInner({
             </p>
           )}
           <div role="status" className="live">
-            {matches?.length === 0 && !error && <EmptyState message="Chưa có trận nào đang mở" />}
+            {matches?.length === 0 && !error && (
+              <EmptyState
+                message="Chưa có trận nào đang mở"
+                description="Đặt một sân rồi bấm Mở trận ở Lịch của tôi để rủ thêm người."
+                actionText="Đặt sân"
+                actionHref="/san"
+              />
+            )}
           </div>
           {matches && matches.length > 0 && (
             <ul className="tickets lobby-list">

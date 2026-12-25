@@ -698,9 +698,11 @@ describe('App', () => {
     render(<App />);
 
     expect(await screen.findByRole('heading', { name: 'Đội' })).toBeTruthy();
-    expect(screen.getByText('Sắp ra mắt')).toBeTruthy();
+    expect(screen.getAllByText('Sắp ra mắt').length).toBeGreaterThanOrEqual(2);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Lập đội mới' }));
+    const createTeamBtn = screen.getByRole('button', { name: 'Lập đội mới' });
+    expect(within(createTeamBtn).getByText('Sắp ra mắt')).toBeTruthy();
+    fireEvent.click(createTeamBtn);
     expect(within(screen.getByRole('status')).getByText('Sắp ra mắt')).toBeTruthy();
   });
 
@@ -804,7 +806,7 @@ describe('App', () => {
 
     const callsBefore = fetchMock.mock.calls.length;
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tin nhắn' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tin nhắn/ }));
     expect(within(screen.getByRole('status')).getAllByText('Sắp ra mắt')).toHaveLength(1);
     expect(window.location.pathname).toBe('/');
     expect(fetchMock.mock.calls.length).toBe(callsBefore);

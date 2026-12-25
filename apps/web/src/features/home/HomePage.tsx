@@ -68,10 +68,12 @@ export function HomePage({ user = null }: HomePageProps = {}) {
           <button type="button" className="lnav-btn" onClick={comingSoon}>
             <Shield size={18} className="ic" aria-hidden="true" />
             <span>Đội của tôi</span>
+            <span className="tag soon-tag lnav-soon">Sắp ra mắt</span>
           </button>
           <button type="button" className="lnav-btn" onClick={comingSoon}>
             <Trophy size={18} className="ic" aria-hidden="true" />
             <span>Thành tích</span>
+            <span className="tag soon-tag lnav-soon">Sắp ra mắt</span>
           </button>
         </nav>
       </aside>
@@ -100,7 +102,10 @@ export function HomePage({ user = null }: HomePageProps = {}) {
             <button type="button" aria-label="Tạo trận đội" onClick={comingSoon}>
               <Shield size={18} className="ic" aria-hidden="true" />
               <span>
-                <b>Tạo trận đội</b>
+                <b className="soon-inline">
+                  <span>Tạo trận đội</span>
+                  <span className="tag soon-tag">Sắp ra mắt</span>
+                </b>
                 <small>Tìm đối giao lưu</small>
               </span>
             </button>

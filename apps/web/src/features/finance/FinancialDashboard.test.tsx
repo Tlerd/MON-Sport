@@ -141,4 +141,69 @@ describe('FinancialDashboard', () => {
     render(<FinancialDashboard />);
     expect(await screen.findByText('Bạn chưa có đơn vị nào để xem báo cáo tài chính.')).toBeTruthy();
   });
+
+  it('AC-3: shows empty message in place of chart when there is no revenue and no booked hour', async () => {
+    const emptyData: FinancialDashboardView = {
+      ...FINANCIAL_DATA,
+      revenue: 0,
+      totalBookings: 0,
+      paidBookings: 0,
+      unpaidBookings: 0,
+      bookedHours: 0,
+      occupancyRate: 0,
+      peakHours: 0,
+      normalHours: 0,
+      cancelledBookings: 0,
+      rejectedBookings: 0,
+      cancellationRate: 0,
+      rejectionRate: 0,
+      totalCustomers: 0,
+      returningCustomers: 0,
+      chartData: [
+        { label: 'T2 16/11', revenue: 0, bookedHours: 0, bookingCount: 0 },
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url === '/api/owner/venues') {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([VENUE]) });
+      }
+      if (url.startsWith(`/api/owner/venues/${VENUE.id}/financials`)) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(emptyData) });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ message: 'Not found' }) });
+    }));
+
+    const { container } = render(<FinancialDashboard />);
+    expect(await screen.findByText('Chưa có lượt đặt nào trong kỳ này.')).toBeTruthy();
+    expect(container.querySelector('.chart-container')).toBeNull();
+  });
+
+  it('AC-3: renders chart without "0.001k" axis labels when bookedHours > 0 and revenue is 0', async () => {
+    const unpaidOnly: FinancialDashboardView = {
+      ...FINANCIAL_DATA,
+      revenue: 0,
+      paidBookings: 0,
+      unpaidBookings: 2,
+      bookedHours: 2,
+      chartData: [
+        { label: 'T2 16/11', revenue: 0, bookedHours: 2, bookingCount: 2 },
+        { label: 'T3 17/11', revenue: 0, bookedHours: 0, bookingCount: 0 },
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url === '/api/owner/venues') {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([VENUE]) });
+      }
+      if (url.startsWith(`/api/owner/venues/${VENUE.id}/financials`)) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(unpaidOnly) });
+      }
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ message: 'Not found' }) });
+    }));
+
+    const { container } = render(<FinancialDashboard />);
+    expect(await screen.findByRole('heading', { name: 'Biểu đồ theo tuần' })).toBeTruthy();
+    expect(container.querySelector('.chart-container')).toBeTruthy();
+    expect(container.textContent).not.toContain('0.001k');
+    expect(container.textContent).not.toContain('0.000');
+  });
 });

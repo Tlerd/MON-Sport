@@ -49,7 +49,7 @@ function SeatStack({ match: m }: { match: MatchView }) {
   const holes = Math.max(0, Math.min(m.capacity - m.joinedCount, MAX_HOLES));
   const style = (c: string): CSSProperties => ({ '--s': '28px', '--c': c }) as CSSProperties;
   return (
-    <div className="stack" role="img" aria-label={`${m.joinedCount}/${m.capacity} suất`}>
+    <div className="av-stack" role="img" aria-label={`${m.joinedCount}/${m.capacity} suất`}>
       {Array.from({ length: shown }, (_, i) => (
         <span key={`p${i}`} className="av" style={style(i === 0 ? 'var(--ink)' : AVATAR_COLORS[i % AVATAR_COLORS.length])}>
           {i === 0 ? initial(m.hostName) : ''}

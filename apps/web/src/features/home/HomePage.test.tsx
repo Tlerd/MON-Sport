@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { MatchView, MyBookingView, SessionUser, VenueView } from '@monsport/shared';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -254,7 +254,7 @@ describe('HomePage (F-033)', () => {
     expect(container.querySelector('.composer')).toBeTruthy();
     expect(container.querySelectorAll('.feed .mc')).toHaveLength(2);
     expect(container.querySelector('.mc .btn.lime')?.textContent).toBe('Xem chi tiết');
-    expect(container.querySelector('.mc .stack')).toBeTruthy();
+    expect(container.querySelector('.mc .av-stack')).toBeTruthy();
     expect(await screen.findByRole('heading', { name: 'Sắp ra sân' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Đơn vị' })).toBeTruthy();
     await vi.waitFor(() => expect(container.querySelectorAll('.rcol .near')).toHaveLength(3));
@@ -287,7 +287,7 @@ describe('HomePage (F-033)', () => {
     expect(screen.queryByText('Sân C chỉ hiện ở lịch')).toBeNull();
     expect(screen.queryByText('Sân D ẩn khỏi top 3')).toBeNull();
     expect(screen.getByText('Sân C')).toBeTruthy();
-    expect(screen.getByText('Sắp ra mắt')).toBeTruthy();
+    expect(screen.getAllByText('Sắp ra mắt').length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Cầu lông' }));
     expect(container.querySelectorAll('.mc')).toHaveLength(1);
@@ -310,5 +310,20 @@ describe('HomePage (F-033)', () => {
     expect(await screen.findByText('Chưa có trận nào đang mở')).toBeTruthy();
     const bookLinks = screen.getAllByRole('link', { name: 'Đặt sân' });
     expect(bookLinks.some((el) => el.getAttribute('href') === '/san')).toBe(true);
+  });
+
+  it('AC-6: marks "Tạo trận đội", "Đội của tôi", and "Thành tích" with a visible "Sắp ra mắt" tag before click', async () => {
+    setupFetch({ authed: true, matches: [] });
+    renderHome();
+
+    await screen.findByText('Hôm nay ra sân môn gì, Lan?');
+    const teamMatchBtn = screen.getByRole('button', { name: 'Tạo trận đội' });
+    expect(within(teamMatchBtn).getByText('Sắp ra mắt')).toBeTruthy();
+
+    const myTeamBtn = screen.getByRole('button', { name: /Đội của tôi/ });
+    expect(within(myTeamBtn).getByText('Sắp ra mắt')).toBeTruthy();
+
+    const statsBtn = screen.getByRole('button', { name: /Thành tích/ });
+    expect(within(statsBtn).getByText('Sắp ra mắt')).toBeTruthy();
   });
 });

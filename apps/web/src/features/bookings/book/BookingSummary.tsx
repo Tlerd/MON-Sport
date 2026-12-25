@@ -118,6 +118,10 @@ export function BookingSummary({
           Gửi yêu cầu
         </button>
 
+        {price === null && (!selectedCourt || selectedStart === null) && (
+          <p className="sum-pick-hint">Bấm vào ô trống trên lưới giờ để chọn giờ.</p>
+        )}
+
         {selectedStart !== null && selectedVenue.phone && (
           <a
             className="call link call-owner-link"

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { NavLink, useInRouterContext } from 'react-router';
 
 export interface EmptyStateProps {
   message: string;
+  description?: string;
   actionText?: string;
   onAction?: () => void;
   actionHref?: string;
@@ -12,21 +13,30 @@ export interface EmptyStateProps {
 
 export function EmptyState({
   message,
+  description,
   actionText,
   onAction,
   actionHref,
   icon,
   className = '',
 }: EmptyStateProps) {
+  const inRouter = useInRouterContext();
   return (
     <div className={`empty ${className}`.trim()}>
       {icon && <div className="empty-ball" aria-hidden="true">{icon}</div>}
       <p>{message}</p>
+      {description && <p className="dim small">{description}</p>}
       {actionText && (
         actionHref ? (
-          <NavLink to={actionHref} className="btn lime">
-            {actionText}
-          </NavLink>
+          inRouter ? (
+            <NavLink to={actionHref} className="btn lime">
+              {actionText}
+            </NavLink>
+          ) : (
+            <a href={actionHref} className="btn lime">
+              {actionText}
+            </a>
+          )
         ) : (
           <button
             type="button"
