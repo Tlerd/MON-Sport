@@ -17,7 +17,7 @@ use monsport_api::modules::auth::Passwords;
 use monsport_api::modules::auth::google::{
     GoogleConfig, GoogleState, Provider, TestSetup, test_link_user,
 };
-use monsport_api::modules::database::{health_pool, main_pool};
+use monsport_api::modules::database::{Clock, health_pool, main_pool};
 use monsport_api::modules::otp::{OtpConfig, OtpProvider, OtpState};
 use monsport_api::shared::messages::{
     MSG_ACCOUNT_LOCKED, MSG_BAD_CREDENTIALS, MSG_CONSENT, MSG_GOOGLE_SIGNUP_BROKEN,
@@ -326,7 +326,7 @@ impl World {
     }
 
     fn session(&self, id: Uuid) -> TestResult<String> {
-        session_cookie(id, OffsetDateTime::now_utc().replace_year(2026)?)
+        session_cookie(id, self.clock.now())
     }
 }
 
@@ -854,7 +854,7 @@ async fn ac_google_callback_survives_auth_event_failure() -> TestResult {
 async fn ac_google_link_rejects_revoked_session_and_locked_or_deleted_update() -> TestResult {
     let world = World::new().await?;
     let id = world.user(PHONE, None, true).await?;
-    let issued_at = OffsetDateTime::now_utc().replace_year(2026)?;
+    let issued_at = world.clock.now();
     let session = session_cookie(id, issued_at)?;
 
     let sent = world
