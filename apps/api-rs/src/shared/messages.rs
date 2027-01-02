@@ -9,6 +9,7 @@ pub const MSG_NAME: &str = "Tên có từ 1 tới 100 ký tự";
 pub const MSG_PHONE: &str = "Số điện thoại có 10 chữ số và bắt đầu bằng 0";
 pub const MSG_WEAK_PASSWORD: &str = "Mật khẩu này quá dễ đoán. Hãy chọn mật khẩu khác";
 pub const MSG_TOO_MANY_ATTEMPTS: &str = "Bạn đã thử quá nhiều lần. Hãy thử lại sau ít phút";
+pub const MSG_TOO_MANY_WRITES: &str = "Bạn thao tác quá nhanh. Hãy thử lại sau ít phút";
 pub const MSG_UNAUTHORIZED: &str = "Bạn cần đăng nhập";
 pub const MSG_FORBIDDEN: &str = "Bạn không có quyền làm việc này";
 pub const MSG_LOGIN_INVALID: &str = "Số điện thoại hoặc mật khẩu không hợp lệ";

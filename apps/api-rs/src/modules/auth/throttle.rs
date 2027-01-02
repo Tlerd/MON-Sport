@@ -26,6 +26,8 @@ pub enum ThrottleCounter {
     McpWrite,
     OAuthAuthorizeIp,
     OAuthTokenIp,
+    WriteIp,
+    WriteCaller,
 }
 
 impl ThrottleCounter {
@@ -43,6 +45,8 @@ impl ThrottleCounter {
             Self::McpWrite => ("mcp-write", 10, MINUTE_MS),
             Self::OAuthAuthorizeIp => ("oauth-authorize-ip", 60, MINUTE_MS),
             Self::OAuthTokenIp => ("oauth-token-ip", 60, MINUTE_MS),
+            Self::WriteIp => ("write-ip", 300, MINUTE_MS),
+            Self::WriteCaller => ("write-caller", 60, MINUTE_MS),
         }
     }
 }

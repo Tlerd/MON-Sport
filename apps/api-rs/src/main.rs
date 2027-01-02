@@ -4,7 +4,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use monsport_api::app::{AppState, AuthState, api_router};
+use monsport_api::app::{AppState, AuthState, api_router, with_state};
 use monsport_api::config::{Config, ConfigError};
 use monsport_api::modules::auth::google::GoogleState;
 use monsport_api::modules::database::{
@@ -114,17 +114,20 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
 
     let static_dirs = StaticDirs::from(&config);
     let app = express_parity_with_static(
-        router.with_state(AppState {
-            db,
-            health_pool: health,
-            clock,
-            auth,
-            lobby: lobby.clone(),
-            vapid: config.vapid.clone().map(Arc::new),
-            oauth,
-            otp: OtpState::new(config.otp.clone()),
-            google: GoogleState::new(config.google.clone()),
-        }),
+        with_state(
+            router,
+            AppState {
+                db,
+                health_pool: health,
+                clock,
+                auth,
+                lobby: lobby.clone(),
+                vapid: config.vapid.clone().map(Arc::new),
+                oauth,
+                otp: OtpState::new(config.otp.clone()),
+                google: GoogleState::new(config.google.clone()),
+            },
+        ),
         static_dirs,
     );
     let listener = tokio::net::TcpListener::bind(config.addr).await?;

@@ -4,7 +4,7 @@ use std::net::SocketAddr;
 use axum::body::Bytes;
 use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Request};
 use axum::http::request::Parts;
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{Extensions, HeaderMap, StatusCode, header};
 use serde_json::{Map, Value, json};
 
 use crate::error::AppError;
@@ -33,20 +33,22 @@ fn last_header_segment<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a [u8
     last
 }
 
-fn extract_client_ip(parts: &Parts) -> Option<String> {
-    let from_xff =
-        last_header_segment(&parts.headers, "x-forwarded-for").map(
-            |bytes| match std::str::from_utf8(bytes) {
-                Ok(s) => s.to_owned(),
-                Err(_) => "invalid".to_owned(),
-            },
-        );
+pub fn client_ip(headers: &HeaderMap, extensions: &Extensions) -> Option<String> {
+    let from_xff = last_header_segment(headers, "x-forwarded-for").map(|bytes| {
+        match std::str::from_utf8(bytes) {
+            Ok(s) => s.to_owned(),
+            Err(_) => "invalid".to_owned(),
+        }
+    });
     from_xff.or_else(|| {
-        parts
-            .extensions
+        extensions
             .get::<ConnectInfo<SocketAddr>>()
             .map(|ci| ci.0.ip().to_string())
     })
+}
+
+fn extract_client_ip(parts: &Parts) -> Option<String> {
+    client_ip(&parts.headers, &parts.extensions)
 }
 
 fn parse_mapped_ipv4(ip: &str) -> Option<&str> {

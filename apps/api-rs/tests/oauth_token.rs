@@ -405,9 +405,10 @@ async fn ac_15_the_61st_token_request_in_a_minute_gives_429() -> TestResult {
         reply.json(),
         json!({ "message": "Quá nhiều lệnh. Thử lại sau" })
     );
-    let key: String = sqlx::query_scalar(r#"SELECT key FROM "AuthThrottle""#)
-        .fetch_one(&w.h.pool)
-        .await?;
+    let key: String =
+        sqlx::query_scalar(r#"SELECT key FROM "AuthThrottle" WHERE key NOT LIKE 'write-%'"#)
+            .fetch_one(&w.h.pool)
+            .await?;
     assert!(key.starts_with("oauth-token-ip:"));
     Ok(())
 }

@@ -50,6 +50,7 @@ Quy tắc còn hiệu lực. Lời gốc ở `docs/en/quyet-dinh/2026/12/2026-12
 
 | # | Quyết định | Ngày |
 |---|---|---|
+| 105 | Thêm rate limit chung cho các endpoint ghi dữ liệu (POST, PUT, PATCH, DELETE dưới `/api`): 60 lần mỗi phút cho mỗi người đăng nhập hoặc mỗi token, 300 lần mỗi phút cho mỗi địa chỉ IP (IPv6 theo /64). Người dùng yêu cầu: "làm tiếp rate limit chung cho các endpoint ghi dữ liệu". Con số do agent chọn | 02/01/2027 |
 | 103 | Bỏ `ci-autofix` (bot sửa PR) và tác vụ Task Scheduler `MONSPORT-ci-autofix`. Bỏ `maintain.mjs` và `agent-parity`. Thay dòng 80 | 22/12/2026 |
 | 104 | Làm tiếp việc chuyển toàn bộ backend sang Rust, từ bước 9 của kế hoạch Rust. Thay dòng 101 và 102. Chỉ dùng model Claude. Push một lần khi làm xong. NestJS được giữ trên một nhánh hoặc tag backup trước khi gỡ | 24/12/2026 |
 | 102 | Gỡ code Rust khỏi `main` và khỏi Docker image. Code và proxy nằm ở nhánh `backup/rust-api-rs` | 22/12/2026 |
