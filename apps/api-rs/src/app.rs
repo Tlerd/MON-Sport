@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
+use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
 use sqlx::PgPool;
 
@@ -16,7 +17,7 @@ use crate::modules::otp::OtpState;
 use crate::modules::push::Vapid;
 use crate::modules::{
     access_tokens, admin, auth, bookings, finance, health, matches, mcp, notifications, oauth,
-    push, staff, venues,
+    push, staff, venues, write_limit,
 };
 use crate::serve_web::StaticDirs;
 
@@ -114,8 +115,14 @@ pub fn api_router() -> Router<AppState> {
         .layer(DefaultBodyLimit::max(auth::extract::MAX_JSON_BYTES))
 }
 
+pub fn with_state(router: Router<AppState>, state: AppState) -> Router {
+    router
+        .layer(from_fn_with_state(state.clone(), write_limit::limit_writes))
+        .with_state(state)
+}
+
 pub fn build_router_with_static(state: AppState, static_dirs: StaticDirs) -> Router {
-    express_parity_with_static(api_router().with_state(state), static_dirs)
+    express_parity_with_static(with_state(api_router(), state), static_dirs)
 }
 
 pub fn build_router(state: AppState) -> Router {

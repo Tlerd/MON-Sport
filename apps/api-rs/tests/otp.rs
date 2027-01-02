@@ -85,11 +85,11 @@ impl World {
     }
 
     async fn counters(&self) -> TestResult<Vec<(String, i32)>> {
-        Ok(
-            sqlx::query_as(r#"SELECT key, count FROM "AuthThrottle" ORDER BY key"#)
-                .fetch_all(&self.pool)
-                .await?,
+        Ok(sqlx::query_as(
+            r#"SELECT key, count FROM "AuthThrottle" WHERE key NOT LIKE 'write-%' ORDER BY key"#,
         )
+        .fetch_all(&self.pool)
+        .await?)
     }
 }
 

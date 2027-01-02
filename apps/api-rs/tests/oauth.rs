@@ -91,7 +91,8 @@ async fn ac_2_metadata_documents_and_no_openid_configuration() -> TestResult {
         assert_eq!(reply.json(), unset, "{path}");
     }
     assert_eq!(
-        w.h.count(r#"SELECT COUNT(*) FROM "AuthThrottle""#).await?,
+        w.h.count(r#"SELECT COUNT(*) FROM "AuthThrottle" WHERE key LIKE 'oauth-%'"#)
+            .await?,
         0
     );
     Ok(())
