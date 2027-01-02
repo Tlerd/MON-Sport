@@ -112,25 +112,56 @@ async fn ac_3_one_address_gets_429_after_300_writes_in_a_minute() -> TestResult 
 }
 
 #[tokio::test]
-async fn ac_4_a_bearer_token_has_its_own_budget() -> TestResult {
+async fn ac_4_a_locked_or_revoked_session_counts_only_by_address() -> TestResult {
+    let _lock = DB_LOCK.lock().await;
+    let (h, an, binh) = harness().await?;
+    sqlx::query(r#"UPDATE "User" SET "lockedAt" = now() WHERE id = $1::text::uuid"#)
+        .bind(an.to_string())
+        .execute(&h.pool)
+        .await?;
+    sqlx::query(
+        r#"UPDATE "User" SET "sessionsValidFrom" = '2026-11-20T04:00:00Z' WHERE id = $1::text::uuid"#,
+    )
+    .bind(binh.to_string())
+    .execute(&h.pool)
+    .await?;
+    for (who, ip) in [(an, "203.0.113.20"), (binh, "203.0.113.21")] {
+        for n in 1..=61 {
+            let answer = send(&h, "POST", &cancel_path(), Some(who), ip).await?;
+            assert_ne!(answer.status, StatusCode::TOO_MANY_REQUESTS, "write {n}");
+        }
+    }
+    let users: i64 = h
+        .count(r#"SELECT count(*) FROM "AuthThrottle" WHERE key LIKE 'write-user:%'"#)
+        .await?;
+    assert_eq!(users, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_5_mcp_calls_keep_their_own_per_user_limit() -> TestResult {
+    let _lock = DB_LOCK.lock().await;
+    let (h, an, _) = harness().await?;
+    for n in 1..=61 {
+        let answer = send(&h, "POST", "/api/mcp", Some(an), "203.0.113.30").await?;
+        assert_ne!(answer.body["message"], SLOW_DOWN, "call {n}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn ac_6_a_delete_counts_and_one_ipv6_64_shares_the_budget() -> TestResult {
     let _lock = DB_LOCK.lock().await;
     let (h, _, _) = harness().await?;
-    let with_token = |token: &'static str| {
-        let app = h.app.clone();
-        async move {
-            let request = Request::builder()
-                .method("POST")
-                .uri("/api/mcp")
-                .header("x-forwarded-for", "203.0.113.9")
-                .header(header::AUTHORIZATION, format!("Bearer {token}"))
-                .body(Body::empty())?;
-            TestResult::Ok(app.oneshot(request).await?.status())
-        }
-    };
-    for _ in 0..60 {
-        assert_ne!(with_token("mst_one").await?, StatusCode::TOO_MANY_REQUESTS);
+    let path = format!("/api/me/access-tokens/{MISSING}");
+    for n in 1..=300u32 {
+        let ip = format!("2001:db8:1:2::{n:x}");
+        let answer = send(&h, "DELETE", &path, None, &ip).await?;
+        assert_ne!(answer.status, StatusCode::TOO_MANY_REQUESTS, "write {n}");
     }
-    assert_eq!(with_token("mst_one").await?, StatusCode::TOO_MANY_REQUESTS);
-    assert_ne!(with_token("mst_two").await?, StatusCode::TOO_MANY_REQUESTS);
+    let same = send(&h, "DELETE", &path, None, "2001:db8:1:2:ffff::1").await?;
+    assert_eq!(same.status, StatusCode::TOO_MANY_REQUESTS);
+    let other = send(&h, "DELETE", &path, None, "2001:db8:1:3::1").await?;
+    assert_ne!(other.status, StatusCode::TOO_MANY_REQUESTS);
     Ok(())
 }
