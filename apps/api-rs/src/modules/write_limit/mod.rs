@@ -3,6 +3,7 @@ use axum::http::Method;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use sqlx::PgPool;
+use uuid::Uuid;
 
 use crate::app::AppState;
 use crate::error::AppError;
@@ -48,19 +49,22 @@ struct CallerRow {
 }
 
 async fn live_user(db: &PgPool, claims: &SessionClaims) -> Result<Option<String>, AppError> {
+    let Ok(id) = Uuid::parse_str(&claims.user_id) else {
+        return Ok(None);
+    };
     let row: Option<CallerRow> = sqlx::query_as(
         r#"SELECT ("lockedAt" IS NULL AND "deletedAt" IS NULL) AS active,
                   (EXTRACT(EPOCH FROM "sessionsValidFrom") * 1000)::bigint AS "sessionsValidFromMs"
-           FROM "User" WHERE id::text = $1"#,
+           FROM "User" WHERE id = $1::text::uuid"#,
     )
-    .bind(&claims.user_id)
+    .bind(id.to_string())
     .fetch_optional(db)
     .await?;
     Ok(row
         .filter(|row| {
             row.active && !is_session_revoked(row.sessions_valid_from_ms, claims.issued_at_ms)
         })
-        .map(|_| claims.user_id.clone()))
+        .map(|_| id.to_string()))
 }
 
 async fn retry_after(
